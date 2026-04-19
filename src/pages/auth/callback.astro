@@ -1,0 +1,11 @@
+---
+const code = Astro.url.searchParams.get('code')
+const next = Astro.url.searchParams.get('next') ?? '/'
+
+if (code) {
+  const { error } = await Astro.locals.supabase.auth.exchangeCodeForSession(code)
+  if (!error) return Astro.redirect(next)
+}
+
+return Astro.redirect('/auth/signin')
+---

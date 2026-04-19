@@ -1,0 +1,13 @@
+---
+if (Astro.locals.session) return Astro.redirect('/')
+
+const { data, error } = await Astro.locals.supabase.auth.signInWithOAuth({
+  provider: 'github',
+  options: {
+    redirectTo: `${Astro.url.origin}/auth/callback`,
+  },
+})
+
+if (error) return Astro.redirect('/?error=auth')
+if (data.url) return Astro.redirect(data.url)
+---
