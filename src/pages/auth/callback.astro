@@ -1,9 +1,12 @@
 ---
-const code = Astro.url.searchParams.get('code')
+// Magic link: Supabase sends ?token_hash=...&type=email
+// After verifyOtp the session cookies are set by the SSR client.
+const token_hash = Astro.url.searchParams.get('token_hash')
+const type = Astro.url.searchParams.get('type') as 'email' | 'recovery' | null
 const next = Astro.url.searchParams.get('next') ?? '/'
 
-if (code) {
-  const { error } = await Astro.locals.supabase.auth.exchangeCodeForSession(code)
+if (token_hash && type) {
+  const { error } = await Astro.locals.supabase.auth.verifyOtp({ token_hash, type })
   if (!error) return Astro.redirect(next)
 }
 

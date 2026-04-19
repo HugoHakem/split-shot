@@ -1,13 +1,94 @@
 ---
+import Layout from '../../layouts/Layout.astro'
+
 if (Astro.locals.session) return Astro.redirect('/')
 
-const { data, error } = await Astro.locals.supabase.auth.signInWithOAuth({
-  provider: 'github',
-  options: {
-    redirectTo: `${Astro.url.origin}/auth/callback`,
-  },
-})
+let sent = false
+let error: string | null = null
 
-if (error) return Astro.redirect('/?error=auth')
-if (data.url) return Astro.redirect(data.url)
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData()
+  const email = form.get('email')?.toString().toLowerCase().trim() ?? ''
+
+  if (!email.endsWith('@ebi.ac.uk')) {
+    error = 'Only @ebi.ac.uk addresses are allowed.'
+  } else {
+    const { error: supaErr } = await Astro.locals.supabase.auth.signInWithOtp({
+      email,
+      options: {
+        emailRedirectTo: `${Astro.url.origin}/auth/callback`,
+        shouldCreateUser: true,
+      },
+    })
+    if (supaErr) {
+      error = 'Could not send the link. Please try again.'
+    } else {
+      return Astro.redirect(`/auth/verify?email=${encodeURIComponent(email)}`)
+    }
+  }
+}
 ---
+
+<Layout title="CoffeeCounter — Sign in" activePage="home">
+  <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100dvh - 124px);padding:24px 24px;">
+
+    <div style="width:100%;max-width:360px;" class="animate-fade-up">
+
+      <!-- Logo mark -->
+      <div style="display:flex;flex-direction:column;align-items:center;margin-bottom:36px;">
+        <div style="width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 38% 35%,#2D1B0A,#160E08);border:1.5px solid #5E3818;display:flex;align-items:center;justify-content:center;margin-bottom:16px;">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#C47820" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 8h1a4 4 0 0 1 0 8h-1"/>
+            <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z"/>
+            <line x1="6" y1="2" x2="6" y2="4"/>
+            <line x1="10" y1="2" x2="10" y2="4"/>
+            <line x1="14" y1="2" x2="14" y2="4"/>
+          </svg>
+        </div>
+        <h1 style="font-family:'Fraunces',serif;font-size:24px;font-weight:600;color:#F0DCC8;margin:0 0 6px;text-align:center;">
+          CoffeeCounter
+        </h1>
+        <p style="font-size:13px;color:#7A5A3A;margin:0;text-align:center;">
+          EBI coffee lab — sign in with your institute email
+        </p>
+      </div>
+
+      <!-- Form -->
+      <form method="POST" style="display:flex;flex-direction:column;gap:14px;">
+        <div>
+          <label for="email" style="display:block;font-size:12px;font-weight:600;color:#7A5A3A;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px;">
+            EBI email address
+          </label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            inputmode="email"
+            autocomplete="email"
+            placeholder="yourname@ebi.ac.uk"
+            required
+            style="width:100%;background:#160E08;border:1px solid #422610;border-radius:12px;padding:14px 16px;color:#F0DCC8;font-size:16px;outline:none;font-family:'Outfit',sans-serif;"
+          />
+        </div>
+
+        {error && (
+          <p role="alert" style="font-size:13px;color:#E07070;background:rgba(200,64,64,0.1);border:1px solid rgba(200,64,64,0.25);border-radius:10px;padding:10px 14px;margin:0;">
+            {error}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          style="width:100%;background:#C47820;border:none;border-radius:12px;padding:15px;color:#0A0705;font-size:15px;font-weight:700;cursor:pointer;font-family:'Outfit',sans-serif;margin-top:4px;"
+        >
+          Send magic link
+        </button>
+      </form>
+
+      <p style="text-align:center;font-size:12px;color:#5A3A20;margin-top:20px;line-height:1.6;">
+        We'll email you a one-click sign-in link.<br/>No password needed.
+      </p>
+
+    </div>
+  </div>
+</Layout>

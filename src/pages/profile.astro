@@ -5,6 +5,9 @@ const { user, supabase } = Astro.locals
 
 if (!user) return Astro.redirect('/auth/signin')
 
+const emailLocal = user.email?.split('@')[0] ?? 'scientist'
+const displayName = emailLocal
+
 const [totalRes, monthRes, weekRes, favoriteRes] = await Promise.all([
   supabase.from('coffee_logs').select('id', { count: 'exact', head: true }).eq('user_id', user.id),
   supabase.from('coffee_logs').select('id', { count: 'exact', head: true }).eq('user_id', user.id)
@@ -22,13 +25,8 @@ const [totalRes, monthRes, weekRes, favoriteRes] = await Promise.all([
 
 const totalCups = totalRes.count ?? 0
 const monthCups = monthRes.count ?? 0
-const weekCups = weekRes.count ?? 0
-
-const favorite = (favoriteRes.data as { rating: number; bean_bags: { name: string; roaster: string | null } | null } | null)?.bean_bags
-
-const name = user.user_metadata?.full_name ?? user.user_metadata?.user_name ?? 'Scientist'
-const avatar = user.user_metadata?.avatar_url
-const username = user.user_metadata?.user_name
+const weekCups  = weekRes.count ?? 0
+const favorite  = (favoriteRes.data as { rating: number; bean_bags: { name: string; roaster: string | null } | null } | null)?.bean_bags
 ---
 
 <Layout title="CoffeeCounter — Profile" activePage="profile">
@@ -36,28 +34,25 @@ const username = user.user_metadata?.user_name
 
     <!-- Avatar + Name -->
     <div style="display:flex;flex-direction:column;align-items:center;margin-bottom:36px;" class="animate-fade-up">
-      {avatar ? (
-        <img src={avatar} alt={name} width={80} height={80}
-          style="border-radius:50%;border:2px solid #422610;margin-bottom:14px;" />
-      ) : (
-        <div style="width:80px;height:80px;border-radius:50%;background:#2D1B0A;border:2px solid #422610;margin-bottom:14px;" />
-      )}
+      <div style="width:80px;height:80px;border-radius:50%;background:#2D1B0A;border:2px solid #5E3818;display:flex;align-items:center;justify-content:center;margin-bottom:14px;">
+        <span style="font-family:'IBM Plex Mono',monospace;font-size:26px;font-weight:500;color:#C47820;text-transform:uppercase;">
+          {displayName.slice(0, 2)}
+        </span>
+      </div>
       <h1 style="font-family:'Fraunces',serif;font-size:24px;font-weight:600;color:#F0DCC8;margin:0 0 4px;">
-        {name}
+        {displayName}
       </h1>
-      {username && (
-        <p style="font-size:13px;color:#7A5A3A;margin:0;font-family:'IBM Plex Mono',monospace;">
-          @{username}
-        </p>
-      )}
+      <p style="font-size:13px;color:#7A5A3A;margin:0;font-family:'IBM Plex Mono',monospace;">
+        {user.email}
+      </p>
     </div>
 
     <!-- Stats -->
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:24px;" class="animate-fade-up" style="animation-delay:0.1s">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:24px;" class="animate-fade-up">
       {[
-        { label: 'All time', value: totalCups },
-        { label: 'This month', value: monthCups },
-        { label: 'This week', value: weekCups },
+        { label: 'All time',    value: totalCups },
+        { label: 'This month',  value: monthCups },
+        { label: 'This week',   value: weekCups  },
       ].map(s => (
         <div style="background:#160E08;border:1px solid #2D1B0A;border-radius:12px;padding:14px;text-align:center;">
           <div style="font-family:'IBM Plex Mono',monospace;font-size:28px;font-weight:500;color:#C47820;line-height:1;">
@@ -70,9 +65,9 @@ const username = user.user_metadata?.user_name
       ))}
     </div>
 
-    <!-- Favorite bean -->
+    <!-- Favourite bean -->
     {favorite && (
-      <div style="background:#160E08;border:1px solid #2D1B0A;border-radius:12px;padding:16px;margin-bottom:24px;" class="animate-fade-up" style="animation-delay:0.15s">
+      <div style="background:#160E08;border:1px solid #2D1B0A;border-radius:12px;padding:16px;margin-bottom:24px;" class="animate-fade-up">
         <div style="font-size:11px;font-weight:600;color:#5A3A20;letter-spacing:0.08em;text-transform:uppercase;margin-bottom:8px;">
           Top rated bean
         </div>
@@ -86,7 +81,7 @@ const username = user.user_metadata?.user_name
     )}
 
     <!-- Actions -->
-    <div style="display:flex;flex-direction:column;gap:10px;" class="animate-fade-up" style="animation-delay:0.2s">
+    <div style="display:flex;flex-direction:column;gap:10px;" class="animate-fade-up">
       <a href="/beans" style="display:flex;align-items:center;justify-content:space-between;background:#160E08;border:1px solid #2D1B0A;border-radius:12px;padding:16px;text-decoration:none;color:#F0DCC8;">
         <span style="font-size:15px;font-weight:500;">Bean library</span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5A3A20" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
@@ -99,5 +94,6 @@ const username = user.user_metadata?.user_name
         Sign out
       </a>
     </div>
+
   </div>
 </Layout>

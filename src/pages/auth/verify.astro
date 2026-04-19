@@ -1,0 +1,38 @@
+---
+import Layout from '../../layouts/Layout.astro'
+
+if (Astro.locals.session) return Astro.redirect('/')
+
+const email = Astro.url.searchParams.get('email') ?? 'your inbox'
+---
+
+<Layout title="CoffeeCounter — Check your email" activePage="home">
+  <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100dvh - 124px);padding:24px;" class="animate-fade-up">
+    <div style="width:100%;max-width:360px;text-align:center;">
+
+      <div style="width:64px;height:64px;border-radius:50%;background:#160E08;border:1.5px solid #422610;display:flex;align-items:center;justify-content:center;margin:0 auto 20px;">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#C47820" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="4" width="20" height="16" rx="2"/>
+          <polyline points="2,4 12,13 22,4"/>
+        </svg>
+      </div>
+
+      <h1 style="font-family:'Fraunces',serif;font-size:24px;font-weight:600;color:#F0DCC8;margin:0 0 10px;">
+        Check your email
+      </h1>
+      <p style="font-size:14px;color:#B89070;margin:0 0 6px;line-height:1.6;">
+        We sent a magic link to
+      </p>
+      <p style="font-family:'IBM Plex Mono',monospace;font-size:14px;color:#C47820;margin:0 0 28px;word-break:break-all;">
+        {email}
+      </p>
+      <p style="font-size:13px;color:#5A3A20;line-height:1.6;margin:0 0 28px;">
+        Click the link in the email to sign in. It expires in 1 hour.
+      </p>
+
+      <a href="/auth/signin" style="font-size:13px;color:#7A5A3A;text-decoration:none;border-bottom:1px solid #422610;padding-bottom:1px;">
+        Use a different email
+      </a>
+    </div>
+  </div>
+</Layout>

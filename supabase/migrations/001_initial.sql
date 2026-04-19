@@ -43,24 +43,28 @@ create table public.bean_votes (
 
 -- ── Indexes ───────────────────────────────────
 
-create index coffee_logs_user_id_idx  on public.coffee_logs (user_id);
-create index coffee_logs_logged_at_idx on public.coffee_logs (logged_at desc);
+create index coffee_logs_user_id_idx    on public.coffee_logs (user_id);
+create index coffee_logs_logged_at_idx  on public.coffee_logs (logged_at desc);
 create index bean_votes_bean_bag_id_idx on public.bean_votes (bean_bag_id);
 
 -- ── Trigger: auto-create profile on signup ───
+-- Derives display name from the local-part of the @ebi.ac.uk email.
 
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer set search_path = public
 as $$
+declare
+  email_local text;
 begin
-  insert into public.profiles (id, full_name, avatar_url, username)
+  email_local := split_part(new.email, '@', 1);
+  insert into public.profiles (id, username, full_name, avatar_url)
   values (
     new.id,
-    new.raw_user_meta_data->>'full_name',
-    new.raw_user_meta_data->>'avatar_url',
-    new.raw_user_meta_data->>'user_name'
+    coalesce(new.raw_user_meta_data->>'user_name', email_local),
+    coalesce(new.raw_user_meta_data->>'full_name', email_local),
+    new.raw_user_meta_data->>'avatar_url'
   )
   on conflict (id) do nothing;
   return new;
@@ -73,41 +77,25 @@ create trigger on_auth_user_created
 
 -- ── Row Level Security ────────────────────────
 
-alter table public.profiles   enable row level security;
-alter table public.bean_bags  enable row level security;
+alter table public.profiles    enable row level security;
+alter table public.bean_bags   enable row level security;
 alter table public.coffee_logs enable row level security;
 alter table public.bean_votes  enable row level security;
 
 -- Profiles
-create policy "profiles_select_all"
-  on public.profiles for select using (true);
-
-create policy "profiles_update_own"
-  on public.profiles for update using (auth.uid() = id);
+create policy "profiles_select_all"  on public.profiles for select using (true);
+create policy "profiles_update_own"  on public.profiles for update using (auth.uid() = id);
 
 -- Bean bags
-create policy "bean_bags_select_all"
-  on public.bean_bags for select using (true);
-
-create policy "bean_bags_insert_auth"
-  on public.bean_bags for insert with check (auth.uid() is not null);
-
-create policy "bean_bags_update_auth"
-  on public.bean_bags for update using (auth.uid() is not null);
+create policy "bean_bags_select_all"  on public.bean_bags for select using (true);
+create policy "bean_bags_insert_auth" on public.bean_bags for insert with check (auth.uid() is not null);
+create policy "bean_bags_update_auth" on public.bean_bags for update using (auth.uid() is not null);
 
 -- Coffee logs
-create policy "coffee_logs_select_all"
-  on public.coffee_logs for select using (true);
-
-create policy "coffee_logs_insert_own"
-  on public.coffee_logs for insert with check (auth.uid() = user_id);
+create policy "coffee_logs_select_all" on public.coffee_logs for select using (true);
+create policy "coffee_logs_insert_own" on public.coffee_logs for insert with check (auth.uid() = user_id);
 
 -- Bean votes
-create policy "bean_votes_select_all"
-  on public.bean_votes for select using (true);
-
-create policy "bean_votes_insert_own"
-  on public.bean_votes for insert with check (auth.uid() = user_id);
-
-create policy "bean_votes_update_own"
-  on public.bean_votes for update using (auth.uid() = user_id);
+create policy "bean_votes_select_all"  on public.bean_votes for select using (true);
+create policy "bean_votes_insert_own"  on public.bean_votes for insert with check (auth.uid() = user_id);
+create policy "bean_votes_update_own"  on public.bean_votes for update using (auth.uid() = user_id);

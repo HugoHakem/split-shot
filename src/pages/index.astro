@@ -26,7 +26,7 @@ const [todayLogsRes, userCountRes] = await Promise.all([
 
 const todayLogs: LogWithProfile[] = (todayLogsRes.data ?? []) as unknown as LogWithProfile[]
 const userTodayCount = (userCountRes as { count: number | null }).count ?? 0
-const userName = user?.user_metadata?.full_name ?? user?.user_metadata?.user_name ?? null
+const userName = user?.email?.split('@')[0] ?? null
 ---
 
 <Layout title="CoffeeCounter — Home" activePage="home">
