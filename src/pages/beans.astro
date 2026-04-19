@@ -1,0 +1,34 @@
+---
+import Layout from '../layouts/Layout.astro'
+import BeansList from '../components/BeansList'
+import type { BeanWithStats } from '../types'
+
+const { supabase, user } = Astro.locals
+
+const [beansRes, votesRes] = await Promise.all([
+  supabase.from('bean_bags').select('*').order('created_at', { ascending: false }),
+  supabase.from('bean_votes').select('*'),
+])
+
+const beans = beansRes.data ?? []
+const votes = votesRes.data ?? []
+
+const beansWithStats: BeanWithStats[] = beans.map(bean => {
+  const beanVotes = votes.filter(v => v.bean_bag_id === bean.id)
+  const userVote = user ? (beanVotes.find(v => v.user_id === user.id)?.rating ?? null) : null
+  const avgRating = beanVotes.length > 0
+    ? beanVotes.reduce((s, v) => s + v.rating, 0) / beanVotes.length
+    : 0
+  return { ...bean, avg_rating: avgRating, vote_count: beanVotes.length, user_vote: userVote }
+})
+---
+
+<Layout title="CoffeeCounter — Beans" activePage="beans">
+  <div style="padding: 24px 0 20px;">
+    <BeansList
+      client:load
+      userId={user?.id ?? null}
+      initialBeans={beansWithStats}
+    />
+  </div>
+</Layout>

@@ -1,0 +1,42 @@
+---
+import Layout from '../layouts/Layout.astro'
+import CoffeeLogButton from '../components/CoffeeLogButton'
+import type { LogWithProfile } from '../types'
+
+const { session, supabase, user } = Astro.locals
+
+const today = new Date()
+today.setHours(0, 0, 0, 0)
+
+const [todayLogsRes, userCountRes] = await Promise.all([
+  supabase
+    .from('coffee_logs')
+    .select('id, user_id, logged_at, profiles(username, avatar_url)')
+    .gte('logged_at', today.toISOString())
+    .order('logged_at', { ascending: false })
+    .limit(20),
+  user
+    ? supabase
+        .from('coffee_logs')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+        .gte('logged_at', today.toISOString())
+    : Promise.resolve({ count: 0, error: null }),
+])
+
+const todayLogs: LogWithProfile[] = (todayLogsRes.data ?? []) as unknown as LogWithProfile[]
+const userTodayCount = (userCountRes as { count: number | null }).count ?? 0
+const userName = user?.user_metadata?.full_name ?? user?.user_metadata?.user_name ?? null
+---
+
+<Layout title="CoffeeCounter — Home" activePage="home">
+  <div style="padding: 24px 0 20px;">
+    <CoffeeLogButton
+      client:load
+      userId={user?.id ?? null}
+      initialCount={userTodayCount}
+      initialLogs={todayLogs}
+      userName={userName}
+    />
+  </div>
+</Layout>

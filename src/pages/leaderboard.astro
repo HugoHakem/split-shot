@@ -1,0 +1,47 @@
+---
+import Layout from '../layouts/Layout.astro'
+import LeaderboardView from '../components/LeaderboardView'
+import type { LeaderboardEntry } from '../types'
+
+const { supabase, user } = Astro.locals
+
+const [logsRes, profilesRes, beansRes] = await Promise.all([
+  supabase.from('coffee_logs').select('user_id'),
+  supabase.from('profiles').select('id, username, full_name, avatar_url'),
+  supabase.from('bean_bags').select('price_cents'),
+])
+
+const logs = logsRes.data ?? []
+const profiles = profilesRes.data ?? []
+const beans = beansRes.data ?? []
+
+const totalCostCents = beans.reduce((s, b) => s + b.price_cents, 0)
+const totalCups = logs.length
+
+const cupsByUser = new Map<string, number>()
+for (const log of logs) {
+  cupsByUser.set(log.user_id, (cupsByUser.get(log.user_id) ?? 0) + 1)
+}
+
+const entries: LeaderboardEntry[] = profiles
+  .filter(p => cupsByUser.has(p.id))
+  .map(p => ({
+    profile: p,
+    cup_count: cupsByUser.get(p.id) ?? 0,
+    cost_cents: Math.round(((cupsByUser.get(p.id) ?? 0) / Math.max(totalCups, 1)) * totalCostCents),
+  }))
+  .sort((a, b) => b.cup_count - a.cup_count)
+---
+
+<Layout title="CoffeeCounter — Rankings" activePage="leaderboard">
+  <div style="padding: 24px 0 20px;">
+    <LeaderboardView
+      client:load
+      userId={user?.id ?? null}
+      entries={entries}
+      totalCostCents={totalCostCents}
+      totalCups={totalCups}
+      period="month"
+    />
+  </div>
+</Layout>
