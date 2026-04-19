@@ -1,0 +1,51 @@
+export interface Profile {
+  id: string
+  username: string | null
+  full_name: string | null
+  avatar_url: string | null
+}
+
+export interface BeanBag {
+  id: string
+  name: string
+  roaster: string | null
+  origin: string | null
+  weight_grams: number
+  price_cents: number
+  purchase_date: string
+  registered_by: string | null
+  notes: string | null
+  is_active: boolean
+  created_at: string
+}
+
+export interface CoffeeLog {
+  id: string
+  user_id: string
+  bean_bag_id: string | null
+  logged_at: string
+}
+
+export interface BeanVote {
+  id: string
+  user_id: string
+  bean_bag_id: string
+  rating: number
+  created_at: string
+}
+
+export interface LogWithProfile extends CoffeeLog {
+  profiles: { username: string | null; avatar_url: string | null } | null
+}
+
+export interface BeanWithStats extends BeanBag {
+  avg_rating: number
+  vote_count: number
+  user_vote: number | null
+}
+
+export interface LeaderboardEntry {
+  profile: Profile
+  cup_count: number
+  cost_cents: number
+}

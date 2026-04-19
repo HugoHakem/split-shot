@@ -1,0 +1,95 @@
+---
+import '../styles/global.css'
+
+interface Props {
+  title?: string
+  activePage?: 'home' | 'beans' | 'leaderboard' | 'profile'
+}
+
+const { title = 'CoffeeCounter', activePage = 'home' } = Astro.props
+const user = Astro.locals.user
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0A0705" />
+    <meta name="description" content="Track coffee consumption among scientists" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☕</text></svg>" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <div style="padding-top: var(--top-h); padding-bottom: var(--nav-h); min-height: 100dvh;">
+      <slot />
+    </div>
+
+    <!-- Top bar -->
+    <header style="position:fixed;top:0;left:0;right:0;height:var(--top-h);background:rgba(10,7,5,0.9);backdrop-filter:blur(12px);border-bottom:1px solid #2D1B0A;display:flex;align-items:center;justify-content:space-between;padding:0 20px;z-index:40;">
+      <a href="/" style="text-decoration:none;display:flex;align-items:center;gap:8px;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#C47820" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17 8h1a4 4 0 0 1 0 8h-1"/>
+          <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z"/>
+          <line x1="6" y1="2" x2="6" y2="4"/>
+          <line x1="10" y1="2" x2="10" y2="4"/>
+          <line x1="14" y1="2" x2="14" y2="4"/>
+        </svg>
+        <span style="font-family:'Fraunces',serif;font-size:17px;color:#F0DCC8;letter-spacing:-0.01em;">CoffeeCounter</span>
+      </a>
+      {user ? (
+        <a href="/profile" style="display:flex;align-items:center;gap:8px;text-decoration:none;">
+          {user.user_metadata?.avatar_url && (
+            <img
+              src={user.user_metadata.avatar_url}
+              alt={user.user_metadata?.user_name ?? 'Profile'}
+              width="30" height="30"
+              style="border-radius:50%;border:1.5px solid #422610;"
+            />
+          )}
+        </a>
+      ) : (
+        <a href="/auth/signin" style="font-size:13px;font-weight:500;color:#C47820;text-decoration:none;padding:6px 14px;border:1px solid #422610;border-radius:100px;">
+          Sign in
+        </a>
+      )}
+    </header>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav" role="navigation" aria-label="Main navigation">
+      <a href="/" class={`nav-item ${activePage === 'home' ? 'active' : ''}`} aria-label="Home" aria-current={activePage === 'home' ? 'page' : undefined}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17 8h1a4 4 0 0 1 0 8h-1"/>
+          <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z"/>
+          <line x1="6" y1="2" x2="6" y2="4"/>
+          <line x1="10" y1="2" x2="10" y2="4"/>
+          <line x1="14" y1="2" x2="14" y2="4"/>
+        </svg>
+        <span>Home</span>
+      </a>
+      <a href="/beans" class={`nav-item ${activePage === 'beans' ? 'active' : ''}`} aria-label="Beans" aria-current={activePage === 'beans' ? 'page' : undefined}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <ellipse cx="12" cy="12" rx="9" ry="5" transform="rotate(-30 12 12)"/>
+          <path d="M12 7c0 4-4 8-4 8"/>
+          <path d="M12 7c0 4 4 8 4 8"/>
+        </svg>
+        <span>Beans</span>
+      </a>
+      <a href="/leaderboard" class={`nav-item ${activePage === 'leaderboard' ? 'active' : ''}`} aria-label="Leaderboard" aria-current={activePage === 'leaderboard' ? 'page' : undefined}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="12" width="4" height="9" rx="1"/>
+          <rect x="10" y="7" width="4" height="14" rx="1"/>
+          <rect x="17" y="3" width="4" height="18" rx="1"/>
+        </svg>
+        <span>Rankings</span>
+      </a>
+      <a href="/profile" class={`nav-item ${activePage === 'profile' ? 'active' : ''}`} aria-label="Profile" aria-current={activePage === 'profile' ? 'page' : undefined}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="8" r="4"/>
+          <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
+        </svg>
+        <span>Profile</span>
+      </a>
+    </nav>
+  </body>
+</html>
