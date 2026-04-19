@@ -7,7 +7,7 @@ Mobile-first Astro SSR app for scientists to track shared coffee consumption, vo
 - **Astro** (`output: 'server'`) with Netlify adapter for SSR
 - **React** islands (`client:load`) for interactive components
 - **Tailwind CSS v4** via `@tailwindcss/vite` — no `tailwind.config.js`, configure in CSS
-- **Supabase** for PostgreSQL database + GitHub OAuth
+- **Supabase** for PostgreSQL database + Magic Link email auth
 - **pnpm** as package manager
 
 ## Project Structure
@@ -25,7 +25,11 @@ src/
     beans.astro     # Bean library — cards with star voting + add modal
     leaderboard.astro  # Rankings + cost split
     profile.astro   # User stats + sign out
-    auth/           # signin → callback → signout (GitHub OAuth PKCE flow)
+    auth/
+      signin.astro    # Email form — validates @ebi.ac.uk, sends magic link
+      verify.astro    # "Check your inbox" screen + Resend option
+      callback.astro  # Exchanges PKCE code for session (exchangeCodeForSession)
+      signout.astro   # Clears session, redirects to /
     api/            # REST endpoints (auth-gated)
   styles/global.css # Design system: tokens, animations, component styles
   types.ts          # Shared TypeScript interfaces
@@ -35,10 +39,16 @@ supabase/
 
 ## Auth Flow
 
-GitHub OAuth via Supabase PKCE:
-1. `GET /auth/signin` → Supabase redirects to GitHub
-2. GitHub → `GET /auth/callback?code=...` → `exchangeCodeForSession` → redirect `/`
-3. Middleware runs on every request: reads session cookie, populates `Astro.locals`
+Passwordless Magic Link via Supabase, restricted to `@ebi.ac.uk` domain:
+
+1. `POST /auth/signin` — validates email domain server-side, calls `signInWithOtp`, sets `otp_pending` cookie (55 min), redirects to `/auth/verify`
+2. User clicks link in email → Supabase redirects to `GET /auth/callback?code=...`
+3. `/auth/callback` calls `exchangeCodeForSession(code)` (PKCE), clears `otp_pending` cookie, redirects to `/`
+4. Middleware runs on every request: reads session cookie, populates `Astro.locals`
+
+**Rate-limit guard:** if `otp_pending` cookie matches the submitted email, the sign-in page skips re-sending and shows the verify screen immediately. A "Resend" button posts `force=1` to bypass this.
+
+**Session persistence:** access token (1 h) + refresh token (60 days), both as `httpOnly` cookies. The middleware refreshes silently on each request — users rarely need to re-authenticate.
 
 Access in `.astro` files: `const { session, user, supabase } = Astro.locals`
 
@@ -47,7 +57,7 @@ Access in `.astro` files: `const { session, user, supabase } = Astro.locals`
 Tables: `profiles`, `bean_bags`, `coffee_logs`, `bean_votes`
 
 All tables have RLS enabled. Reads are public; writes require `auth.uid()`.
-A trigger auto-creates a `profiles` row on GitHub sign-up.
+A trigger auto-creates a `profiles` row on sign-up, using the email local-part as the default username (e.g. `hakem` from `hakem@ebi.ac.uk`).
 
 Cost split formula: `user_cups / total_cups × total_bean_spend`
 
@@ -90,7 +100,8 @@ pnpm preview   # preview the build
 
 ## Supabase Setup Checklist
 
-1. Run `supabase/migrations/001_initial.sql` in the Supabase SQL editor
-2. Enable GitHub provider in Supabase → Authentication → Providers
-3. Set callback URL in GitHub OAuth app: `https://<project>.supabase.co/auth/v1/callback`
+1. ~~Run `supabase/migrations/001_initial.sql`~~ — already applied via MCP
+2. In Supabase Dashboard → **Authentication → Providers → Email**: enable Email provider + Confirm email
+3. No GitHub OAuth app needed — magic link only
 4. Env vars in `.env`: `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+5. For Netlify: add the same env vars in Site settings + add `https://<your-app>.netlify.app/auth/callback` to Supabase → Authentication → URL Configuration → Redirect URLs

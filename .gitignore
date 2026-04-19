@@ -27,3 +27,7 @@ pnpm-debug.log*
 
 # local claude
 .claude/settings.local.json
+.claude/skills
+
+# Local Netlify folder
+.netlify
