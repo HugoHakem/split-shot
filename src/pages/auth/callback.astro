@@ -9,10 +9,16 @@ const next       = Astro.url.searchParams.get('next') ?? '/'
 
 if (code) {
   const { error } = await Astro.locals.supabase.auth.exchangeCodeForSession(code)
-  if (!error) return Astro.redirect(next)
+  if (!error) {
+    Astro.cookies.delete('otp_pending', { path: '/' })
+    return Astro.redirect(next)
+  }
 } else if (token_hash && type) {
   const { error } = await Astro.locals.supabase.auth.verifyOtp({ token_hash, type })
-  if (!error) return Astro.redirect(next)
+  if (!error) {
+    Astro.cookies.delete('otp_pending', { path: '/' })
+    return Astro.redirect(next)
+  }
 }
 
 return Astro.redirect('/auth/signin')

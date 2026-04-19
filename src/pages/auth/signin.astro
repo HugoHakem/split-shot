@@ -3,16 +3,23 @@ import Layout from '../../layouts/Layout.astro'
 
 if (Astro.locals.session) return Astro.redirect('/')
 
-let sent = false
 let error: string | null = null
 
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData()
   const email = form.get('email')?.toString().toLowerCase().trim() ?? ''
+  const force = form.get('force') === '1'
 
   if (!email.endsWith('@ebi.ac.uk')) {
     error = 'Only @ebi.ac.uk addresses are allowed.'
   } else {
+    // If a link was recently sent for this exact email, skip re-sending
+    // unless the user explicitly clicked "Resend" (force=1).
+    const pendingEmail = Astro.cookies.get('otp_pending')?.value
+    if (!force && pendingEmail === email) {
+      return Astro.redirect(`/auth/verify?email=${encodeURIComponent(email)}&pending=1`)
+    }
+
     const { error: supaErr } = await Astro.locals.supabase.auth.signInWithOtp({
       email,
       options: {
@@ -20,9 +27,17 @@ if (Astro.request.method === 'POST') {
         shouldCreateUser: true,
       },
     })
+
     if (supaErr) {
-      error = 'Could not send the link. Please try again.'
+      error = 'Could not send the link — try again in a moment.'
     } else {
+      // Remember we sent a link; Supabase links expire after 1 hour.
+      Astro.cookies.set('otp_pending', email, {
+        maxAge: 55 * 60,
+        path: '/',
+        sameSite: 'lax',
+        httpOnly: true,
+      })
       return Astro.redirect(`/auth/verify?email=${encodeURIComponent(email)}`)
     }
   }
@@ -30,11 +45,9 @@ if (Astro.request.method === 'POST') {
 ---
 
 <Layout title="CoffeeCounter — Sign in" activePage="home">
-  <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100dvh - 124px);padding:24px 24px;">
-
+  <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100dvh - 124px);padding:24px;">
     <div style="width:100%;max-width:360px;" class="animate-fade-up">
 
-      <!-- Logo mark -->
       <div style="display:flex;flex-direction:column;align-items:center;margin-bottom:36px;">
         <div style="width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 38% 35%,#2D1B0A,#160E08);border:1.5px solid #5E3818;display:flex;align-items:center;justify-content:center;margin-bottom:16px;">
           <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#C47820" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
@@ -53,7 +66,6 @@ if (Astro.request.method === 'POST') {
         </p>
       </div>
 
-      <!-- Form -->
       <form method="POST" style="display:flex;flex-direction:column;gap:14px;">
         <div>
           <label for="email" style="display:block;font-size:12px;font-weight:600;color:#7A5A3A;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px;">
