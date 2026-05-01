@@ -1,13 +1,19 @@
 ---
 import Layout from '../layouts/Layout.astro'
 
-const { user, supabase } = Astro.locals
+const { user, supabase, group } = Astro.locals
 
 if (!user) return Astro.redirect('/auth/signin')
 
 const emailLocal = user.email?.split('@')[0] ?? 'scientist'
 
-const [totalRes, monthRes, weekRes, favoriteRes] = await Promise.all([
+type MemberRow = {
+  user_id: string
+  role: string
+  profiles: { id: string; username: string | null; full_name: string | null } | null
+}
+
+const [totalRes, monthRes, weekRes, favoriteRes, membersRes] = await Promise.all([
   supabase.from('coffee_logs').select('id', { count: 'exact', head: true }).eq('user_id', user.id),
   supabase.from('coffee_logs').select('id', { count: 'exact', head: true }).eq('user_id', user.id)
     .gte('logged_at', new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString()),
@@ -20,18 +26,35 @@ const [totalRes, monthRes, weekRes, favoriteRes] = await Promise.all([
     .order('rating', { ascending: false })
     .limit(1)
     .maybeSingle(),
+  group
+    ? supabase
+        .from('group_members')
+        .select('user_id, role, profiles(id, username, full_name)')
+        .eq('group_id', group.id)
+        .order('joined_at', { ascending: true })
+    : Promise.resolve({ data: [] }),
 ])
 
 const totalCups = totalRes.count ?? 0
 const monthCups = monthRes.count ?? 0
 const weekCups  = weekRes.count ?? 0
 const favorite  = (favoriteRes.data as { rating: number; bean_bags: { name: string; roaster: string | null } | null } | null)?.bean_bags
+const members   = (membersRes.data ?? []) as MemberRow[]
+
+const otherMembers = members.filter(m => m.user_id !== user.id)
+const isOwner      = group?.role === 'owner'
+const inviteUrl    = group ? `${Astro.url.origin}/join/${group.invite_token}` : null
+
+function displayName(m: MemberRow) {
+  return m.profiles?.username ?? m.profiles?.full_name ?? m.user_id.slice(0, 8)
+}
 ---
 
 <Layout title="CoffeeCounter — Profile" activePage="profile">
   <div style="padding: 32px 20px 20px; max-width: 480px; margin: 0 auto;">
 
-    <div style="display:flex;flex-direction:column;align-items:center;margin-bottom:36px;" class="animate-fade-up">
+    <!-- Avatar + name -->
+    <div style="display:flex;flex-direction:column;align-items:center;margin-bottom:32px;" class="animate-fade-up">
       <div style="width:80px;height:80px;border-radius:50%;background:var(--c-surface3);border:2px solid var(--c-borderlt);display:flex;align-items:center;justify-content:center;margin-bottom:14px;box-shadow:0 2px 12px rgba(var(--c-accent-rgb),0.12);">
         <span style="font-family:'IBM Plex Mono',monospace;font-size:26px;font-weight:500;color:var(--c-accent);text-transform:uppercase;">
           {emailLocal.slice(0, 2)}
@@ -45,13 +68,14 @@ const favorite  = (favoriteRes.data as { rating: number; bean_bags: { name: stri
       </p>
     </div>
 
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:24px;" class="animate-fade-up">
+    <!-- Cup stats -->
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:20px;" class="animate-fade-up">
       {[
         { label: 'All time',   value: totalCups },
         { label: 'This month', value: monthCups },
         { label: 'This week',  value: weekCups  },
       ].map(s => (
-        <div style="background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:14px;text-align:center;box-shadow:0 1px 3px rgba(var(--c-ink-rgb),0.04);">
+        <div style="background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:14px;text-align:center;">
           <div style="font-family:'IBM Plex Mono',monospace;font-size:28px;font-weight:500;color:var(--c-accent);line-height:1;">
             {s.value}
           </div>
@@ -62,8 +86,9 @@ const favorite  = (favoriteRes.data as { rating: number; bean_bags: { name: stri
       ))}
     </div>
 
+    <!-- Favorite bean -->
     {favorite && (
-      <div style="background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:16px;margin-bottom:24px;box-shadow:0 1px 3px rgba(var(--c-ink-rgb),0.04);" class="animate-fade-up">
+      <div style="background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:16px;margin-bottom:20px;" class="animate-fade-up">
         <div style="font-size:11px;font-weight:600;color:var(--c-ink4);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:8px;">
           Top rated bean
         </div>
@@ -76,12 +101,120 @@ const favorite  = (favoriteRes.data as { rating: number; bean_bags: { name: stri
       </div>
     )}
 
+    <!-- Group card -->
+    {group && (
+      <div style="background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:16px;margin-bottom:20px;" class="animate-fade-up">
+
+        <!-- Header -->
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+          <div style="font-size:11px;font-weight:600;color:var(--c-ink4);letter-spacing:0.08em;text-transform:uppercase;">
+            Your group
+          </div>
+          <span style={`font-size:10px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;padding:3px 8px;border-radius:100px;${isOwner ? 'background:rgba(var(--c-accent-rgb),0.12);color:var(--c-accent);' : 'background:var(--c-surface2);color:var(--c-ink3);'}`}>
+            {isOwner ? 'Owner' : 'Member'}
+          </span>
+        </div>
+        <div style="font-family:'Fraunces',serif;font-size:18px;color:var(--c-ink);font-weight:600;margin-bottom:14px;">
+          {group.name}
+        </div>
+
+        <!-- Member list -->
+        <div style="margin-bottom:14px;">
+          <p style="font-size:11px;font-weight:600;color:var(--c-ink4);letter-spacing:0.07em;text-transform:uppercase;margin:0 0 8px;">
+            {members.length} member{members.length !== 1 ? 's' : ''}
+          </p>
+          <div style="display:flex;flex-direction:column;gap:4px;">
+            {members.map(m => (
+              <div
+                data-member-row={m.user_id}
+                style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--c-bg);border:1px solid var(--c-border);border-radius:8px;"
+              >
+                <div style="width:28px;height:28px;border-radius:50%;background:var(--c-surface2);border:1px solid var(--c-borderlt);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                  <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:500;color:var(--c-accent);text-transform:uppercase;">
+                    {displayName(m).slice(0, 2)}
+                  </span>
+                </div>
+                <span style={`flex:1;font-size:13px;font-weight:${m.user_id === user.id ? '600' : '400'};color:var(--c-ink);`}>
+                  {displayName(m)}{m.user_id === user.id ? ' (you)' : ''}
+                </span>
+                {m.role === 'owner' && (
+                  <span style="font-size:10px;font-weight:600;color:var(--c-accent);letter-spacing:0.05em;text-transform:uppercase;padding:2px 6px;background:rgba(var(--c-accent-rgb),0.1);border-radius:4px;">
+                    Owner
+                  </span>
+                )}
+                {isOwner && m.user_id !== user.id && (
+                  <div data-kick-controls={m.user_id} style="display:flex;align-items:center;gap:6px;">
+                    <button
+                      data-kick-btn={m.user_id}
+                      data-username={displayName(m)}
+                      style="font-size:11px;color:var(--c-err);background:none;border:1px solid rgba(var(--c-err-rgb),0.2);border-radius:6px;padding:3px 8px;cursor:pointer;font-family:'Outfit',sans-serif;"
+                    >
+                      Remove
+                    </button>
+                    <span data-kick-confirm={m.user_id} style="display:none;font-size:11px;color:var(--c-ink3);">
+                      Remove {displayName(m)}?
+                      <button data-kick-yes={m.user_id} style="margin-left:5px;font-size:11px;color:var(--c-err);background:none;border:none;cursor:pointer;font-weight:600;font-family:'Outfit',sans-serif;">Yes</button>
+                      <button data-kick-no={m.user_id}  style="margin-left:4px;font-size:11px;color:var(--c-ink3);background:none;border:none;cursor:pointer;font-family:'Outfit',sans-serif;">No</button>
+                    </span>
+                    <span data-kick-error={m.user_id} style="display:none;font-size:11px;color:var(--c-err);max-width:160px;text-align:right;line-height:1.3;"></span>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <!-- Invite link -->
+        <div style="background:var(--c-bg);border:1px solid var(--c-border);border-radius:10px;padding:10px 12px;display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+          <span id="invite-url" style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--c-ink3);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+            {inviteUrl}
+          </span>
+          <button id="copy-invite" style="flex-shrink:0;background:var(--c-surface2);border:1px solid var(--c-border);border-radius:6px;padding:5px 10px;font-size:11px;font-weight:600;color:var(--c-ink);cursor:pointer;font-family:'Outfit',sans-serif;">
+            Copy
+          </button>
+        </div>
+        {isOwner && (
+          <button id="refresh-invite" style="font-size:12px;color:var(--c-ink3);background:none;border:none;padding:0;cursor:pointer;font-family:'Outfit',sans-serif;text-decoration:underline;text-underline-offset:2px;margin-bottom:14px;display:block;">
+            Regenerate invite link
+          </button>
+        )}
+
+        <!-- Leave group section -->
+        <div style="padding-top:14px;border-top:1px solid var(--c-border);">
+          <p id="leave-error" style="display:none;font-size:12px;color:var(--c-err);margin:0 0 10px;line-height:1.5;"></p>
+
+          <!-- Owner transfer picker (hidden until leave is clicked) -->
+          {isOwner && otherMembers.length > 0 && (
+            <div id="transfer-section" style="display:none;margin-bottom:12px;">
+              <p style="font-size:12px;color:var(--c-ink3);margin:0 0 8px;">Pick a new owner:</p>
+              <select id="new-owner-select" style="width:100%;background:var(--c-bg);border:1px solid var(--c-border);border-radius:8px;padding:9px 12px;color:var(--c-ink);font-size:13px;font-family:'Outfit',sans-serif;box-sizing:border-box;">
+                {otherMembers.map(m => (
+                  <option value={m.user_id}>{displayName(m)}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div style="display:flex;gap:8px;">
+            <button id="leave-group" style="flex:1;background:none;border:1px solid rgba(var(--c-err-rgb),0.25);border-radius:10px;padding:11px;color:var(--c-err);font-size:13px;font-weight:500;cursor:pointer;font-family:'Outfit',sans-serif;">
+              Leave group
+            </button>
+            <button id="cancel-leave" style="display:none;background:var(--c-surface2);border:1px solid var(--c-border);border-radius:10px;padding:11px 16px;color:var(--c-ink3);font-size:13px;cursor:pointer;font-family:'Outfit',sans-serif;">
+              Cancel
+            </button>
+          </div>
+        </div>
+
+      </div>
+    )}
+
+    <!-- Quick links -->
     <div style="display:flex;flex-direction:column;gap:10px;" class="animate-fade-up">
-      <a href="/beans" style="display:flex;align-items:center;justify-content:space-between;background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:16px;text-decoration:none;color:var(--c-ink);box-shadow:0 1px 3px rgba(var(--c-ink-rgb),0.04);">
+      <a href="/beans" style="display:flex;align-items:center;justify-content:space-between;background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:16px;text-decoration:none;color:var(--c-ink);">
         <span style="font-size:15px;font-weight:500;">Bean library</span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--c-ink4)" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
       </a>
-      <a href="/leaderboard" style="display:flex;align-items:center;justify-content:space-between;background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:16px;text-decoration:none;color:var(--c-ink);box-shadow:0 1px 3px rgba(var(--c-ink-rgb),0.04);">
+      <a href="/leaderboard" style="display:flex;align-items:center;justify-content:space-between;background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:16px;text-decoration:none;color:var(--c-ink);">
         <span style="font-size:15px;font-weight:500;">Rankings</span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--c-ink4)" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
       </a>
@@ -92,3 +225,134 @@ const favorite  = (favoriteRes.data as { rating: number; bean_bags: { name: stri
 
   </div>
 </Layout>
+
+<script>
+  // ── Copy invite link ───────────────────────────────────────
+  document.getElementById('copy-invite')?.addEventListener('click', async () => {
+    const url = document.getElementById('invite-url')?.textContent?.trim()
+    if (!url) return
+    await navigator.clipboard.writeText(url)
+    const btn = document.getElementById('copy-invite') as HTMLButtonElement
+    btn.textContent = 'Copied!'
+    setTimeout(() => { btn.textContent = 'Copy' }, 2000)
+  })
+
+  // ── Regenerate invite link (owner only) ───────────────────
+  document.getElementById('refresh-invite')?.addEventListener('click', async () => {
+    const btn = document.getElementById('refresh-invite') as HTMLButtonElement
+    btn.disabled = true
+    btn.textContent = 'Regenerating…'
+    const res = await fetch('/api/groups/invite-refresh', { method: 'POST' })
+    if (res.ok) {
+      const { invite_token } = await res.json()
+      const newUrl = `${window.location.origin}/join/${invite_token}`
+      const urlEl = document.getElementById('invite-url')
+      if (urlEl) urlEl.textContent = newUrl
+      btn.textContent = 'Done!'
+      setTimeout(() => { btn.disabled = false; btn.textContent = 'Regenerate invite link' }, 2000)
+    } else {
+      btn.disabled = false
+      btn.textContent = 'Failed — try again'
+    }
+  })
+
+  // ── Leave group ───────────────────────────────────────────
+  const leaveBtn      = document.getElementById('leave-group') as HTMLButtonElement | null
+  const cancelBtn     = document.getElementById('cancel-leave') as HTMLButtonElement | null
+  const transferSec   = document.getElementById('transfer-section') as HTMLElement | null
+  const leaveErrEl    = document.getElementById('leave-error') as HTMLElement | null
+  const ownerSelect   = document.getElementById('new-owner-select') as HTMLSelectElement | null
+
+  // Owner with other members: first click shows the transfer picker
+  let transferMode = false
+
+  leaveBtn?.addEventListener('click', async () => {
+    if (leaveErrEl) leaveErrEl.style.display = 'none'
+
+    // If transfer UI exists and not yet shown, reveal it first
+    if (transferSec && !transferMode) {
+      transferSec.style.display = 'block'
+      if (cancelBtn) cancelBtn.style.display = 'block'
+      leaveBtn.textContent = 'Transfer & leave'
+      transferMode = true
+      return
+    }
+
+    const body: Record<string, string> = {}
+    if (ownerSelect) body.new_owner_id = ownerSelect.value
+
+    leaveBtn.disabled = true
+    leaveBtn.textContent = 'Leaving…'
+
+    const res = await fetch('/api/groups/leave', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+
+    if (res.ok) {
+      window.location.href = '/groups/new'
+    } else {
+      const { error } = await res.json()
+      if (leaveErrEl) { leaveErrEl.textContent = error; leaveErrEl.style.display = 'block' }
+      leaveBtn.disabled = false
+      leaveBtn.textContent = transferMode ? 'Transfer & leave' : 'Leave group'
+    }
+  })
+
+  cancelBtn?.addEventListener('click', () => {
+    if (transferSec) transferSec.style.display = 'none'
+    cancelBtn.style.display = 'none'
+    if (leaveBtn) leaveBtn.textContent = 'Leave group'
+    if (leaveErrEl) leaveErrEl.style.display = 'none'
+    transferMode = false
+  })
+
+  // ── Remove member (owner only) ────────────────────────────
+  document.querySelectorAll<HTMLButtonElement>('[data-kick-btn]').forEach(btn => {
+    const userId   = btn.dataset.kickBtn!
+    const confirmEl = document.querySelector<HTMLElement>(`[data-kick-confirm="${userId}"]`)
+    const yesBtn    = document.querySelector<HTMLButtonElement>(`[data-kick-yes="${userId}"]`)
+    const noBtn     = document.querySelector<HTMLButtonElement>(`[data-kick-no="${userId}"]`)
+    const errEl     = document.querySelector<HTMLElement>(`[data-kick-error="${userId}"]`)
+    const row       = document.querySelector<HTMLElement>(`[data-member-row="${userId}"]`)
+
+    btn.addEventListener('click', () => {
+      btn.style.display = 'none'
+      if (confirmEl) confirmEl.style.display = 'inline'
+    })
+
+    noBtn?.addEventListener('click', () => {
+      btn.style.display = 'block'
+      if (confirmEl) confirmEl.style.display = 'none'
+      if (errEl) errEl.style.display = 'none'
+    })
+
+    yesBtn?.addEventListener('click', async () => {
+      if (yesBtn) yesBtn.disabled = true
+      if (errEl) errEl.style.display = 'none'
+
+      const res = await fetch('/api/groups/kick', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ user_id: userId }),
+      })
+
+      if (res.ok) {
+        row?.remove()
+        // Update the member count label
+        const countEl = document.querySelector('[data-member-row]')
+          ?.closest('[style]')
+          ?.previousElementSibling as HTMLElement | null
+        // Simple: just refresh the page to get fresh count
+        window.location.reload()
+      } else {
+        const { error } = await res.json()
+        if (confirmEl) confirmEl.style.display = 'none'
+        btn.style.display = 'block'
+        if (errEl) { errEl.textContent = error; errEl.style.display = 'block' }
+        if (yesBtn) yesBtn.disabled = false
+      }
+    })
+  })
+</script>
