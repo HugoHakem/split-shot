@@ -163,13 +163,11 @@ export default function CoffeeLogButton({ userId, initialCount, initialLogs, use
   }, [])
 
   const handleButtonPress = useCallback(() => {
-    if (!userId || isLogging) return
+    if (!userId || isLogging || activeBeans.length === 0) return
     if (activeBeans.length === 1) {
       doLog(activeBeans[0].id)
-    } else if (activeBeans.length > 1) {
-      setShowPicker(true)
     } else {
-      doLog(null)
+      setShowPicker(true)
     }
   }, [userId, isLogging, activeBeans, doLog])
 
@@ -204,9 +202,9 @@ export default function CoffeeLogButton({ userId, initialCount, initialLogs, use
         <button
           className={`coffee-btn ${btnSuccess ? 'success' : ''}`}
           onClick={handleButtonPress}
-          disabled={!userId || isLogging}
+          disabled={!userId || isLogging || activeBeans.length === 0}
           aria-label="Log a coffee"
-          style={{ opacity: !userId ? 0.5 : 1 }}
+          style={{ opacity: !userId || activeBeans.length === 0 ? 0.5 : 1 }}
         >
           {showRipple && <div className="ripple-el" />}
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
@@ -233,7 +231,11 @@ export default function CoffeeLogButton({ userId, initialCount, initialLogs, use
         </div>
         {userId && (
           <p style={{ fontSize: '12px', color: 'var(--c-ink4)', marginTop: '6px', fontFamily: "'Outfit', sans-serif" }}>
-            {activeBeans.length > 1 ? 'Tap to choose beans & log' : 'Tap to log another'}
+            {activeBeans.length === 0
+              ? 'No active bags — add beans first'
+              : activeBeans.length > 1
+                ? 'Tap to choose beans & log'
+                : 'Tap to log another'}
           </p>
         )}
       </div>
