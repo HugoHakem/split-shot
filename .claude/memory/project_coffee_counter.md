@@ -1,6 +1,6 @@
 ---
 name: coffee-counter project context
-description: Full architecture, design system, features, DB schema, and dev setup for CoffeeCounter — current as of 2026-05-01 (updated 2026-05-01)
+description: Full architecture, design system, features, DB schema, and dev setup for CoffeeCounter — current as of 2026-05-01 (updated 2026-05-01 session 2)
 type: project
 ---
 
@@ -36,8 +36,13 @@ CoffeeCounter is a mobile-first Astro SSR app for tracking shared coffee consump
 ### Dev bypass
 
 `DEV_BYPASS_AUTH=true` in `.env` skips real auth:
-- Injects a hardcoded mock user (`de22d43d-ef42-4233-8f73-0c8ab748684e` / `hakem@ebi.ac.uk`)
-- Uses `createSupabaseAdminClient()` (service role, bypasses RLS)
+- Supports **3 mock users** switchable at runtime — no re-deploy needed:
+  - `hakem` (`de22d43d-ef42-4233-8f73-0c8ab748684e`)
+  - `testuser2` (`aaaaaaaa-0000-4000-8000-000000000002`)
+  - `testuser3` (`aaaaaaaa-0000-4000-8000-000000000003`)
+- Switch user by visiting `?dev_user=0/1/2` on any page (sets `dev_mock_user` cookie)
+- A yellow floating pill above the bottom nav shows the active user and switcher links (only visible in bypass mode)
+- Uses `createSupabaseAdminClient()` (service role, **bypasses RLS** — all queries must include explicit `group_id` filters)
 - Requires `SUPABASE_SERVICE_ROLE_KEY` in `.env`
 
 ---
@@ -47,9 +52,12 @@ CoffeeCounter is a mobile-first Astro SSR app for tracking shared coffee consump
 Every user belongs to exactly **one group**. All data (beans, logs, settlements) is scoped to the group.
 
 ### Onboarding flow
-- Middleware redirects authenticated users with no group to `/groups/new`
+- Middleware redirects authenticated users with no group to `/profile` (not `/groups/new`)
+- `/profile` shows a "no group" card when user has no group — inline join input (POSTs to `/groups/new`) + "Create a group" link
 - `/groups/new` — create a new group OR paste an invite link to join
 - `/join/[token]` — confirm-join page for invite links
+- No-group users only see the Profile nav item; Home/Beans/Rankings/Settle are hidden
+- All 4 main pages also have page-level `if (!group) redirect('/profile')` guards
 
 ### Invite links
 - Format: `{origin}/join/{group.invite_token}` — invite_token is a UUID
@@ -63,7 +71,7 @@ Every user belongs to exactly **one group**. All data (beans, logs, settlements)
 
 ### Removing a member (owner only)
 - `POST /api/groups/kick` — owner-only; same debt check as leave; re-uses `getUserNetCents` exported from `leave.ts`
-- Profile page shows Remove button per non-self member with inline confirm + debt error display
+- Profile page shows Remove button per non-self member; clicking opens a bottom-sheet confirmation modal (modal-backdrop/modal-sheet pattern) with member name, warning, and full-width buttons
 
 ### Ownership transfer
 - Owner's "Leave group" first-click reveals a successor picker (`<select>` of other members)
@@ -168,6 +176,8 @@ create function public.get_my_group_id() returns uuid
 Policies on `bean_bags`, `coffee_logs`, `settlements` use: `group_id = public.get_my_group_id()`
 Policies on `bean_votes` use an EXISTS subquery to check the bean_bag's group.
 The `groups` table allows any authenticated user to SELECT (needed for invite token lookup).
+
+**Important:** The dev admin client bypasses RLS entirely. All page queries and API routes must include explicit `.eq('group_id', group.id)` filters. Profiles (no group_id column) must be fetched via `group_members` join rather than directly from `profiles`.
 
 ---
 
