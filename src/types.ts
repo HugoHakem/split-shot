@@ -49,7 +49,6 @@ export interface BeanWithStats extends BeanBag {
 export interface LeaderboardEntry {
   profile: Profile
   cup_count: number
-  cost_cents: number
 }
 
 export interface Settlement {

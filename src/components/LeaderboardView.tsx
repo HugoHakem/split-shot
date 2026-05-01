@@ -1,12 +1,10 @@
-import { useState } from 'react'
-import type { LeaderboardEntry } from '../types'
+import { useState, useMemo } from 'react'
+import type { Profile } from '../types'
 
 interface Props {
   userId: string | null
-  entries: LeaderboardEntry[]
-  totalCostCents: number
-  totalCups: number
-  period: 'week' | 'month' | 'all'
+  profiles: Profile[]
+  logs: { user_id: string; logged_at: string }[]
 }
 
 function MedalIcon({ rank }: { rank: number }) {
@@ -21,11 +19,30 @@ function MedalIcon({ rank }: { rank: number }) {
   )
 }
 
-export default function LeaderboardView({ userId, entries: initialEntries, totalCostCents, totalCups }: Props) {
+export default function LeaderboardView({ userId, profiles, logs }: Props) {
   const [period, setPeriod] = useState<'week' | 'month' | 'all'>('month')
 
-  const costPerCup = totalCups > 0 ? totalCostCents / totalCups : 0
-  const fmtEur = (cents: number) => `€${(cents / 100).toFixed(2)}`
+  const { entries, totalCups } = useMemo(() => {
+    const now = Date.now()
+    const cutoff = period === 'week'
+      ? now - 7  * 24 * 60 * 60 * 1000
+      : period === 'month'
+      ? now - 30 * 24 * 60 * 60 * 1000
+      : 0
+
+    const cupCounts = new Map<string, number>()
+    for (const log of logs) {
+      if (cutoff > 0 && new Date(log.logged_at).getTime() < cutoff) continue
+      cupCounts.set(log.user_id, (cupCounts.get(log.user_id) ?? 0) + 1)
+    }
+
+    const entries = profiles
+      .filter(p => cupCounts.has(p.id))
+      .map(p => ({ profile: p, cup_count: cupCounts.get(p.id)! }))
+      .sort((a, b) => b.cup_count - a.cup_count)
+
+    return { entries, totalCups: [...cupCounts.values()].reduce((s, n) => s + n, 0) }
+  }, [logs, profiles, period])
 
   return (
     <div style={{ padding: '0 20px' }}>
@@ -43,27 +60,17 @@ export default function LeaderboardView({ userId, entries: initialEntries, total
       </div>
 
       {totalCups > 0 && (
-        <div style={{ background: `linear-gradient(135deg, var(--c-surface2), var(--c-surface3))`, border: '1px solid var(--c-border)', borderRadius: '14px', padding: '16px', marginBottom: '20px', boxShadow: `0 1px 4px rgba(var(--c-ink-rgb),0.05)` }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', textAlign: 'center' }}>
-            {[
-              { label: 'Total spend', value: fmtEur(totalCostCents) },
-              { label: 'Total cups',  value: String(totalCups) },
-              { label: 'Per cup',     value: fmtEur(costPerCup) },
-            ].map(item => (
-              <div key={item.label}>
-                <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: '18px', fontWeight: 500, color: 'var(--c-accent)' }}>
-                  {item.value}
-                </div>
-                <div style={{ fontSize: '11px', color: 'var(--c-ink4)', marginTop: '3px', fontWeight: 500, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
-                  {item.label}
-                </div>
-              </div>
-            ))}
+        <div style={{ background: `linear-gradient(135deg, var(--c-surface2), var(--c-surface3))`, border: '1px solid var(--c-border)', borderRadius: '14px', padding: '16px', marginBottom: '20px', boxShadow: `0 1px 4px rgba(var(--c-ink-rgb),0.05)`, textAlign: 'center' }}>
+          <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: '28px', fontWeight: 500, color: 'var(--c-accent)' }}>
+            {totalCups}
+          </div>
+          <div style={{ fontSize: '11px', color: 'var(--c-ink4)', marginTop: '3px', fontWeight: 500, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
+            Total cups
           </div>
         </div>
       )}
 
-      {initialEntries.length === 0 ? (
+      {entries.length === 0 ? (
         <div style={{ textAlign: 'center', padding: '48px 0', color: 'var(--c-ink4)' }}>
           <p style={{ fontSize: '15px' }}>No coffees logged yet.</p>
           <p style={{ fontSize: '13px', marginTop: '6px' }}>
@@ -72,7 +79,7 @@ export default function LeaderboardView({ userId, entries: initialEntries, total
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {initialEntries.map((entry, i) => {
+          {entries.map((entry, i) => {
             const rank = i + 1
             const share = entry.cup_count > 0 ? (entry.cup_count / totalCups) * 100 : 0
             const isMe = entry.profile.id === userId
@@ -108,9 +115,6 @@ export default function LeaderboardView({ userId, entries: initialEntries, total
                       {name}
                       {isMe && <span style={{ fontSize: '11px', background: `rgba(var(--c-accent-rgb),0.1)`, color: 'var(--c-accent)', padding: '1px 6px', borderRadius: '100px', fontWeight: 500 }}>you</span>}
                     </div>
-                    <div style={{ fontSize: '12px', color: 'var(--c-ink3)', marginTop: '1px' }}>
-                      Cost owed: <span style={{ fontFamily: "'IBM Plex Mono', monospace", color: 'var(--c-ink2)' }}>{fmtEur(entry.cost_cents)}</span>
-                    </div>
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
                     <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: '22px', fontWeight: 500, color: isMe ? 'var(--c-accent)' : 'var(--c-ink2)', lineHeight: 1 }}>
@@ -134,14 +138,6 @@ export default function LeaderboardView({ userId, entries: initialEntries, total
         </div>
       )}
 
-      {initialEntries.length > 0 && (
-        <div style={{ marginTop: '24px', padding: '14px', background: 'var(--c-surface3)', border: '1px solid var(--c-border)', borderRadius: '12px' }}>
-          <p style={{ fontSize: '12px', color: 'var(--c-ink3)', margin: 0, lineHeight: 1.6 }}>
-            Costs are split per bag based on consumption (~9 g/cup).
-            Active bags use estimated servings; finished bags use actual cups logged.
-          </p>
-        </div>
-      )}
     </div>
   )
 }

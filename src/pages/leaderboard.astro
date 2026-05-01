@@ -1,77 +1,18 @@
 ---
 import Layout from '../layouts/Layout.astro'
 import LeaderboardView from '../components/LeaderboardView'
-import type { LeaderboardEntry } from '../types'
+import type { Profile } from '../types'
 
 const { supabase, user } = Astro.locals
 if (!user) return Astro.redirect('/auth/signin')
 
-const GRAMS_PER_CUP = 9
-
-const [logsRes, profilesRes, beansRes] = await Promise.all([
-  supabase.from('coffee_logs').select('user_id, bean_bag_id'),
+const [logsRes, profilesRes] = await Promise.all([
+  supabase.from('coffee_logs').select('user_id, logged_at'),
   supabase.from('profiles').select('id, username, full_name, avatar_url'),
-  supabase.from('bean_bags').select('id, price_cents, weight_grams, is_active'),
 ])
 
-const logs     = logsRes.data ?? []
-const profiles = profilesRes.data ?? []
-const beans    = beansRes.data ?? []
-
-// Build a map of bean info for quick lookup
-const beanMap = new Map(beans.map(b => [b.id, b]))
-
-// Count cups logged per (bag, user) pair
-const bagUserCups = new Map<string, Map<string, number>>()
-let totalCups = 0
-
-for (const log of logs) {
-  totalCups++
-  if (!log.bean_bag_id) continue
-  if (!bagUserCups.has(log.bean_bag_id)) bagUserCups.set(log.bean_bag_id, new Map())
-  const userMap = bagUserCups.get(log.bean_bag_id)!
-  userMap.set(log.user_id, (userMap.get(log.user_id) ?? 0) + 1)
-}
-
-// Per-bag cost calculation:
-// - Active bag:   cost_per_cup = price / (weight_grams / 9)    (estimated servings)
-// - Finished bag: cost_per_cup = price / total_cups_from_bag   (actual consumption)
-const userCostCents = new Map<string, number>()
-const userCupCount  = new Map<string, number>()
-let totalCostCents  = 0
-
-for (const [bagId, userMap] of bagUserCups) {
-  const bean = beanMap.get(bagId)
-  if (!bean) continue
-
-  const totalCupsFromBag = [...userMap.values()].reduce((a, b) => a + b, 0)
-  const estimatedServings = Math.max(1, Math.floor(bean.weight_grams / GRAMS_PER_CUP))
-  const denominator = bean.is_active ? estimatedServings : Math.max(totalCupsFromBag, 1)
-  const costPerCup  = bean.price_cents / denominator
-
-  totalCostCents += bean.price_cents
-
-  for (const [userId, cups] of userMap) {
-    userCostCents.set(userId, (userCostCents.get(userId) ?? 0) + Math.round(cups * costPerCup))
-    userCupCount.set(userId, (userCupCount.get(userId) ?? 0) + cups)
-  }
-}
-
-// Also tally cups from logs with no bean_bag_id (for ranking only, no cost)
-for (const log of logs) {
-  if (!log.bean_bag_id) {
-    userCupCount.set(log.user_id, (userCupCount.get(log.user_id) ?? 0) + 1)
-  }
-}
-
-const entries: LeaderboardEntry[] = profiles
-  .filter(p => userCupCount.has(p.id))
-  .map(p => ({
-    profile: p,
-    cup_count: userCupCount.get(p.id) ?? 0,
-    cost_cents: userCostCents.get(p.id) ?? 0,
-  }))
-  .sort((a, b) => b.cup_count - a.cup_count)
+const logs     = (logsRes.data ?? []) as { user_id: string; logged_at: string }[]
+const profiles = (profilesRes.data ?? []) as Profile[]
 ---
 
 <Layout title="CoffeeCounter — Rankings" activePage="leaderboard">
@@ -79,10 +20,8 @@ const entries: LeaderboardEntry[] = profiles
     <LeaderboardView
       client:load
       userId={user?.id ?? null}
-      entries={entries}
-      totalCostCents={totalCostCents}
-      totalCups={totalCups}
-      period="month"
+      profiles={profiles}
+      logs={logs}
     />
   </div>
 </Layout>
