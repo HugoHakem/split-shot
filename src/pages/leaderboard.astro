@@ -3,16 +3,17 @@ import Layout from '../layouts/Layout.astro'
 import LeaderboardView from '../components/LeaderboardView'
 import type { Profile } from '../types'
 
-const { supabase, user } = Astro.locals
+const { supabase, user, group } = Astro.locals
 if (!user) return Astro.redirect('/auth/signin')
+if (!group) return Astro.redirect('/profile')
 
-const [logsRes, profilesRes] = await Promise.all([
-  supabase.from('coffee_logs').select('user_id, logged_at'),
-  supabase.from('profiles').select('id, username, full_name, avatar_url'),
+const [logsRes, membersRes] = await Promise.all([
+  supabase.from('coffee_logs').select('user_id, logged_at').eq('group_id', group.id),
+  supabase.from('group_members').select('profiles(id, username, full_name, avatar_url)').eq('group_id', group.id),
 ])
 
 const logs     = (logsRes.data ?? []) as { user_id: string; logged_at: string }[]
-const profiles = (profilesRes.data ?? []) as Profile[]
+const profiles = ((membersRes.data ?? []).map(m => m.profiles).filter(Boolean)) as Profile[]
 ---
 
 <Layout title="CoffeeCounter — Rankings" activePage="leaderboard">

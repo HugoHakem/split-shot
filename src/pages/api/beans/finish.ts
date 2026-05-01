@@ -28,10 +28,19 @@ export const POST: APIRoute = async ({ locals, request }) => {
     })
   }
 
+  const group = locals.group
+  if (!group) {
+    return new Response(JSON.stringify({ error: 'Not in a group' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
+
   const { error } = await supabase
     .from('bean_bags')
     .update({ is_active: false })
     .eq('id', bean_bag_id)
+    .eq('group_id', group.id)
 
   if (error) {
     return new Response(JSON.stringify({ error: error.message }), {

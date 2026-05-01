@@ -3,8 +3,9 @@ import Layout from '../layouts/Layout.astro'
 import CoffeeLogButton from '../components/CoffeeLogButton'
 import type { LogWithProfile } from '../types'
 
-const { supabase, user } = Astro.locals
+const { supabase, user, group } = Astro.locals
 if (!user) return Astro.redirect('/auth/signin')
+if (!group) return Astro.redirect('/profile')
 
 const GRAMS_PER_CUP = 9
 
@@ -15,31 +16,33 @@ const [todayLogsRes, userCountRes, activeBeansRes] = await Promise.all([
   supabase
     .from('coffee_logs')
     .select('id, user_id, bean_bag_id, logged_at, profiles(username, avatar_url)')
+    .eq('group_id', group.id)
     .gte('logged_at', today.toISOString())
     .order('logged_at', { ascending: false })
     .limit(20),
-  user
-    ? supabase
-        .from('coffee_logs')
-        .select('id', { count: 'exact', head: true })
-        .eq('user_id', user.id)
-        .gte('logged_at', today.toISOString())
-    : Promise.resolve({ count: 0, error: null }),
+  supabase
+    .from('coffee_logs')
+    .select('id', { count: 'exact', head: true })
+    .eq('group_id', group.id)
+    .eq('user_id', user.id)
+    .gte('logged_at', today.toISOString()),
   supabase
     .from('bean_bags')
     .select('id, name, roaster, weight_grams, price_cents')
+    .eq('group_id', group.id)
     .eq('is_active', true)
     .order('created_at', { ascending: false }),
 ])
 
 const todayLogs: LogWithProfile[] = (todayLogsRes.data ?? []) as unknown as LogWithProfile[]
-const userTodayCount = (userCountRes as { count: number | null }).count ?? 0
+const userTodayCount = userCountRes.count ?? 0
 const userName = user?.email?.split('@')[0] ?? null
 
 // Count cups per active bag for the picker
 const logsWithBagRes = await supabase
   .from('coffee_logs')
   .select('bean_bag_id')
+  .eq('group_id', group.id)
   .not('bean_bag_id', 'is', null)
 
 const cupsPerBag = new Map<string, number>()

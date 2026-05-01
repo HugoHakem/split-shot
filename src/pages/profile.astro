@@ -101,6 +101,43 @@ function displayName(m: MemberRow) {
       </div>
     )}
 
+    <!-- No-group state -->
+    {!group && (
+      <div style="background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:20px;margin-bottom:20px;" class="animate-fade-up">
+        <div style="font-size:11px;font-weight:600;color:var(--c-ink4);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:10px;">
+          Your group
+        </div>
+        <p style="font-size:14px;color:var(--c-ink3);margin:0 0 18px;line-height:1.5;">
+          You're not in a group yet. Join one with an invite link or create your own.
+        </p>
+
+        <!-- Join with invite link -->
+        <form method="POST" action="/groups/new" style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px;">
+          <input type="hidden" name="action" value="join" />
+          <input
+            name="token"
+            type="text"
+            placeholder="Paste invite link or group ID…"
+            required
+            style="background:var(--c-bg);border:1px solid var(--c-border);border-radius:10px;padding:12px 14px;color:var(--c-ink);font-size:15px;font-family:'Outfit',sans-serif;outline:none;width:100%;box-sizing:border-box;"
+          />
+          <button
+            type="submit"
+            style="background:var(--c-accent);border:none;border-radius:10px;padding:13px;color:#FFF;font-size:14px;font-weight:700;cursor:pointer;font-family:'Outfit',sans-serif;"
+          >
+            Join group
+          </button>
+        </form>
+
+        <a
+          href="/groups/new"
+          style="display:block;text-align:center;font-size:13px;color:var(--c-ink3);text-decoration:none;padding:10px;border:1px solid var(--c-border);border-radius:10px;"
+        >
+          Create a new group
+        </a>
+      </div>
+    )}
+
     <!-- Group card -->
     {group && (
       <div style="background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:16px;margin-bottom:20px;" class="animate-fade-up">
@@ -143,21 +180,13 @@ function displayName(m: MemberRow) {
                   </span>
                 )}
                 {isOwner && m.user_id !== user.id && (
-                  <div data-kick-controls={m.user_id} style="display:flex;align-items:center;gap:6px;">
-                    <button
-                      data-kick-btn={m.user_id}
-                      data-username={displayName(m)}
-                      style="font-size:11px;color:var(--c-err);background:none;border:1px solid rgba(var(--c-err-rgb),0.2);border-radius:6px;padding:3px 8px;cursor:pointer;font-family:'Outfit',sans-serif;"
-                    >
-                      Remove
-                    </button>
-                    <span data-kick-confirm={m.user_id} style="display:none;font-size:11px;color:var(--c-ink3);">
-                      Remove {displayName(m)}?
-                      <button data-kick-yes={m.user_id} style="margin-left:5px;font-size:11px;color:var(--c-err);background:none;border:none;cursor:pointer;font-weight:600;font-family:'Outfit',sans-serif;">Yes</button>
-                      <button data-kick-no={m.user_id}  style="margin-left:4px;font-size:11px;color:var(--c-ink3);background:none;border:none;cursor:pointer;font-family:'Outfit',sans-serif;">No</button>
-                    </span>
-                    <span data-kick-error={m.user_id} style="display:none;font-size:11px;color:var(--c-err);max-width:160px;text-align:right;line-height:1.3;"></span>
-                  </div>
+                  <button
+                    data-kick-btn={m.user_id}
+                    data-username={displayName(m)}
+                    style="font-size:11px;color:var(--c-err);background:none;border:1px solid rgba(var(--c-err-rgb),0.2);border-radius:6px;padding:4px 10px;cursor:pointer;font-family:'Outfit',sans-serif;flex-shrink:0;"
+                  >
+                    Remove
+                  </button>
                 )}
               </div>
             ))}
@@ -210,14 +239,18 @@ function displayName(m: MemberRow) {
 
     <!-- Quick links -->
     <div style="display:flex;flex-direction:column;gap:10px;" class="animate-fade-up">
-      <a href="/beans" style="display:flex;align-items:center;justify-content:space-between;background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:16px;text-decoration:none;color:var(--c-ink);">
-        <span style="font-size:15px;font-weight:500;">Bean library</span>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--c-ink4)" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
-      </a>
-      <a href="/leaderboard" style="display:flex;align-items:center;justify-content:space-between;background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:16px;text-decoration:none;color:var(--c-ink);">
-        <span style="font-size:15px;font-weight:500;">Rankings</span>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--c-ink4)" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
-      </a>
+      {group && (
+        <>
+          <a href="/beans" style="display:flex;align-items:center;justify-content:space-between;background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:16px;text-decoration:none;color:var(--c-ink);">
+            <span style="font-size:15px;font-weight:500;">Bean library</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--c-ink4)" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </a>
+          <a href="/leaderboard" style="display:flex;align-items:center;justify-content:space-between;background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:16px;text-decoration:none;color:var(--c-ink);">
+            <span style="font-size:15px;font-weight:500;">Rankings</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--c-ink4)" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </a>
+        </>
+      )}
       <a href="/auth/signout" style="display:flex;align-items:center;justify-content:center;background:rgba(var(--c-err-rgb),0.05);border:1px solid rgba(var(--c-err-rgb),0.18);border-radius:12px;padding:16px;text-decoration:none;color:var(--c-err);font-weight:500;font-size:15px;">
         Sign out
       </a>
@@ -225,6 +258,51 @@ function displayName(m: MemberRow) {
 
   </div>
 </Layout>
+
+<!-- Remove member confirmation modal -->
+{isOwner && (
+  <div id="kick-modal" style="display:none;position:fixed;inset:0;background:var(--c-modal-bg);backdrop-filter:blur(4px);z-index:50;align-items:flex-end;">
+    <div style="width:100%;background:var(--c-surface);border-top:1px solid var(--c-border);border-radius:20px 20px 0 0;padding:28px 20px 40px;box-shadow:0 -4px 32px rgba(var(--c-ink-rgb),0.08);" class="animate-slide-up">
+
+      <div style="width:40px;height:4px;background:var(--c-border);border-radius:2px;margin:0 auto 24px;"></div>
+
+      <div style="display:flex;flex-direction:column;align-items:center;margin-bottom:24px;">
+        <div style="width:52px;height:52px;border-radius:50%;background:rgba(var(--c-err-rgb),0.08);border:1.5px solid rgba(var(--c-err-rgb),0.2);display:flex;align-items:center;justify-content:center;margin-bottom:14px;">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--c-err)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <line x1="17" y1="8" x2="23" y2="14"/>
+            <line x1="23" y1="8" x2="17" y2="14"/>
+          </svg>
+        </div>
+        <h2 style="font-family:'Fraunces',serif;font-size:20px;font-weight:600;color:var(--c-ink);margin:0 0 6px;text-align:center;">
+          Remove member?
+        </h2>
+        <p style="font-size:14px;color:var(--c-ink3);margin:0;text-align:center;line-height:1.5;">
+          <span id="kick-modal-name" style="font-weight:600;color:var(--c-ink);"></span> will lose access to the group and all its data.
+        </p>
+      </div>
+
+      <p id="kick-modal-error" style="display:none;font-size:13px;color:var(--c-err);background:rgba(var(--c-err-rgb),0.07);border:1px solid rgba(var(--c-err-rgb),0.2);border-radius:10px;padding:10px 14px;margin:0 0 14px;"></p>
+
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <button
+          id="kick-confirm-btn"
+          style="width:100%;background:rgba(var(--c-err-rgb),0.1);border:1.5px solid rgba(var(--c-err-rgb),0.3);border-radius:12px;padding:15px;color:var(--c-err);font-size:15px;font-weight:700;cursor:pointer;font-family:'Outfit',sans-serif;"
+        >
+          Remove from group
+        </button>
+        <button
+          id="kick-cancel-btn"
+          style="width:100%;background:var(--c-surface2);border:1px solid var(--c-border);border-radius:12px;padding:15px;color:var(--c-ink3);font-size:15px;font-weight:500;cursor:pointer;font-family:'Outfit',sans-serif;"
+        >
+          Cancel
+        </button>
+      </div>
+
+    </div>
+  </div>
+)}
 
 <script>
   // ── Copy invite link ───────────────────────────────────────
@@ -309,50 +387,57 @@ function displayName(m: MemberRow) {
   })
 
   // ── Remove member (owner only) ────────────────────────────
+  const kickModal      = document.getElementById('kick-modal') as HTMLElement
+  const kickModalName  = document.getElementById('kick-modal-name') as HTMLElement
+  const kickConfirmBtn = document.getElementById('kick-confirm-btn') as HTMLButtonElement
+  const kickCancelBtn  = document.getElementById('kick-cancel-btn') as HTMLButtonElement
+  const kickErrorEl    = document.getElementById('kick-modal-error') as HTMLElement
+
+  let pendingKickId: string | null = null
+
+  function openKickModal(userId: string, username: string) {
+    pendingKickId = userId
+    kickModalName.textContent = username
+    kickErrorEl.style.display = 'none'
+    kickConfirmBtn.disabled = false
+    kickConfirmBtn.textContent = 'Remove from group'
+    kickModal.style.display = 'flex'
+  }
+
+  function closeKickModal() {
+    kickModal.style.display = 'none'
+    pendingKickId = null
+  }
+
   document.querySelectorAll<HTMLButtonElement>('[data-kick-btn]').forEach(btn => {
-    const userId   = btn.dataset.kickBtn!
-    const confirmEl = document.querySelector<HTMLElement>(`[data-kick-confirm="${userId}"]`)
-    const yesBtn    = document.querySelector<HTMLButtonElement>(`[data-kick-yes="${userId}"]`)
-    const noBtn     = document.querySelector<HTMLButtonElement>(`[data-kick-no="${userId}"]`)
-    const errEl     = document.querySelector<HTMLElement>(`[data-kick-error="${userId}"]`)
-    const row       = document.querySelector<HTMLElement>(`[data-member-row="${userId}"]`)
-
     btn.addEventListener('click', () => {
-      btn.style.display = 'none'
-      if (confirmEl) confirmEl.style.display = 'inline'
+      openKickModal(btn.dataset.kickBtn!, btn.dataset.username!)
+    })
+  })
+
+  kickCancelBtn.addEventListener('click', closeKickModal)
+  kickModal.addEventListener('click', e => { if (e.target === kickModal) closeKickModal() })
+
+  kickConfirmBtn.addEventListener('click', async () => {
+    if (!pendingKickId) return
+    kickConfirmBtn.disabled = true
+    kickConfirmBtn.textContent = 'Removing…'
+    kickErrorEl.style.display = 'none'
+
+    const res = await fetch('/api/groups/kick', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: pendingKickId }),
     })
 
-    noBtn?.addEventListener('click', () => {
-      btn.style.display = 'block'
-      if (confirmEl) confirmEl.style.display = 'none'
-      if (errEl) errEl.style.display = 'none'
-    })
-
-    yesBtn?.addEventListener('click', async () => {
-      if (yesBtn) yesBtn.disabled = true
-      if (errEl) errEl.style.display = 'none'
-
-      const res = await fetch('/api/groups/kick', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: userId }),
-      })
-
-      if (res.ok) {
-        row?.remove()
-        // Update the member count label
-        const countEl = document.querySelector('[data-member-row]')
-          ?.closest('[style]')
-          ?.previousElementSibling as HTMLElement | null
-        // Simple: just refresh the page to get fresh count
-        window.location.reload()
-      } else {
-        const { error } = await res.json()
-        if (confirmEl) confirmEl.style.display = 'none'
-        btn.style.display = 'block'
-        if (errEl) { errEl.textContent = error; errEl.style.display = 'block' }
-        if (yesBtn) yesBtn.disabled = false
-      }
-    })
+    if (res.ok) {
+      window.location.reload()
+    } else {
+      const { error } = await res.json()
+      kickErrorEl.textContent = error
+      kickErrorEl.style.display = 'block'
+      kickConfirmBtn.disabled = false
+      kickConfirmBtn.textContent = 'Remove from group'
+    }
   })
 </script>

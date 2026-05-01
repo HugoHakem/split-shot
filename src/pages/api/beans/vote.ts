@@ -29,6 +29,28 @@ export const POST: APIRoute = async ({ locals, request }) => {
     })
   }
 
+  const group = locals.group
+  if (!group) {
+    return new Response(JSON.stringify({ error: 'Not in a group' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
+
+  const { data: bean } = await supabase
+    .from('bean_bags')
+    .select('id')
+    .eq('id', bean_bag_id)
+    .eq('group_id', group.id)
+    .maybeSingle()
+
+  if (!bean) {
+    return new Response(JSON.stringify({ error: 'Bean not found in your group' }), {
+      status: 403,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
+
   const { data: vote, error } = await supabase
     .from('bean_votes')
     .upsert(

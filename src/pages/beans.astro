@@ -3,19 +3,21 @@ import Layout from '../layouts/Layout.astro'
 import BeansList from '../components/BeansList'
 import type { BeanWithStats } from '../types'
 
-const { supabase, user } = Astro.locals
+const { supabase, user, group } = Astro.locals
 if (!user) return Astro.redirect('/auth/signin')
+if (!group) return Astro.redirect('/profile')
 
 const GRAMS_PER_CUP = 9
 
 const [beansRes, votesRes, logsRes] = await Promise.all([
-  supabase.from('bean_bags').select('*').order('created_at', { ascending: false }),
+  supabase.from('bean_bags').select('*').eq('group_id', group.id).order('created_at', { ascending: false }),
   supabase.from('bean_votes').select('*'),
-  supabase.from('coffee_logs').select('bean_bag_id').not('bean_bag_id', 'is', null),
+  supabase.from('coffee_logs').select('bean_bag_id').eq('group_id', group.id).not('bean_bag_id', 'is', null),
 ])
 
 const beans = beansRes.data ?? []
-const votes = votesRes.data ?? []
+const beanIds = new Set(beans.map(b => b.id))
+const votes = (votesRes.data ?? []).filter(v => beanIds.has(v.bean_bag_id))
 const logs  = logsRes.data ?? []
 
 // Count cups logged per bag

@@ -3,22 +3,24 @@ import Layout from '../layouts/Layout.astro'
 import SettleUI from '../components/SettleUI'
 import type { SettlementTx, SettlementWithProfiles } from '../types'
 
-const { supabase, user } = Astro.locals
+const { supabase, user, group } = Astro.locals
 if (!user) return Astro.redirect('/auth/signin')
+if (!group) return Astro.redirect('/profile')
 
-const [profilesRes, finishedBagsRes, logsRes, allSettlementsRes, historyRes] = await Promise.all([
-  supabase.from('profiles').select('id, username, full_name, avatar_url'),
-  supabase.from('bean_bags').select('id, price_cents, registered_by').eq('is_active', false),
-  supabase.from('coffee_logs').select('user_id, bean_bag_id').not('bean_bag_id', 'is', null),
-  supabase.from('settlements').select('payer_id, receiver_id, amount_cents'),
+const [membersRes, finishedBagsRes, logsRes, allSettlementsRes, historyRes] = await Promise.all([
+  supabase.from('group_members').select('profiles(id, username, full_name, avatar_url)').eq('group_id', group.id),
+  supabase.from('bean_bags').select('id, price_cents, registered_by').eq('group_id', group.id).eq('is_active', false),
+  supabase.from('coffee_logs').select('user_id, bean_bag_id').eq('group_id', group.id).not('bean_bag_id', 'is', null),
+  supabase.from('settlements').select('payer_id, receiver_id, amount_cents').eq('group_id', group.id),
   supabase
     .from('settlements')
     .select('id, payer_id, receiver_id, amount_cents, note, settled_at, created_at, payer:profiles!payer_id(id,username,full_name), receiver:profiles!receiver_id(id,username,full_name)')
+    .eq('group_id', group.id)
     .order('settled_at', { ascending: false })
     .limit(50),
 ])
 
-const profiles     = profilesRes.data     ?? []
+const profiles     = ((membersRes.data ?? []).map(m => m.profiles).filter(Boolean)) as { id: string; username: string | null; full_name: string | null; avatar_url: string | null }[]
 const finishedBags = finishedBagsRes.data ?? []
 const logs         = logsRes.data         ?? []
 const allSett      = allSettlementsRes.data ?? []
