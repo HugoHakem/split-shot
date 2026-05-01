@@ -9,6 +9,16 @@ interface Props {
 const { title = 'CoffeeCounter', activePage = 'home' } = Astro.props
 const user  = Astro.locals.user
 const group = Astro.locals.group
+
+const DEV_MOCK_USERS = [
+  { id: 'de22d43d-ef42-4233-8f73-0c8ab748684e', label: 'hakem' },
+  { id: 'aaaaaaaa-0000-4000-8000-000000000002', label: 'testuser2' },
+  { id: 'aaaaaaaa-0000-4000-8000-000000000003', label: 'testuser3' },
+]
+const isBypass = import.meta.env.DEV_BYPASS_AUTH === 'true'
+const activeIdx = isBypass
+  ? Math.min(parseInt(Astro.cookies.get('dev_mock_user')?.value ?? '0', 10) || 0, DEV_MOCK_USERS.length - 1)
+  : -1
 ---
 
 <!doctype html>
@@ -84,41 +94,60 @@ const group = Astro.locals.group
       </div>
     </header>
 
+    <!-- Dev user switcher (only in bypass mode) -->
+    {isBypass && (
+      <div style="position:fixed;bottom:calc(var(--nav-h) + 6px);left:50%;transform:translateX(-50%);z-index:50;display:flex;gap:4px;background:rgba(0,0,0,0.7);border:1px solid #ff0;border-radius:100px;padding:3px 6px;backdrop-filter:blur(8px);">
+        <span style="font-family:'IBM Plex Mono',monospace;font-size:9px;font-weight:700;color:#ff0;letter-spacing:0.08em;padding:0 4px;line-height:22px;">DEV</span>
+        {DEV_MOCK_USERS.map((u, i) => (
+          <a
+            href={`?dev_user=${i}`}
+            style={`font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;padding:2px 10px;border-radius:100px;text-decoration:none;transition:all 0.15s;${i === activeIdx ? 'background:#ff0;color:#000;' : 'color:#ff0;'}`}
+          >
+            {u.label}
+          </a>
+        ))}
+      </div>
+    )}
+
     <!-- Bottom Navigation -->
     <nav class="bottom-nav" role="navigation" aria-label="Main navigation">
-      <a href="/" class={`nav-item ${activePage === 'home' ? 'active' : ''}`} aria-label="Home" aria-current={activePage === 'home' ? 'page' : undefined}>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M17 8h1a4 4 0 0 1 0 8h-1"/>
-          <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z"/>
-          <line x1="6" y1="2" x2="6" y2="4"/>
-          <line x1="10" y1="2" x2="10" y2="4"/>
-          <line x1="14" y1="2" x2="14" y2="4"/>
-        </svg>
-        <span>Home</span>
-      </a>
-      <a href="/beans" class={`nav-item ${activePage === 'beans' ? 'active' : ''}`} aria-label="Beans" aria-current={activePage === 'beans' ? 'page' : undefined}>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <ellipse cx="12" cy="12" rx="9" ry="5" transform="rotate(-30 12 12)"/>
-          <path d="M12 7c0 4-4 8-4 8"/>
-          <path d="M12 7c0 4 4 8 4 8"/>
-        </svg>
-        <span>Beans</span>
-      </a>
-      <a href="/leaderboard" class={`nav-item ${activePage === 'leaderboard' ? 'active' : ''}`} aria-label="Leaderboard" aria-current={activePage === 'leaderboard' ? 'page' : undefined}>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="12" width="4" height="9" rx="1"/>
-          <rect x="10" y="7" width="4" height="14" rx="1"/>
-          <rect x="17" y="3" width="4" height="18" rx="1"/>
-        </svg>
-        <span>Rankings</span>
-      </a>
-      <a href="/settle" class={`nav-item ${activePage === 'settle' ? 'active' : ''}`} aria-label="Settle" aria-current={activePage === 'settle' ? 'page' : undefined}>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M7 16V4m0 0L3 8m4-4 4 4"/>
-          <path d="M17 8v12m0 0 4-4m-4 4-4-4"/>
-        </svg>
-        <span>Settle</span>
-      </a>
+      {group && (
+        <>
+          <a href="/" class={`nav-item ${activePage === 'home' ? 'active' : ''}`} aria-label="Home" aria-current={activePage === 'home' ? 'page' : undefined}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 8h1a4 4 0 0 1 0 8h-1"/>
+              <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z"/>
+              <line x1="6" y1="2" x2="6" y2="4"/>
+              <line x1="10" y1="2" x2="10" y2="4"/>
+              <line x1="14" y1="2" x2="14" y2="4"/>
+            </svg>
+            <span>Home</span>
+          </a>
+          <a href="/beans" class={`nav-item ${activePage === 'beans' ? 'active' : ''}`} aria-label="Beans" aria-current={activePage === 'beans' ? 'page' : undefined}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <ellipse cx="12" cy="12" rx="9" ry="5" transform="rotate(-30 12 12)"/>
+              <path d="M12 7c0 4-4 8-4 8"/>
+              <path d="M12 7c0 4 4 8 4 8"/>
+            </svg>
+            <span>Beans</span>
+          </a>
+          <a href="/leaderboard" class={`nav-item ${activePage === 'leaderboard' ? 'active' : ''}`} aria-label="Leaderboard" aria-current={activePage === 'leaderboard' ? 'page' : undefined}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="12" width="4" height="9" rx="1"/>
+              <rect x="10" y="7" width="4" height="14" rx="1"/>
+              <rect x="17" y="3" width="4" height="18" rx="1"/>
+            </svg>
+            <span>Rankings</span>
+          </a>
+          <a href="/settle" class={`nav-item ${activePage === 'settle' ? 'active' : ''}`} aria-label="Settle" aria-current={activePage === 'settle' ? 'page' : undefined}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7 16V4m0 0L3 8m4-4 4 4"/>
+              <path d="M17 8v12m0 0 4-4m-4 4-4-4"/>
+            </svg>
+            <span>Settle</span>
+          </a>
+        </>
+      )}
       <a href="/profile" class={`nav-item ${activePage === 'profile' ? 'active' : ''}`} aria-label="Profile" aria-current={activePage === 'profile' ? 'page' : undefined}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="8" r="4"/>

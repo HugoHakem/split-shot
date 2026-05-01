@@ -3,8 +3,11 @@ import { createSupabaseServerClient, createSupabaseAdminClient } from './lib/sup
 import type { User, Session } from '@supabase/supabase-js'
 import type { UserGroup } from './types'
 
-const DEV_MOCK_USER_ID = 'de22d43d-ef42-4233-8f73-0c8ab748684e'
-const DEV_MOCK_EMAIL   = 'hakem@ebi.ac.uk'
+const DEV_MOCK_USERS = [
+  { id: 'de22d43d-ef42-4233-8f73-0c8ab748684e', email: 'hakem@ebi.ac.uk' },
+  { id: 'aaaaaaaa-0000-4000-8000-000000000002', email: 'testuser2@ebi.ac.uk' },
+  { id: 'aaaaaaaa-0000-4000-8000-000000000003', email: 'testuser3@ebi.ac.uk' },
+]
 
 async function fetchGroup(supabase: ReturnType<typeof createSupabaseAdminClient>, userId: string): Promise<UserGroup | null> {
   const { data } = await supabase
@@ -19,13 +22,22 @@ async function fetchGroup(supabase: ReturnType<typeof createSupabaseAdminClient>
 
 export const onRequest = defineMiddleware(async (context, next) => {
   if (import.meta.env.DEV_BYPASS_AUTH === 'true') {
-    const mockUser    = { id: DEV_MOCK_USER_ID, email: DEV_MOCK_EMAIL } as unknown as User
+    const url = new URL(context.request.url)
+    const devUserParam = url.searchParams.get('dev_user')
+    if (devUserParam !== null) {
+      context.cookies.set('dev_mock_user', devUserParam, { path: '/', maxAge: 60 * 60 * 24 })
+      url.searchParams.delete('dev_user')
+      return context.redirect(url.toString())
+    }
+    const idx     = Math.min(parseInt(context.cookies.get('dev_mock_user')?.value ?? '0', 10), DEV_MOCK_USERS.length - 1)
+    const mock    = DEV_MOCK_USERS[isNaN(idx) ? 0 : idx]
+    const mockUser    = { id: mock.id, email: mock.email } as unknown as User
     const mockSession = { user: mockUser } as unknown as Session
     const supabase    = createSupabaseAdminClient()
     context.locals.supabase = supabase
     context.locals.session  = mockSession
     context.locals.user     = mockUser
-    context.locals.group    = await fetchGroup(supabase, DEV_MOCK_USER_ID)
+    context.locals.group    = await fetchGroup(supabase, mock.id)
     return next()
   }
 
@@ -49,9 +61,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
     !path.startsWith('/auth/') &&
     !path.startsWith('/join/') &&
     path !== '/groups/new' &&
+    path !== '/profile' &&
     !path.startsWith('/api/')
 
-  if (needsOnboarding) return context.redirect('/groups/new')
+  if (needsOnboarding) return context.redirect('/profile')
 
   return next()
 })
