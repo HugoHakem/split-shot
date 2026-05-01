@@ -4,9 +4,9 @@ description: Full architecture, design system, features, DB schema, and dev setu
 type: project
 ---
 
-CoffeeCounter is a mobile-first Astro SSR app for scientists at EBI to track shared coffee consumption, vote on beans, and split costs fairly.
+CoffeeCounter is a mobile-first Astro SSR app for tracking shared coffee consumption, voting on beans, and splitting costs fairly. Originally built for EBI scientists; now open to any group via invite links.
 
-**Why:** A group of scientists share a machine and buy bags together. They need: a tap-to-log interface, bean voting, cost splitting proportional to consumption, and to know when a bag is running low or finished.
+**Why:** People share a machine and buy bags together. They need a tap-to-log interface, bean voting, cost splitting proportional to consumption, bag-level tracking, and debt settlement.
 
 ---
 
@@ -21,24 +21,53 @@ CoffeeCounter is a mobile-first Astro SSR app for scientists at EBI to track sha
 
 ---
 
-## Auth — Magic Link, @ebi.ac.uk only
+## Auth — Magic Link, any email
 
-1. `POST /auth/signin` — validates domain server-side, calls `signInWithOtp`, sets `otp_pending` cookie (55 min), redirects to `/auth/verify`
+1. `POST /auth/signin` — calls `signInWithOtp`, sets `otp_pending` cookie (55 min), redirects to `/auth/verify`
 2. User clicks email link → Supabase redirects to `GET /auth/callback?code=...`
-3. `/auth/callback` calls `exchangeCodeForSession(code)` (PKCE — NOT `verifyOtp`), clears cookie, redirects to `/`
-4. Middleware runs on every request; reads session cookie, populates `Astro.locals.{session, user, supabase}`
+3. `/auth/callback` calls `exchangeCodeForSession(code)` (PKCE), clears cookie, redirects to `next` param or `/`
+4. Middleware runs on every request; reads session, fetches group membership, populates `Astro.locals.{session, user, supabase, group}`
 
 **Rate-limit guard:** if `otp_pending` cookie matches submitted email, skip resend and show verify screen. `force=1` param bypasses.
+**`next` redirect:** signin passes `?next=` through `emailRedirectTo` so post-login redirects (e.g. `/join/[token]`) work correctly.
 **Sessions:** access token 1 h + refresh token 60 days as `httpOnly` cookies; middleware refreshes silently.
-**Profile auto-create:** trigger creates `profiles` row on first sign-up; username = email local-part (e.g. `hakem`).
+**Profile auto-create:** trigger creates `profiles` row on first sign-up; username = email local-part.
 
 ### Dev bypass
 
-`DEV_BYPASS_AUTH=true` in `.env` makes the middleware skip real auth entirely:
+`DEV_BYPASS_AUTH=true` in `.env` skips real auth:
 - Injects a hardcoded mock user (`de22d43d-ef42-4233-8f73-0c8ab748684e` / `hakem@ebi.ac.uk`)
-- Uses a service-role Supabase client (`createSupabaseAdminClient()` in `src/lib/supabase.ts`) so RLS-gated writes succeed
-- Requires `SUPABASE_SERVICE_ROLE_KEY` to be set in `.env`
-- Only safe for local development — never deploy with this flag set
+- Uses `createSupabaseAdminClient()` (service role, bypasses RLS)
+- Requires `SUPABASE_SERVICE_ROLE_KEY` in `.env`
+
+---
+
+## Groups
+
+Every user belongs to exactly **one group**. All data (beans, logs, settlements) is scoped to the group.
+
+### Onboarding flow
+- Middleware redirects authenticated users with no group to `/groups/new`
+- `/groups/new` — create a new group OR paste an invite link to join
+- `/join/[token]` — confirm-join page for invite links
+
+### Invite links
+- Format: `{origin}/join/{group.invite_token}` — invite_token is a UUID
+- Owner can regenerate the token via `POST /api/groups/invite-refresh`
+- The invite URL is shown in the profile page group card (copy button for all members)
+
+### Leaving a group
+- `POST /api/groups/leave` — debt-checked; requires `new_owner_id` in body if owner with others remaining
+- If last member: group is deleted entirely
+- Debt check: runs the same Minimum Cash Flow calculation as `settle.astro`; blocks if `|net| >= 1 cent`
+
+### Removing a member (owner only)
+- `POST /api/groups/kick` — owner-only; same debt check as leave; re-uses `getUserNetCents` exported from `leave.ts`
+- Profile page shows Remove button per non-self member with inline confirm + debt error display
+
+### Ownership transfer
+- Owner's "Leave group" first-click reveals a successor picker (`<select>` of other members)
+- Second click sends `new_owner_id` to `/api/groups/leave`
 
 ---
 
@@ -61,11 +90,9 @@ RGB-channel variants (`--c-ink-rgb`, `--c-accent-rgb`, `--c-ok-rgb`, `--c-err-rg
 **Fonts:** `Fraunces` (display headings) · `Outfit` (body) · `IBM Plex Mono` (data/numbers)
 
 ### Theme toggle
-
-- `Layout.astro` has a moon/sun button (`#theme-toggle`) in the top-bar
-- **Anti-FOUC:** `<script is:inline>` in `<head>` reads `localStorage('coffee-theme')` and sets `data-theme` before first paint
-- Client-side script flips `data-theme` and persists to `localStorage`
-- CSS switches icons: `.icon-moon` visible by default; `.icon-sun` visible when `html[data-theme="dark"]`
+- `Layout.astro` has moon/sun button (`#theme-toggle`) in the top bar
+- **Anti-FOUC:** `<script is:inline>` reads `localStorage('coffee-theme')` and sets `data-theme` before first paint
+- Layout top bar also shows a group name badge (amber pill, `IBM Plex Mono`) when user is in a group
 
 ---
 
@@ -74,41 +101,76 @@ RGB-channel variants (`--c-ink-rgb`, `--c-accent-rgb`, `--c-ok-rgb`, `--c-err-rg
 ```
 src/
   components/
-    BeansList.tsx         # Bean cards: star vote, heuristics, finish-bag
-    CoffeeLogButton.tsx   # Big log button + bean picker sheet
-    LeaderboardView.tsx   # Rankings table with period filter (week/month/all)
-  layouts/Layout.astro    # Shell: top bar, bottom nav, theme toggle
+    BeansList.tsx           # Bean cards: star vote, heuristics, finish-bag
+    CoffeeLogButton.tsx     # Big log button + bean picker sheet
+                            # Disabled + hint when no active bags
+    LeaderboardView.tsx     # Rankings table with period filter (week/month/all)
+    SettleUI.tsx            # Debt settlement panel + history
+  layouts/Layout.astro      # Shell: top bar (with group badge), bottom nav, theme toggle
   lib/
-    supabase.ts           # Server-side Supabase client (cookie-based, @supabase/ssr)
-                          # Also exports createSupabaseAdminClient() (service role, bypasses RLS)
-    supabase.client.ts    # Browser Supabase singleton
-  middleware.ts           # Auth middleware → Astro.locals; dev bypass logic
+    supabase.ts             # Server-side Supabase client (cookie-based, @supabase/ssr)
+    supabase.client.ts      # Browser Supabase singleton
+  middleware.ts             # Auth + group fetch → Astro.locals; redirect groupless users
   pages/
-    index.astro           # Home: log button + activity feed
-    beans.astro           # Bean library (fetches cup counts for heuristics)
-    leaderboard.astro     # Rankings + per-bag cost calculation
-    profile.astro         # User stats (all-time, month, week) + sign out
+    index.astro             # Home: log button + activity feed (auth required)
+    beans.astro             # Bean library (auth required)
+    leaderboard.astro       # Rankings + cost calculation (auth required)
+    settle.astro            # Debt settlement (auth required)
+    profile.astro           # Stats + group card (member list, invite link, leave/kick)
+    groups/
+      new.astro             # Create group or join by pasting invite link
+    join/
+      [token].astro         # Confirm-join page for invite links
     auth/
-      signin.astro        # Email form, domain check, otp_pending cookie
-      verify.astro        # "Check inbox" + Resend
-      callback.astro      # exchangeCodeForSession (PKCE)
-      signout.astro       # Clears session
+      signin.astro          # Email form; passes ?next through emailRedirectTo
+      verify.astro          # "Check inbox" + Resend
+      callback.astro        # exchangeCodeForSession (PKCE); reads ?next for redirect
+      signout.astro         # Clears session
     api/
-      coffee/log.ts       # POST — log a coffee (optional bean_bag_id)
-      beans/add.ts        # POST — add a new bean bag
-      beans/vote.ts       # POST — upsert bean vote (1–5)
-      beans/finish.ts     # POST — mark bag as finished (is_active=false)
-  styles/global.css       # Design tokens, animations, component styles
-  types.ts                # Shared TypeScript interfaces
+      coffee/log.ts         # POST — log coffee; injects group_id from locals
+      beans/add.ts          # POST — add bean bag; injects group_id from locals
+      beans/vote.ts         # POST — upsert bean vote (1–5)
+      beans/finish.ts       # POST — mark bag finished (is_active=false)
+      settle/log.ts         # POST — record settlement; injects group_id from locals
+      groups/
+        leave.ts            # POST — leave group (debt check, new_owner_id required for owner)
+                            # Exports getUserNetCents() for reuse by kick.ts
+        kick.ts             # POST — owner removes a member (debt check)
+        invite-refresh.ts   # POST — owner regenerates invite token
+  styles/global.css         # Design tokens, animations, component styles
+  types.ts                  # Shared TypeScript interfaces incl. Group, UserGroup
+  env.d.ts                  # App.Locals: session, user, supabase, group
 supabase/
-  migrations/001_initial.sql  # Full schema + RLS + auto-profile trigger (already applied)
+  migrations/
+    001_initial.sql         # profiles, bean_bags, coffee_logs, bean_votes + RLS
+    002_settlements.sql     # settlements table + RLS
+    003_groups.sql          # groups, group_members; group_id on all tables; RLS via
+                            # get_my_group_id() security-definer fn; EBI Lab migration
 ```
+
+---
+
+## RLS Architecture (post-migration 003)
+
+All data is filtered by group using a **security-definer helper function** to avoid recursive RLS:
+
+```sql
+-- Returns current user's group_id without triggering RLS on group_members
+create function public.get_my_group_id() returns uuid
+  language sql security definer stable as $$
+    select group_id from public.group_members where user_id = auth.uid() limit 1
+  $$;
+```
+
+Policies on `bean_bags`, `coffee_logs`, `settlements` use: `group_id = public.get_my_group_id()`
+Policies on `bean_votes` use an EXISTS subquery to check the bean_bag's group.
+The `groups` table allows any authenticated user to SELECT (needed for invite token lookup).
 
 ---
 
 ## Bean Bag Features
 
-### 9g/cup heuristics (computed in `beans.astro` and `index.astro`)
+### 9g/cup heuristics
 
 ```typescript
 const GRAMS_PER_CUP = 9
@@ -116,43 +178,45 @@ const cups_possible = Math.floor(bean.weight_grams / GRAMS_PER_CUP)
 const cups_logged   = cupsPerBag.get(bean.id) ?? 0
 const remaining     = Math.max(0, cups_possible - cups_logged)
 const pct           = Math.min(100, (cups_logged / cups_possible) * 100)
-const isLow         = bean.is_active && pct >= 75  // "Running low" badge
+const isLow         = bean.is_active && pct >= 75
 ```
 
-`BeanWithStats` in `types.ts` carries `cups_logged` and `cups_possible`.
-
-### Cost split (`leaderboard.astro`)
+### Cost split (`leaderboard.astro`, `settle.astro`)
 
 - **Active bags:** denominator = estimated servings = `Math.floor(weight_grams / 9)`
-- **Finished bags:** denominator = actual cups logged from `coffee_logs` (more accurate)
-- User's cost = `(user_cups / total_cups_from_bag) × bag_price_cents` summed across all bags
+- **Finished bags:** denominator = actual cups logged (more accurate)
+- User cost = `(user_cups / total_cups_from_bag) × bag_price_cents` summed across bags
 
-### Mark bag as finished
+### Debt settlement (`settle.astro`, `api/settle/log.ts`)
 
-- `POST /api/beans/finish` — sets `is_active = false`
-- UI: two-tap confirm in `BeansList.tsx` (`confirming` state; first tap shows "Sure?", second confirms)
+Uses **Minimum Cash Flow** (greedy algorithm) to minimise transaction count.
+Net balances are computed from finished bags only, then adjusted by recorded settlements.
+The same `getUserNetCents()` logic from `leave.ts` is used to gate group leave/kick.
 
 ---
 
 ## Coffee Logging — Bean Picker
 
 `CoffeeLogButton.tsx` logic on button press:
-- **0 active bags** → log immediately with `bean_bag_id: null`
-- **1 active bag** → log immediately with that bag's ID (no picker shown)
-- **2+ active bags** → show `BeanPickerSheet` modal; user selects a bag, then logs
+- **0 active bags** → button disabled, hint: "No active bags — add beans first"
+- **1 active bag** → log immediately with that bag's ID
+- **2+ active bags** → show `BeanPickerSheet` modal; user selects a bag
 
 ---
 
 ## Database Tables
 
-All have RLS enabled. Reads are public; writes require `auth.uid()`.
+All have RLS. All data-tables have a `group_id` FK (added in migration 003).
 
 | Table | Key columns |
 |-------|-------------|
 | `profiles` | `id` (FK → auth.users), `username`, `full_name`, `avatar_url` |
-| `bean_bags` | `id`, `name`, `roaster`, `origin`, `weight_grams`, `price_cents`, `notes`, `is_active`, `created_by` |
-| `coffee_logs` | `id`, `user_id`, `bean_bag_id` (nullable), `logged_at` |
-| `bean_votes` | `id`, `user_id`, `bean_bag_id`, `rating` (1–5), `updated_at` |
+| `groups` | `id`, `name`, `invite_token` (uuid, unique), `created_by`, `created_at` |
+| `group_members` | `group_id`, `user_id`, `role` ('owner'\|'member'), `joined_at` |
+| `bean_bags` | `id`, `name`, `roaster`, `origin`, `weight_grams`, `price_cents`, `notes`, `is_active`, `registered_by`, `group_id` |
+| `coffee_logs` | `id`, `user_id`, `bean_bag_id` (nullable), `logged_at`, `group_id` |
+| `bean_votes` | `id`, `user_id`, `bean_bag_id`, `rating` (1–5) |
+| `settlements` | `id`, `payer_id`, `receiver_id`, `amount_cents`, `note`, `settled_at`, `group_id` |
 
 ---
 
@@ -160,17 +224,21 @@ All have RLS enabled. Reads are public; writes require `auth.uid()`.
 
 | Route | Method | Auth | Notes |
 |-------|--------|------|-------|
-| `/api/coffee/log` | POST | required | Body: `{ bean_bag_id?: string \| null }` |
-| `/api/beans/add` | POST | required | Body: `{ name, roaster?, origin?, weight_grams, price_cents, notes? }` |
-| `/api/beans/vote` | POST | required | Body: `{ bean_bag_id, rating }` — upserts |
-| `/api/beans/finish` | POST | required | Body: `{ bean_bag_id }` — sets is_active=false |
+| `/api/coffee/log` | POST | required | `{ bean_bag_id? }` — group_id injected from locals |
+| `/api/beans/add` | POST | required | `{ name, roaster?, origin?, weight_grams, price_cents, notes? }` — group_id injected |
+| `/api/beans/vote` | POST | required | `{ bean_bag_id, rating }` — upserts |
+| `/api/beans/finish` | POST | required | `{ bean_bag_id }` — sets is_active=false |
+| `/api/settle/log` | POST | required | `{ receiver_id, amount_cents, note? }` — group_id injected |
+| `/api/groups/leave` | POST | required | `{ new_owner_id? }` — required when owner with others; debt-checked |
+| `/api/groups/kick` | POST | owner only | `{ user_id }` — removes member; debt-checked |
+| `/api/groups/invite-refresh` | POST | owner only | Regenerates group invite_token |
 
 ---
 
 ## Dev Commands
 
 ```bash
-pnpm dev       # local dev server (usually port 4321, may shift to 4322)
+pnpm dev       # local dev server (port 4321)
 pnpm build     # SSR build → dist/
 pnpm preview   # preview the build
 ```
