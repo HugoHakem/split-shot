@@ -13,8 +13,6 @@ if (Astro.request.method === 'POST') {
   if (!email.endsWith('@ebi.ac.uk')) {
     error = 'Only @ebi.ac.uk addresses are allowed.'
   } else {
-    // If a link was recently sent for this exact email, skip re-sending
-    // unless the user explicitly clicked "Resend" (force=1).
     const pendingEmail = Astro.cookies.get('otp_pending')?.value
     if (!force && pendingEmail === email) {
       return Astro.redirect(`/auth/verify?email=${encodeURIComponent(email)}&pending=1`)
@@ -31,7 +29,6 @@ if (Astro.request.method === 'POST') {
     if (supaErr) {
       error = 'Could not send the link — try again in a moment.'
     } else {
-      // Remember we sent a link; Supabase links expire after 1 hour.
       Astro.cookies.set('otp_pending', email, {
         maxAge: 55 * 60,
         path: '/',
@@ -49,8 +46,8 @@ if (Astro.request.method === 'POST') {
     <div style="width:100%;max-width:360px;" class="animate-fade-up">
 
       <div style="display:flex;flex-direction:column;align-items:center;margin-bottom:36px;">
-        <div style="width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 38% 35%,#2D1B0A,#160E08);border:1.5px solid #5E3818;display:flex;align-items:center;justify-content:center;margin-bottom:16px;">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#C47820" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+        <div style="width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 38% 35%,var(--c-surface3),var(--c-borderlt));border:1.5px solid var(--c-borderlt);display:flex;align-items:center;justify-content:center;margin-bottom:16px;box-shadow:0 2px 12px rgba(var(--c-accent-rgb),0.15);">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--c-accent)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
             <path d="M17 8h1a4 4 0 0 1 0 8h-1"/>
             <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z"/>
             <line x1="6" y1="2" x2="6" y2="4"/>
@@ -58,17 +55,17 @@ if (Astro.request.method === 'POST') {
             <line x1="14" y1="2" x2="14" y2="4"/>
           </svg>
         </div>
-        <h1 style="font-family:'Fraunces',serif;font-size:24px;font-weight:600;color:#F0DCC8;margin:0 0 6px;text-align:center;">
+        <h1 style="font-family:'Fraunces',serif;font-size:24px;font-weight:600;color:var(--c-ink);margin:0 0 6px;text-align:center;">
           CoffeeCounter
         </h1>
-        <p style="font-size:13px;color:#7A5A3A;margin:0;text-align:center;">
+        <p style="font-size:13px;color:var(--c-ink3);margin:0;text-align:center;">
           EBI coffee lab — sign in with your institute email
         </p>
       </div>
 
       <form method="POST" style="display:flex;flex-direction:column;gap:14px;">
         <div>
-          <label for="email" style="display:block;font-size:12px;font-weight:600;color:#7A5A3A;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px;">
+          <label for="email" style="display:block;font-size:12px;font-weight:600;color:var(--c-ink3);letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px;">
             EBI email address
           </label>
           <input
@@ -79,25 +76,25 @@ if (Astro.request.method === 'POST') {
             autocomplete="email"
             placeholder="yourname@ebi.ac.uk"
             required
-            style="width:100%;background:#160E08;border:1px solid #422610;border-radius:12px;padding:14px 16px;color:#F0DCC8;font-size:16px;outline:none;font-family:'Outfit',sans-serif;"
+            style="width:100%;background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:14px 16px;color:var(--c-ink);font-size:16px;outline:none;font-family:'Outfit',sans-serif;"
           />
         </div>
 
         {error && (
-          <p role="alert" style="font-size:13px;color:#E07070;background:rgba(200,64,64,0.1);border:1px solid rgba(200,64,64,0.25);border-radius:10px;padding:10px 14px;margin:0;">
+          <p role="alert" style={`font-size:13px;color:var(--c-err);background:rgba(var(--c-err-rgb),0.07);border:1px solid rgba(var(--c-err-rgb),0.2);border-radius:10px;padding:10px 14px;margin:0;`}>
             {error}
           </p>
         )}
 
         <button
           type="submit"
-          style="width:100%;background:#C47820;border:none;border-radius:12px;padding:15px;color:#0A0705;font-size:15px;font-weight:700;cursor:pointer;font-family:'Outfit',sans-serif;margin-top:4px;"
+          style="width:100%;background:var(--c-accent);border:none;border-radius:12px;padding:15px;color:#FFFFFF;font-size:15px;font-weight:700;cursor:pointer;font-family:'Outfit',sans-serif;margin-top:4px;"
         >
           Send magic link
         </button>
       </form>
 
-      <p style="text-align:center;font-size:12px;color:#5A3A20;margin-top:20px;line-height:1.6;">
+      <p style="text-align:center;font-size:12px;color:var(--c-ink4);margin-top:20px;line-height:1.6;">
         We'll email you a one-click sign-in link.<br/>No password needed.
       </p>
 

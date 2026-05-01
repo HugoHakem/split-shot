@@ -42,6 +42,8 @@ export interface BeanWithStats extends BeanBag {
   avg_rating: number
   vote_count: number
   user_vote: number | null
+  cups_logged: number
+  cups_possible: number
 }
 
 export interface LeaderboardEntry {

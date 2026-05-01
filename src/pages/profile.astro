@@ -6,7 +6,6 @@ const { user, supabase } = Astro.locals
 if (!user) return Astro.redirect('/auth/signin')
 
 const emailLocal = user.email?.split('@')[0] ?? 'scientist'
-const displayName = emailLocal
 
 const [totalRes, monthRes, weekRes, favoriteRes] = await Promise.all([
   supabase.from('coffee_logs').select('id', { count: 'exact', head: true }).eq('user_id', user.id),
@@ -32,65 +31,61 @@ const favorite  = (favoriteRes.data as { rating: number; bean_bags: { name: stri
 <Layout title="CoffeeCounter — Profile" activePage="profile">
   <div style="padding: 32px 20px 20px; max-width: 480px; margin: 0 auto;">
 
-    <!-- Avatar + Name -->
     <div style="display:flex;flex-direction:column;align-items:center;margin-bottom:36px;" class="animate-fade-up">
-      <div style="width:80px;height:80px;border-radius:50%;background:#2D1B0A;border:2px solid #5E3818;display:flex;align-items:center;justify-content:center;margin-bottom:14px;">
-        <span style="font-family:'IBM Plex Mono',monospace;font-size:26px;font-weight:500;color:#C47820;text-transform:uppercase;">
-          {displayName.slice(0, 2)}
+      <div style="width:80px;height:80px;border-radius:50%;background:var(--c-surface3);border:2px solid var(--c-borderlt);display:flex;align-items:center;justify-content:center;margin-bottom:14px;box-shadow:0 2px 12px rgba(var(--c-accent-rgb),0.12);">
+        <span style="font-family:'IBM Plex Mono',monospace;font-size:26px;font-weight:500;color:var(--c-accent);text-transform:uppercase;">
+          {emailLocal.slice(0, 2)}
         </span>
       </div>
-      <h1 style="font-family:'Fraunces',serif;font-size:24px;font-weight:600;color:#F0DCC8;margin:0 0 4px;">
-        {displayName}
+      <h1 style="font-family:'Fraunces',serif;font-size:24px;font-weight:600;color:var(--c-ink);margin:0 0 4px;">
+        {emailLocal}
       </h1>
-      <p style="font-size:13px;color:#7A5A3A;margin:0;font-family:'IBM Plex Mono',monospace;">
+      <p style="font-size:13px;color:var(--c-ink3);margin:0;font-family:'IBM Plex Mono',monospace;">
         {user.email}
       </p>
     </div>
 
-    <!-- Stats -->
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:24px;" class="animate-fade-up">
       {[
-        { label: 'All time',    value: totalCups },
-        { label: 'This month',  value: monthCups },
-        { label: 'This week',   value: weekCups  },
+        { label: 'All time',   value: totalCups },
+        { label: 'This month', value: monthCups },
+        { label: 'This week',  value: weekCups  },
       ].map(s => (
-        <div style="background:#160E08;border:1px solid #2D1B0A;border-radius:12px;padding:14px;text-align:center;">
-          <div style="font-family:'IBM Plex Mono',monospace;font-size:28px;font-weight:500;color:#C47820;line-height:1;">
+        <div style="background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:14px;text-align:center;box-shadow:0 1px 3px rgba(var(--c-ink-rgb),0.04);">
+          <div style="font-family:'IBM Plex Mono',monospace;font-size:28px;font-weight:500;color:var(--c-accent);line-height:1;">
             {s.value}
           </div>
-          <div style="font-size:11px;color:#5A3A20;margin-top:5px;text-transform:uppercase;letter-spacing:0.06em;font-weight:600;">
+          <div style="font-size:11px;color:var(--c-ink4);margin-top:5px;text-transform:uppercase;letter-spacing:0.06em;font-weight:600;">
             {s.label}
           </div>
         </div>
       ))}
     </div>
 
-    <!-- Favourite bean -->
     {favorite && (
-      <div style="background:#160E08;border:1px solid #2D1B0A;border-radius:12px;padding:16px;margin-bottom:24px;" class="animate-fade-up">
-        <div style="font-size:11px;font-weight:600;color:#5A3A20;letter-spacing:0.08em;text-transform:uppercase;margin-bottom:8px;">
+      <div style="background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:16px;margin-bottom:24px;box-shadow:0 1px 3px rgba(var(--c-ink-rgb),0.04);" class="animate-fade-up">
+        <div style="font-size:11px;font-weight:600;color:var(--c-ink4);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:8px;">
           Top rated bean
         </div>
-        <div style="font-family:'Fraunces',serif;font-size:17px;color:#F0DCC8;font-weight:600;">
+        <div style="font-family:'Fraunces',serif;font-size:17px;color:var(--c-ink);font-weight:600;">
           {favorite.name}
         </div>
         {favorite.roaster && (
-          <div style="font-size:12px;color:#7A5A3A;margin-top:3px;">{favorite.roaster}</div>
+          <div style="font-size:12px;color:var(--c-ink3);margin-top:3px;">{favorite.roaster}</div>
         )}
       </div>
     )}
 
-    <!-- Actions -->
     <div style="display:flex;flex-direction:column;gap:10px;" class="animate-fade-up">
-      <a href="/beans" style="display:flex;align-items:center;justify-content:space-between;background:#160E08;border:1px solid #2D1B0A;border-radius:12px;padding:16px;text-decoration:none;color:#F0DCC8;">
+      <a href="/beans" style="display:flex;align-items:center;justify-content:space-between;background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:16px;text-decoration:none;color:var(--c-ink);box-shadow:0 1px 3px rgba(var(--c-ink-rgb),0.04);">
         <span style="font-size:15px;font-weight:500;">Bean library</span>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5A3A20" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--c-ink4)" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
       </a>
-      <a href="/leaderboard" style="display:flex;align-items:center;justify-content:space-between;background:#160E08;border:1px solid #2D1B0A;border-radius:12px;padding:16px;text-decoration:none;color:#F0DCC8;">
+      <a href="/leaderboard" style="display:flex;align-items:center;justify-content:space-between;background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:16px;text-decoration:none;color:var(--c-ink);box-shadow:0 1px 3px rgba(var(--c-ink-rgb),0.04);">
         <span style="font-size:15px;font-weight:500;">Rankings</span>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5A3A20" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--c-ink4)" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
       </a>
-      <a href="/auth/signout" style="display:flex;align-items:center;justify-content:center;background:rgba(200,64,64,0.08);border:1px solid rgba(200,64,64,0.2);border-radius:12px;padding:16px;text-decoration:none;color:#E07070;font-weight:500;font-size:15px;">
+      <a href="/auth/signout" style="display:flex;align-items:center;justify-content:center;background:rgba(var(--c-err-rgb),0.05);border:1px solid rgba(var(--c-err-rgb),0.18);border-radius:12px;padding:16px;text-decoration:none;color:var(--c-err);font-weight:500;font-size:15px;">
         Sign out
       </a>
     </div>

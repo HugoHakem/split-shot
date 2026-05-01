@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro'
 
-export const POST: APIRoute = async ({ locals }) => {
+export const POST: APIRoute = async ({ locals, request }) => {
   const { session, supabase } = locals
 
   if (!session) {
@@ -10,9 +10,17 @@ export const POST: APIRoute = async ({ locals }) => {
     })
   }
 
+  let bean_bag_id: string | null = null
+  try {
+    const body = await request.json()
+    bean_bag_id = body?.bean_bag_id ?? null
+  } catch {
+    // no body — log without a bag
+  }
+
   const { data: log, error } = await supabase
     .from('coffee_logs')
-    .insert({ user_id: session.user.id })
+    .insert({ user_id: session.user.id, bean_bag_id })
     .select('*, profiles(username, avatar_url)')
     .single()
 
