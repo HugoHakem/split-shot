@@ -1,6 +1,6 @@
 ---
 name: coffee-counter project context
-description: Full architecture, design system, features, DB schema, and dev setup for CoffeeCounter — current as of 2026-05-01
+description: Full architecture, design system, features, DB schema, and dev setup for CoffeeCounter — current as of 2026-05-01 (updated 2026-05-01)
 type: project
 ---
 
@@ -102,9 +102,12 @@ RGB-channel variants (`--c-ink-rgb`, `--c-accent-rgb`, `--c-ok-rgb`, `--c-err-rg
 src/
   components/
     BeansList.tsx           # Bean cards: star vote, heuristics, finish-bag
+                            # "By type" tab groups bags by name with aggregated stats + notes
+                            # Voting locked on finished bags; cups_logged shown on finished cards
     CoffeeLogButton.tsx     # Big log button + bean picker sheet
                             # Disabled + hint when no active bags
-    LeaderboardView.tsx     # Rankings table with period filter (week/month/all)
+    LeaderboardView.tsx     # Rankings table; period filter (week/month/all) computed client-side
+                            # Accepts raw logs+profiles; no cost data (owned by settle panel)
     SettleUI.tsx            # Debt settlement panel + history
   layouts/Layout.astro      # Shell: top bar (with group badge), bottom nav, theme toggle
   lib/
@@ -114,7 +117,7 @@ src/
   pages/
     index.astro             # Home: log button + activity feed (auth required)
     beans.astro             # Bean library (auth required)
-    leaderboard.astro       # Rankings + cost calculation (auth required)
+    leaderboard.astro       # Rankings by cup count (auth required); passes raw logs+profiles to client
     settle.astro            # Debt settlement (auth required)
     profile.astro           # Stats + group card (member list, invite link, leave/kick)
     groups/
@@ -181,11 +184,11 @@ const pct           = Math.min(100, (cups_logged / cups_possible) * 100)
 const isLow         = bean.is_active && pct >= 75
 ```
 
-### Cost split (`leaderboard.astro`, `settle.astro`)
+### Price per cup (beans page only)
 
-- **Active bags:** denominator = estimated servings = `Math.floor(weight_grams / 9)`
-- **Finished bags:** denominator = actual cups logged (more accurate)
-- User cost = `(user_cups / total_cups_from_bag) × bag_price_cents` summed across bags
+- **Active bags:** denominator = estimated servings = `Math.floor(weight_grams / 9)` — shown as `~€X.XX/cup`
+- **Finished bags:** denominator = actual `cups_logged` — shown as `€X.XX/cup` (exact)
+- Cost accounting is **not** shown on the leaderboard — owned entirely by the debt settlement panel
 
 ### Debt settlement (`settle.astro`, `api/settle/log.ts`)
 
