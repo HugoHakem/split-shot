@@ -3,6 +3,7 @@ import Layout from '../../layouts/Layout.astro'
 
 if (Astro.locals.session) return Astro.redirect('/')
 
+const nextPath = Astro.url.searchParams.get('next') ?? '/'
 let error: string | null = null
 
 if (Astro.request.method === 'POST') {
@@ -10,33 +11,31 @@ if (Astro.request.method === 'POST') {
   const email = form.get('email')?.toString().toLowerCase().trim() ?? ''
   const force = form.get('force') === '1'
 
-  if (!email.endsWith('@ebi.ac.uk')) {
-    error = 'Only @ebi.ac.uk addresses are allowed.'
+  const pendingEmail = Astro.cookies.get('otp_pending')?.value
+  if (!force && pendingEmail === email) {
+    return Astro.redirect(`/auth/verify?email=${encodeURIComponent(email)}&pending=1`)
+  }
+
+  const redirectTo = `${Astro.url.origin}/auth/callback${nextPath !== '/' ? `?next=${encodeURIComponent(nextPath)}` : ''}`
+
+  const { error: supaErr } = await Astro.locals.supabase.auth.signInWithOtp({
+    email,
+    options: {
+      emailRedirectTo: redirectTo,
+      shouldCreateUser: true,
+    },
+  })
+
+  if (supaErr) {
+    error = 'Could not send the link — try again in a moment.'
   } else {
-    const pendingEmail = Astro.cookies.get('otp_pending')?.value
-    if (!force && pendingEmail === email) {
-      return Astro.redirect(`/auth/verify?email=${encodeURIComponent(email)}&pending=1`)
-    }
-
-    const { error: supaErr } = await Astro.locals.supabase.auth.signInWithOtp({
-      email,
-      options: {
-        emailRedirectTo: `${Astro.url.origin}/auth/callback`,
-        shouldCreateUser: true,
-      },
+    Astro.cookies.set('otp_pending', email, {
+      maxAge: 55 * 60,
+      path: '/',
+      sameSite: 'lax',
+      httpOnly: true,
     })
-
-    if (supaErr) {
-      error = 'Could not send the link — try again in a moment.'
-    } else {
-      Astro.cookies.set('otp_pending', email, {
-        maxAge: 55 * 60,
-        path: '/',
-        sameSite: 'lax',
-        httpOnly: true,
-      })
-      return Astro.redirect(`/auth/verify?email=${encodeURIComponent(email)}`)
-    }
+    return Astro.redirect(`/auth/verify?email=${encodeURIComponent(email)}`)
   }
 }
 ---
@@ -59,14 +58,15 @@ if (Astro.request.method === 'POST') {
           CoffeeCounter
         </h1>
         <p style="font-size:13px;color:var(--c-ink3);margin:0;text-align:center;">
-          EBI coffee lab — sign in with your institute email
+          Sign in with your email — no password needed.
         </p>
       </div>
 
       <form method="POST" style="display:flex;flex-direction:column;gap:14px;">
+        <input type="hidden" name="next" value={nextPath} />
         <div>
           <label for="email" style="display:block;font-size:12px;font-weight:600;color:var(--c-ink3);letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px;">
-            EBI email address
+            Email address
           </label>
           <input
             id="email"
@@ -74,9 +74,9 @@ if (Astro.request.method === 'POST') {
             type="email"
             inputmode="email"
             autocomplete="email"
-            placeholder="yourname@ebi.ac.uk"
+            placeholder="you@example.com"
             required
-            style="width:100%;background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:14px 16px;color:var(--c-ink);font-size:16px;outline:none;font-family:'Outfit',sans-serif;"
+            style="width:100%;background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:14px 16px;color:var(--c-ink);font-size:16px;outline:none;font-family:'Outfit',sans-serif;box-sizing:border-box;"
           />
         </div>
 
@@ -95,7 +95,7 @@ if (Astro.request.method === 'POST') {
       </form>
 
       <p style="text-align:center;font-size:12px;color:var(--c-ink4);margin-top:20px;line-height:1.6;">
-        We'll email you a one-click sign-in link.<br/>No password needed.
+        We'll email you a one-click sign-in link.
       </p>
 
     </div>

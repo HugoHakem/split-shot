@@ -72,3 +72,15 @@ export interface SettlementTx {
   to: Profile
   amount_cents: number
 }
+
+export interface Group {
+  id: string
+  name: string
+  invite_token: string
+  created_by: string | null
+  created_at: string
+}
+
+export interface UserGroup extends Group {
+  role: 'owner' | 'member'
+}

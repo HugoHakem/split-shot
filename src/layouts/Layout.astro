@@ -7,7 +7,8 @@ interface Props {
 }
 
 const { title = 'CoffeeCounter', activePage = 'home' } = Astro.props
-const user = Astro.locals.user
+const user  = Astro.locals.user
+const group = Astro.locals.group
 ---
 
 <!doctype html>
@@ -43,6 +44,11 @@ const user = Astro.locals.user
           <line x1="14" y1="2" x2="14" y2="4"/>
         </svg>
         <span style="font-family:'Fraunces',serif;font-size:17px;color:var(--c-ink);letter-spacing:-0.01em;">CoffeeCounter</span>
+        {group && (
+          <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:500;color:var(--c-accent);background:rgba(var(--c-accent-rgb),0.1);border-radius:6px;padding:2px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px;">
+            {group.name}
+          </span>
+        )}
       </a>
 
       <div style="display:flex;align-items:center;gap:8px;">

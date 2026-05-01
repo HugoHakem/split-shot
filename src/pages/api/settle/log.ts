@@ -42,6 +42,14 @@ export const POST: APIRoute = async ({ locals, request }) => {
     })
   }
 
+  const group = locals.group
+  if (!group) {
+    return new Response(JSON.stringify({ error: 'Not in a group' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
+
   const { data, error } = await supabase
     .from('settlements')
     .insert({
@@ -49,6 +57,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
       receiver_id,
       amount_cents,
       note: (typeof note === 'string' && note.trim()) ? note.trim() : null,
+      group_id: group.id,
     })
     .select()
     .single()

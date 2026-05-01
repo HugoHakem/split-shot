@@ -29,6 +29,14 @@ export const POST: APIRoute = async ({ locals, request }) => {
     })
   }
 
+  const group = locals.group
+  if (!group) {
+    return new Response(JSON.stringify({ error: 'Not in a group' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    })
+  }
+
   const { data: bean, error } = await supabase
     .from('bean_bags')
     .insert({
@@ -39,6 +47,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
       price_cents,
       notes: notes || null,
       registered_by: session.user.id,
+      group_id: group.id,
     })
     .select()
     .single()
