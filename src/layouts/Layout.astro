@@ -3,7 +3,7 @@ import '../styles/global.css'
 
 interface Props {
   title?: string
-  activePage?: 'home' | 'beans' | 'leaderboard' | 'profile'
+  activePage?: 'home' | 'beans' | 'leaderboard' | 'profile' | 'settle'
 }
 
 const { title = 'CoffeeCounter', activePage = 'home' } = Astro.props
@@ -105,6 +105,13 @@ const user = Astro.locals.user
           <rect x="17" y="3" width="4" height="18" rx="1"/>
         </svg>
         <span>Rankings</span>
+      </a>
+      <a href="/settle" class={`nav-item ${activePage === 'settle' ? 'active' : ''}`} aria-label="Settle" aria-current={activePage === 'settle' ? 'page' : undefined}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 16V4m0 0L3 8m4-4 4 4"/>
+          <path d="M17 8v12m0 0 4-4m-4 4-4-4"/>
+        </svg>
+        <span>Settle</span>
       </a>
       <a href="/profile" class={`nav-item ${activePage === 'profile' ? 'active' : ''}`} aria-label="Profile" aria-current={activePage === 'profile' ? 'page' : undefined}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">

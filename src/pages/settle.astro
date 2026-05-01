@@ -1,0 +1,99 @@
+---
+import Layout from '../layouts/Layout.astro'
+import SettleUI from '../components/SettleUI'
+import type { SettlementTx, SettlementWithProfiles } from '../types'
+
+const { supabase, user } = Astro.locals
+if (!user) return Astro.redirect('/auth/signin')
+
+const [profilesRes, finishedBagsRes, logsRes, allSettlementsRes, historyRes] = await Promise.all([
+  supabase.from('profiles').select('id, username, full_name, avatar_url'),
+  supabase.from('bean_bags').select('id, price_cents, registered_by').eq('is_active', false),
+  supabase.from('coffee_logs').select('user_id, bean_bag_id').not('bean_bag_id', 'is', null),
+  supabase.from('settlements').select('payer_id, receiver_id, amount_cents'),
+  supabase
+    .from('settlements')
+    .select('id, payer_id, receiver_id, amount_cents, note, settled_at, created_at, payer:profiles!payer_id(id,username,full_name), receiver:profiles!receiver_id(id,username,full_name)')
+    .order('settled_at', { ascending: false })
+    .limit(50),
+])
+
+const profiles     = profilesRes.data     ?? []
+const finishedBags = finishedBagsRes.data ?? []
+const logs         = logsRes.data         ?? []
+const allSett      = allSettlementsRes.data ?? []
+
+// Count cups per (bag, user) — finished bags only (logs are already filtered by not-null bean_bag_id)
+const bagUserCups = new Map<string, Map<string, number>>()
+for (const log of logs) {
+  if (!log.bean_bag_id) continue
+  if (!bagUserCups.has(log.bean_bag_id)) bagUserCups.set(log.bean_bag_id, new Map())
+  const m = bagUserCups.get(log.bean_bag_id)!
+  m.set(log.user_id, (m.get(log.user_id) ?? 0) + 1)
+}
+
+// Net balances: positive = owed TO user; negative = user owes others
+const net = new Map<string, number>()
+for (const bag of finishedBags) {
+  if (!bag.registered_by) continue
+  const userMap = bagUserCups.get(bag.id)
+  if (!userMap) continue
+  const totalCups = [...userMap.values()].reduce((a, b) => a + b, 0)
+  if (totalCups === 0) continue
+  const costPerCup = bag.price_cents / totalCups
+  net.set(bag.registered_by, (net.get(bag.registered_by) ?? 0) + bag.price_cents)
+  for (const [uid, cups] of userMap) {
+    net.set(uid, (net.get(uid) ?? 0) - Math.round(cups * costPerCup))
+  }
+}
+
+// Apply recorded settlements to reduce outstanding balances
+for (const s of allSett) {
+  net.set(s.payer_id,    (net.get(s.payer_id)    ?? 0) + s.amount_cents)
+  net.set(s.receiver_id, (net.get(s.receiver_id) ?? 0) - s.amount_cents)
+}
+
+const profileMap = new Map(profiles.map(p => [p.id, p]))
+
+// Greedy Minimum Cash Flow
+function minimumCashFlow(netMap: Map<string, number>): SettlementTx[] {
+  const debtors   = [...netMap.entries()].filter(([, n]) => n < -1).map(([id, n]) => ({ id, net: n }))
+  const creditors = [...netMap.entries()].filter(([, n]) => n >  1).map(([id, n]) => ({ id, net: n }))
+  debtors.sort((a, b) => a.net - b.net)
+  creditors.sort((a, b) => b.net - a.net)
+
+  const txs: SettlementTx[] = []
+  let di = 0, ci = 0
+  while (di < debtors.length && ci < creditors.length) {
+    const d = debtors[di]
+    const c = creditors[ci]
+    const amount = Math.min(-d.net, c.net)
+    if (amount >= 1) {
+      const from = profileMap.get(d.id)
+      const to   = profileMap.get(c.id)
+      if (from && to) txs.push({ from, to, amount_cents: amount })
+    }
+    d.net += amount
+    c.net -= amount
+    if (Math.abs(d.net) < 1) di++
+    if (c.net < 1) ci++
+  }
+  return txs
+}
+
+const transactions = minimumCashFlow(net)
+const myNet        = net.get(user.id) ?? 0
+const history      = (historyRes.data ?? []) as unknown as SettlementWithProfiles[]
+---
+
+<Layout title="CoffeeCounter — Settle" activePage="settle">
+  <div style="padding: 24px 0 20px;">
+    <SettleUI
+      client:load
+      userId={user.id}
+      myNet={myNet}
+      transactions={transactions}
+      history={history}
+    />
+  </div>
+</Layout>

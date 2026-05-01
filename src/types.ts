@@ -51,3 +51,24 @@ export interface LeaderboardEntry {
   cup_count: number
   cost_cents: number
 }
+
+export interface Settlement {
+  id: string
+  payer_id: string
+  receiver_id: string
+  amount_cents: number
+  note: string | null
+  settled_at: string
+  created_at: string
+}
+
+export interface SettlementWithProfiles extends Settlement {
+  payer: Pick<Profile, 'id' | 'username' | 'full_name'>
+  receiver: Pick<Profile, 'id' | 'username' | 'full_name'>
+}
+
+export interface SettlementTx {
+  from: Profile
+  to: Profile
+  amount_cents: number
+}
