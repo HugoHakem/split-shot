@@ -186,6 +186,16 @@ test('local Supabase rejects non-member settlements and invalid coffee bean logs
   assert.ok(finishedLog.error)
   assert.match(finishedLog.error.message, /bean bag is not active/i)
 
+  const reopen = await member.client.rpc('reopen_bean_bag', { p_bean_bag_id: beanId })
+  assertNoError(reopen.error, 'reopen bean')
+
+  const reopenedLog = await member.client.from('coffee_logs').insert({
+    group_id: group.id,
+    user_id: member.id,
+    bean_bag_id: beanId,
+  })
+  assertNoError(reopenedLog.error, 'log reopened bean')
+
   const otherBean = await otherOwner.client
     .from('bean_bags')
     .insert({

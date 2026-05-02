@@ -47,17 +47,20 @@ function StarRating({ value, interactive, onRate }: { value: number; interactive
   )
 }
 
-function BeanCard({ bean, userId, onVote, onFinish, isOwner, onEdit, onDeactivate }: {
+function BeanCard({ bean, userId, onVote, onFinish, onReopen, isOwner, onEdit, onDeactivate }: {
   bean: BeanWithStats
   userId: string | null
   onVote: (beanId: string, rating: number) => Promise<void>
   onFinish: (beanId: string) => Promise<void>
+  onReopen: (beanId: string) => Promise<void>
   isOwner: boolean
   onEdit: (bean: BeanWithStats) => void
   onDeactivate: (beanId: string) => Promise<void>
 }) {
   const [confirming, setConfirming] = useState(false)
   const [isFinishing, setIsFinishing] = useState(false)
+  const [confirmingReopen, setConfirmingReopen] = useState(false)
+  const [isReopening, setIsReopening] = useState(false)
 
   const priceEur = (bean.price_cents / 100).toFixed(2)
   const denominator = bean.is_active ? bean.cups_possible : bean.cups_logged
@@ -74,6 +77,14 @@ function BeanCard({ bean, userId, onVote, onFinish, isOwner, onEdit, onDeactivat
     await onFinish(bean.id)
     setIsFinishing(false)
     setConfirming(false)
+  }
+
+  async function handleReopen() {
+    if (!confirmingReopen) { setConfirmingReopen(true); return }
+    setIsReopening(true)
+    await onReopen(bean.id)
+    setIsReopening(false)
+    setConfirmingReopen(false)
   }
 
   return (
@@ -193,6 +204,22 @@ function BeanCard({ bean, userId, onVote, onFinish, isOwner, onEdit, onDeactivat
                 <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--c-ok)' }}>Active</span>
               </div>
             )
+          ) : userId ? (
+            <button
+              onClick={handleReopen}
+              disabled={isReopening}
+              style={{
+                fontSize: '12px', fontWeight: 600, cursor: isReopening ? 'not-allowed' : 'pointer',
+                background: confirmingReopen ? `rgba(var(--c-accent-rgb),0.08)` : 'var(--c-surface3)',
+                color: confirmingReopen ? 'var(--c-accent)' : 'var(--c-ink3)',
+                border: confirmingReopen ? `1px solid rgba(var(--c-accent-rgb),0.25)` : '1px solid var(--c-border)',
+                borderRadius: '100px', padding: '5px 12px',
+                transition: 'all 120ms', fontFamily: "'Outfit', sans-serif",
+                opacity: isReopening ? 0.6 : 1,
+              }}
+            >
+              {isReopening ? 'Reopening…' : confirmingReopen ? 'Confirm reopen?' : 'Reopen'}
+            </button>
           ) : (
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'var(--c-surface3)', border: '1px solid var(--c-border)', borderRadius: '100px', padding: '4px 10px' }}>
               <span style={{ fontSize: '11px', color: 'var(--c-ink4)' }}>Finished</span>
@@ -382,6 +409,19 @@ export default function BeansList({ userId, isOwner, initialBeans }: Props) {
     } catch { showToast('Network error', 'err') }
   }, [])
 
+  const handleReopen = useCallback(async (beanId: string) => {
+    try {
+      const res = await fetch('/api/beans/reopen', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bean_bag_id: beanId }),
+      })
+      if (!res.ok) { const { error } = await res.json(); showToast(error ?? 'Failed to reopen', 'err'); return }
+      setBeans(prev => prev.map(b => b.id === beanId ? { ...b, is_active: true } : b))
+      showToast('Bag reopened', 'ok')
+    } catch { showToast('Network error', 'err') }
+  }, [])
+
   function openAddBean() {
     setEditingBean(null)
     setForm({ name: '', roaster: '', origin: '', weight: '', price: '', notes: '' })
@@ -538,6 +578,7 @@ export default function BeansList({ userId, isOwner, initialBeans }: Props) {
                   isOwner={isOwner}
                   onVote={handleVote}
                   onFinish={handleFinish}
+                  onReopen={handleReopen}
                   onEdit={openEditBean}
                   onDeactivate={handleDeactivate}
                 />
