@@ -1,10 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Profile, SettlementTx } from '../types'
+import type { BagBalanceBreakdown, Profile, SettlementTx } from '../types'
 
 export const MIN_SETTLEMENT_CENTS = 1
 
 export interface BalanceBean {
   id: string
+  name?: string
   price_cents: number
   registered_by: string | null
 }
@@ -102,6 +103,43 @@ export function calculateNetBalances(
   return net
 }
 
+export function calculateBagBreakdowns(
+  finishedBags: (BalanceBean & { name: string })[],
+  logs: BalanceLog[],
+  userId: string,
+): BagBalanceBreakdown[] {
+  const bagUserCups = new Map<string, Map<string, number>>()
+  for (const log of logs) {
+    if (!log.bean_bag_id) continue
+    if (!bagUserCups.has(log.bean_bag_id)) bagUserCups.set(log.bean_bag_id, new Map())
+    const userCups = bagUserCups.get(log.bean_bag_id)!
+    userCups.set(log.user_id, (userCups.get(log.user_id) ?? 0) + 1)
+  }
+
+  return finishedBags.flatMap(bag => {
+    const userMap = bagUserCups.get(bag.id)
+    if (!userMap) return []
+
+    const shares = [...userMap.entries()].map(([shareUserId, cups]) => ({ user_id: shareUserId, cups }))
+    const allocatedShares = allocateCents(bag.price_cents, shares)
+    if (allocatedShares.size === 0) return []
+
+    const userShareCents = allocatedShares.get(userId) ?? 0
+    const userPaidCents = bag.registered_by === userId ? bag.price_cents : 0
+
+    return [{
+      id: bag.id,
+      name: bag.name,
+      price_cents: bag.price_cents,
+      registered_by: bag.registered_by,
+      total_cups: shares.reduce((sum, share) => sum + share.cups, 0),
+      user_cups: userMap.get(userId) ?? 0,
+      user_share_cents: userShareCents,
+      net_cents: userPaidCents - userShareCents,
+    }]
+  })
+}
+
 export function minimumCashFlow(netMap: Map<string, number>): SettlementPlan[] {
   const debtors = [...netMap.entries()]
     .filter(([, net]) => net <= -MIN_SETTLEMENT_CENTS)
@@ -183,6 +221,32 @@ export async function fetchGroupBalances(
   const settlements = assertSupabaseResult<BalanceSettlement[]>(settlementsRes, 'Could not load settlements')
 
   return calculateNetBalances(finishedBags, logs, settlements)
+}
+
+export async function fetchUserBagBreakdowns(
+  supabase: SupabaseClient,
+  groupId: string,
+  userId: string,
+): Promise<BagBalanceBreakdown[]> {
+  const [bagsRes, logsRes] = await Promise.all([
+    supabase
+      .from('bean_bags')
+      .select('id, name, price_cents, registered_by')
+      .eq('is_active', false)
+      .eq('is_void', false)
+      .eq('group_id', groupId)
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('coffee_logs')
+      .select('user_id, bean_bag_id')
+      .not('bean_bag_id', 'is', null)
+      .eq('group_id', groupId),
+  ])
+
+  const finishedBags = assertSupabaseResult<(BalanceBean & { name: string })[]>(bagsRes, 'Could not load bean bags')
+  const logs = assertSupabaseResult<BalanceLog[]>(logsRes, 'Could not load coffee logs')
+
+  return calculateBagBreakdowns(finishedBags, logs, userId)
 }
 
 export async function getUserNetCents(

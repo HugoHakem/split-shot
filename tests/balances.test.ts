@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { allocateCents, calculateNetBalances, minimumCashFlow } from '../src/lib/balances.ts'
+import { allocateCents, calculateBagBreakdowns, calculateNetBalances, minimumCashFlow } from '../src/lib/balances.ts'
 
 test('allocateCents distributes every cent deterministically', () => {
   const allocated = allocateCents(100, [
@@ -47,4 +47,26 @@ test('settlements reduce balances and minimumCashFlow produces cent-level paymen
   assert.equal(net.get('buyer'), 0)
   assert.equal(net.get('member-a'), 0)
   assert.deepEqual(minimumCashFlow(net), [])
+})
+
+test('calculateBagBreakdowns explains a user balance by finished bag', () => {
+  const breakdown = calculateBagBreakdowns(
+    [{ id: 'bag-1', name: 'Washed Colombia', price_cents: 100, registered_by: 'buyer' }],
+    [
+      { user_id: 'buyer', bean_bag_id: 'bag-1' },
+      { user_id: 'member-a', bean_bag_id: 'bag-1' },
+    ],
+    'buyer',
+  )
+
+  assert.deepEqual(breakdown, [{
+    id: 'bag-1',
+    name: 'Washed Colombia',
+    price_cents: 100,
+    registered_by: 'buyer',
+    total_cups: 2,
+    user_cups: 1,
+    user_share_cents: 50,
+    net_cents: 50,
+  }])
 })

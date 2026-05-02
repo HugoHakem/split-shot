@@ -78,6 +78,21 @@ export interface SettlementTx {
   amount_cents: number
 }
 
+export interface BagBalanceBreakdown {
+  id: string
+  name: string
+  price_cents: number
+  registered_by: string | null
+  total_cups: number
+  user_cups: number
+  user_share_cents: number
+  net_cents: number
+}
+
+export interface BagBalanceBreakdownWithProfile extends BagBalanceBreakdown {
+  registered_by_profile: Pick<Profile, 'id' | 'username' | 'full_name'> | null
+}
+
 export interface Group {
   id: string
   name: string

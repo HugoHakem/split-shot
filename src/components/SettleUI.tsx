@@ -1,15 +1,21 @@
 import { useState } from 'react'
-import type { SettlementTx, SettlementWithProfiles } from '../types'
+import type { BagBalanceBreakdownWithProfile, SettlementTx, SettlementWithProfiles } from '../types'
 
 interface Props {
   userId: string
   myNet: number
   transactions: SettlementTx[]
+  breakdowns: BagBalanceBreakdownWithProfile[]
   history: SettlementWithProfiles[]
 }
 
 function fmtEur(cents: number): string {
   return `€${(Math.abs(cents) / 100).toFixed(2)}`
+}
+
+function fmtSignedEur(cents: number): string {
+  if (Math.abs(cents) < 1) return '€0.00'
+  return `${cents > 0 ? '+' : '−'}${fmtEur(cents)}`
 }
 
 function displayName(p: { username: string | null; full_name: string | null }): string {
@@ -176,8 +182,9 @@ function SettleModal({ tx, onClose, onSuccess }: ModalProps) {
 
 // ── Main Component ────────────────────────────────────────────────────────────
 
-export default function SettleUI({ userId, myNet, transactions, history }: Props) {
+export default function SettleUI({ userId, myNet, transactions, breakdowns, history }: Props) {
   const [selectedTx, setSelectedTx] = useState<SettlementTx | null>(null)
+  const [showBreakdown, setShowBreakdown] = useState(false)
   const [toast, setToast] = useState<{ msg: string; type: 'ok' | 'err' } | null>(null)
 
   function showToast(msg: string, type: 'ok' | 'err') {
@@ -213,6 +220,8 @@ export default function SettleUI({ userId, myNet, transactions, history }: Props
 
   const isBalanced = Math.abs(myNet) < 1
   const iAmOwed = myNet >= 1
+  const bagNetTotal = breakdowns.reduce((sum, row) => sum + row.net_cents, 0)
+  const settlementAdjustment = myNet - bagNetTotal
 
   return (
     <div style={{ padding: '0 20px' }}>
@@ -260,6 +269,130 @@ export default function SettleUI({ userId, myNet, transactions, history }: Props
               : 'You owe this amount total'}
         </div>
       </div>
+
+      {/* ── Bag Breakdown Section ── */}
+      {breakdowns.length > 0 && (
+        <div className="animate-fade-up" style={{ animationDelay: '0.03s', marginBottom: '24px' }}>
+          <button
+            type="button"
+            onClick={() => setShowBreakdown(open => !open)}
+            aria-expanded={showBreakdown}
+            style={{
+              width: '100%',
+              background: 'var(--c-surface)',
+              border: '1px solid var(--c-border)',
+              borderRadius: '14px',
+              padding: '14px 16px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              color: 'var(--c-ink)',
+              fontFamily: "'Outfit', sans-serif",
+              textAlign: 'left',
+            }}
+          >
+            <span>
+              <span style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: 'var(--c-ink4)', letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: '3px' }}>
+                Balance breakdown
+              </span>
+              <span style={{ fontSize: '13px', color: 'var(--c-ink3)' }}>
+                {breakdowns.length} finished bag{breakdowns.length === 1 ? '' : 's'}
+              </span>
+            </span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+              <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: '14px', fontWeight: 500, color: bagNetTotal >= 1 ? 'var(--c-ok)' : bagNetTotal <= -1 ? 'var(--c-err)' : 'var(--c-ink3)' }}>
+                {fmtSignedEur(bagNetTotal)}
+              </span>
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="var(--c-ink4)"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{ transform: showBreakdown ? 'rotate(180deg)' : 'none', transition: 'transform 120ms' }}
+              >
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </span>
+          </button>
+
+          {showBreakdown && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '8px' }}>
+              {breakdowns.map(row => {
+                const paidByMe = row.registered_by === userId
+                const paidBy = row.registered_by_profile ? displayName(row.registered_by_profile) : 'Unknown'
+                return (
+                  <div
+                    key={row.id}
+                    style={{
+                      background: 'var(--c-surface)',
+                      border: '1px solid var(--c-border)',
+                      borderRadius: '12px',
+                      padding: '12px 14px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', marginBottom: '8px' }}>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontFamily: "'Fraunces', serif", fontSize: '15px', fontWeight: 600, color: 'var(--c-ink)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {row.name}
+                        </div>
+                        <div style={{ fontSize: '12px', color: 'var(--c-ink4)', marginTop: '2px' }}>
+                          Paid by {paidByMe ? 'you' : paidBy}
+                        </div>
+                      </div>
+                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                        <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: '14px', fontWeight: 500, color: row.net_cents >= 1 ? 'var(--c-ok)' : row.net_cents <= -1 ? 'var(--c-err)' : 'var(--c-ink3)' }}>
+                          {fmtSignedEur(row.net_cents)}
+                        </div>
+                        <div style={{ fontSize: '11px', color: 'var(--c-ink4)', marginTop: '2px' }}>
+                          €{(row.price_cents / 100).toFixed(2)}
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '6px' }}>
+                      {[
+                        { label: 'Total cups', value: row.total_cups },
+                        { label: 'Your cups', value: row.user_cups },
+                        { label: 'Your share', value: fmtEur(row.user_share_cents) },
+                      ].map(item => (
+                        <div key={item.label} style={{ background: 'var(--c-surface3)', borderRadius: '8px', padding: '7px 8px', textAlign: 'center' }}>
+                          <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: '13px', fontWeight: 500, color: 'var(--c-ink2)' }}>
+                            {item.value}
+                          </div>
+                          <div style={{ fontSize: '9px', color: 'var(--c-ink4)', marginTop: '2px', textTransform: 'uppercase', letterSpacing: '0.04em', fontWeight: 600 }}>
+                            {item.label}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )
+              })}
+
+              {Math.abs(settlementAdjustment) >= 1 && (
+                <div style={{ background: 'var(--c-surface2)', border: '1px solid var(--c-border)', borderRadius: '12px', padding: '12px 14px', display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
+                  <div>
+                    <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--c-ink2)' }}>
+                      Recorded settlements
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--c-ink4)', marginTop: '2px' }}>
+                      Payments already logged in history
+                    </div>
+                  </div>
+                  <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: '14px', fontWeight: 500, color: settlementAdjustment >= 1 ? 'var(--c-ok)' : 'var(--c-err)', flexShrink: 0 }}>
+                    {fmtSignedEur(settlementAdjustment)}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ── Optimal Settlements Section ── */}
       {transactions.length > 0 ? (
