@@ -1,6 +1,10 @@
 {
-    "markdownlint.config": {
-        "MD060": false,
-        
-    }
+  "files.associations": {
+    "*.astro": "astro",
+    "*.css": "tailwindcss"
+  },
+  
+  "markdownlint.config": {
+    "MD060": false
+  }
 }
