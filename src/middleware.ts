@@ -9,6 +9,8 @@ const DEV_MOCK_USERS = [
   { id: 'aaaaaaaa-0000-4000-8000-000000000003', email: 'testuser3@ebi.ac.uk' },
 ]
 
+type DevMockUser = { id: string; email: string }
+
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1'])
 
@@ -54,6 +56,41 @@ async function fetchGroup(supabase: ReturnType<typeof createSupabaseAdminClient>
   }
 }
 
+async function resolveDevMockUser(
+  supabase: ReturnType<typeof createSupabaseAdminClient>,
+  mock: DevMockUser,
+): Promise<DevMockUser> {
+  const { data, error } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 })
+  if (!error) {
+    const authUser = data.users.find(user => user.email?.toLowerCase() === mock.email)
+    if (authUser) {
+      return {
+        id: authUser.id,
+        email: authUser.email ?? mock.email,
+      }
+    }
+  }
+
+  const username = mock.email.split('@')[0]
+  const { data: profileByUsername } = await supabase
+    .from('profiles')
+    .select('id')
+    .in('username', [username, `dev-${mock.id}`, `dev-${mock.id.replaceAll('-', '').slice(0, 12)}`])
+    .limit(1)
+    .maybeSingle()
+  if (profileByUsername) return { id: profileByUsername.id, email: mock.email }
+
+  const { data: profileByFullName } = await supabase
+    .from('profiles')
+    .select('id')
+    .eq('full_name', username)
+    .limit(1)
+    .maybeSingle()
+  if (profileByFullName) return { id: profileByFullName.id, email: mock.email }
+
+  return mock
+}
+
 export const onRequest = defineMiddleware(async (context, next) => {
   assertDevBypassIsLocal(context.request)
 
@@ -70,10 +107,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
       return context.redirect(url.toString())
     }
     const idx     = Math.min(parseInt(context.cookies.get('dev_mock_user')?.value ?? '0', 10), DEV_MOCK_USERS.length - 1)
-    const mock    = DEV_MOCK_USERS[isNaN(idx) ? 0 : idx]
+    const supabase    = createSupabaseAdminClient()
+    const mock    = await resolveDevMockUser(supabase, DEV_MOCK_USERS[isNaN(idx) ? 0 : idx])
     const mockUser    = { id: mock.id, email: mock.email } as unknown as User
     const mockSession = { user: mockUser } as unknown as Session
-    const supabase    = createSupabaseAdminClient()
     context.locals.supabase = supabase
     context.locals.session  = mockSession
     context.locals.user     = mockUser

@@ -1,5 +1,6 @@
 ---
 import Layout from '../../layouts/Layout.astro'
+import { canUseDevGroupBypass, devGetGroupForInvite, devJoinGroupByInvite } from '../../lib/dev-groups'
 import { UUID_RE, publicErrorMessage } from '../../lib/validation'
 
 const { token } = Astro.params as { token: string }
@@ -9,10 +10,19 @@ if (!session) return Astro.redirect(`/auth/signin?next=/join/${token}`)
 
 const inviteToken = token && UUID_RE.test(token) ? token : null
 type InviteGroup = { id: string; name: string }
-const { data: targetGroupData } = inviteToken
-  ? await supabase.rpc('get_group_for_invite', { p_invite_token: inviteToken }).maybeSingle()
-  : { data: null }
-const targetGroup = targetGroupData as InviteGroup | null
+let targetGroup: InviteGroup | null = null
+if (inviteToken) {
+  if (canUseDevGroupBypass()) {
+    try {
+      targetGroup = await devGetGroupForInvite(supabase, inviteToken)
+    } catch {
+      targetGroup = null
+    }
+  } else {
+    const { data: targetGroupData } = await supabase.rpc('get_group_for_invite', { p_invite_token: inviteToken }).maybeSingle()
+    targetGroup = targetGroupData as InviteGroup | null
+  }
+}
 
 let error: string | null = null
 
@@ -22,11 +32,20 @@ if (Astro.request.method === 'POST') {
   } else if (group) {
     error = 'You are already in a group. Leave your current group first.'
   } else {
-    const { error: joinErr } = await supabase.rpc('join_group_by_invite', { p_invite_token: inviteToken })
-    if (joinErr) {
-      error = publicErrorMessage(joinErr, 'Could not join — you may already be a member.')
+    if (canUseDevGroupBypass()) {
+      try {
+        await devJoinGroupByInvite(supabase, session.user, inviteToken!)
+        return Astro.redirect('/')
+      } catch (joinErr) {
+        error = publicErrorMessage(joinErr, 'Could not join — you may already be a member.')
+      }
     } else {
-      return Astro.redirect('/')
+      const { error: joinErr } = await supabase.rpc('join_group_by_invite', { p_invite_token: inviteToken })
+      if (joinErr) {
+        error = publicErrorMessage(joinErr, 'Could not join — you may already be a member.')
+      } else {
+        return Astro.redirect('/')
+      }
     }
   }
 }

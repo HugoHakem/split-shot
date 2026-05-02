@@ -1,5 +1,6 @@
 ---
 import Layout from '../../layouts/Layout.astro'
+import { canUseDevGroupBypass, devCreateGroup, devJoinGroupByInvite } from '../../lib/dev-groups'
 import { LIMITS, UUID_RE, publicErrorMessage } from '../../lib/validation'
 
 const { session, group, supabase } = Astro.locals
@@ -25,6 +26,13 @@ if (Astro.request.method === 'POST') {
 
       if (!UUID_RE.test(inviteToken)) {
         error = 'Invalid invite link — check the link and try again.'
+      } else if (canUseDevGroupBypass()) {
+        try {
+          await devJoinGroupByInvite(supabase, session.user, inviteToken)
+          return Astro.redirect('/')
+        } catch (joinErr) {
+          error = publicErrorMessage(joinErr, 'Could not join — you may already be a member.')
+        }
       } else {
         const { error: joinErr } = await supabase.rpc('join_group_by_invite', { p_invite_token: inviteToken })
         if (joinErr) {
@@ -39,6 +47,13 @@ if (Astro.request.method === 'POST') {
       error = 'Group name is required.'
     } else if (name.length > LIMITS.groupName) {
       error = `Group name must be ${LIMITS.groupName} characters or fewer.`
+    } else if (canUseDevGroupBypass()) {
+      try {
+        await devCreateGroup(supabase, session.user, name)
+        return Astro.redirect('/')
+      } catch (groupErr) {
+        error = publicErrorMessage(groupErr, 'Could not create group — try again.')
+      }
     } else {
       const { error: groupErr } = await supabase.rpc('create_group', { p_name: name })
 

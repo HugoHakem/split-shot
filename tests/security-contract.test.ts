@@ -88,6 +88,7 @@ test('settlement receiver and coffee bean guards exist in routes and database tr
 test('profile visibility, csrf guard, dev bypass guard, and callback redirects are hardened', () => {
   const migration = read('supabase/migrations/004_security_financial_guards.sql')
   const middleware = read('src/middleware.ts')
+  const devGroups = read('src/lib/dev-groups.ts')
   const callback = read('src/pages/auth/callback.astro')
   const readme = read('README.md')
 
@@ -96,6 +97,13 @@ test('profile visibility, csrf guard, dev bypass guard, and callback redirects a
   assert.match(middleware, /MUTATING_METHODS/)
   assert.match(middleware, /isSameOriginRequest/)
   assert.match(middleware, /DEV_BYPASS_AUTH=true is only allowed during local Astro development on localhost\./)
+  assert.match(middleware, /auth\.admin\.listUsers/)
+  assert.match(devGroups, /import\.meta\.env\.DEV/)
+  assert.match(devGroups, /import\.meta\.env\.DEV_BYPASS_AUTH !== 'true'/)
+  assert.match(devGroups, /auth\.admin\.createUser/)
+  assert.match(devGroups, /crypto\.randomUUID/)
+  assert.match(devGroups, /devJoinGroupByInvite/)
+  assert.match(devGroups, /devCreateGroup/)
   assert.match(callback, /startsWith\('\/'\) === true/)
   assert.match(callback, /startsWith\('\/\/'\) === false/)
   assert.match(readme, /DEV_BYPASS_AUTH=false/)
