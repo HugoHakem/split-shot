@@ -5,6 +5,10 @@ interface Props {
   userId: string | null
   profiles: Profile[]
   logs: { user_id: string; logged_at: string }[]
+  periodStarts: {
+    week: string
+    month: string
+  }
 }
 
 function MedalIcon({ rank }: { rank: number }) {
@@ -19,15 +23,14 @@ function MedalIcon({ rank }: { rank: number }) {
   )
 }
 
-export default function LeaderboardView({ userId, profiles, logs }: Props) {
+export default function LeaderboardView({ userId, profiles, logs, periodStarts }: Props) {
   const [period, setPeriod] = useState<'week' | 'month' | 'all'>('month')
 
   const { entries, totalCups } = useMemo(() => {
-    const now = Date.now()
     const cutoff = period === 'week'
-      ? now - 7  * 24 * 60 * 60 * 1000
+      ? new Date(periodStarts.week).getTime()
       : period === 'month'
-      ? now - 30 * 24 * 60 * 60 * 1000
+      ? new Date(periodStarts.month).getTime()
       : 0
 
     const cupCounts = new Map<string, number>()
@@ -42,7 +45,7 @@ export default function LeaderboardView({ userId, profiles, logs }: Props) {
       .sort((a, b) => b.cup_count - a.cup_count)
 
     return { entries, totalCups: [...cupCounts.values()].reduce((s, n) => s + n, 0) }
-  }, [logs, profiles, period])
+  }, [logs, profiles, period, periodStarts])
 
   return (
     <div style={{ padding: '0 20px' }}>
@@ -53,7 +56,7 @@ export default function LeaderboardView({ userId, profiles, logs }: Props) {
         <div style={{ display: 'flex', gap: '8px' }}>
           {(['week', 'month', 'all'] as const).map(p => (
             <button key={p} onClick={() => setPeriod(p)} style={{ padding: '7px 16px', borderRadius: '100px', border: 'none', cursor: 'pointer', fontFamily: "'Outfit', sans-serif", fontSize: '13px', fontWeight: 500, background: period === p ? 'var(--c-accent)' : 'var(--c-surface3)', color: period === p ? '#FFFFFF' : 'var(--c-ink3)', transition: 'all 120ms' }}>
-              {p === 'week' ? 'This week' : p === 'month' ? 'This month' : 'All time'}
+              {p === 'week' ? '7 days' : p === 'month' ? 'This month' : 'All time'}
             </button>
           ))}
         </div>

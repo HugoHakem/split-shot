@@ -2,6 +2,7 @@
 import Layout from '../layouts/Layout.astro'
 import LeaderboardView from '../components/LeaderboardView'
 import type { Profile } from '../types'
+import { rollingDaysAgo, startOfCalendarMonth } from '../lib/reporting'
 
 const { supabase, user, group } = Astro.locals
 if (!user) return Astro.redirect('/auth/signin')
@@ -13,7 +14,13 @@ const [logsRes, membersRes] = await Promise.all([
 ])
 
 const logs     = (logsRes.data ?? []) as { user_id: string; logged_at: string }[]
-const profiles = ((membersRes.data ?? []).map(m => m.profiles).filter(Boolean)) as Profile[]
+const profiles = ((membersRes.data ?? [])
+  .map(m => Array.isArray(m.profiles) ? m.profiles[0] : m.profiles)
+  .filter(Boolean)) as unknown as Profile[]
+const periodStarts = {
+  week: rollingDaysAgo(7).toISOString(),
+  month: startOfCalendarMonth().toISOString(),
+}
 ---
 
 <Layout title="CoffeeCounter — Rankings" activePage="leaderboard">
@@ -23,6 +30,7 @@ const profiles = ((membersRes.data ?? []).map(m => m.profiles).filter(Boolean)) 
       userId={user?.id ?? null}
       profiles={profiles}
       logs={logs}
+      periodStarts={periodStarts}
     />
   </div>
 </Layout>

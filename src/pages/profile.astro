@@ -1,11 +1,14 @@
 ---
 import Layout from '../layouts/Layout.astro'
+import { rollingDaysAgo, startOfCalendarMonth } from '../lib/reporting'
 
 const { user, supabase, group } = Astro.locals
 
 if (!user) return Astro.redirect('/auth/signin')
 
 const emailLocal = user.email?.split('@')[0] ?? 'scientist'
+const monthStart = startOfCalendarMonth().toISOString()
+const weekStart = rollingDaysAgo(7).toISOString()
 
 type MemberRow = {
   user_id: string
@@ -16,9 +19,9 @@ type MemberRow = {
 const [totalRes, monthRes, weekRes, favoriteRes, membersRes] = await Promise.all([
   supabase.from('coffee_logs').select('id', { count: 'exact', head: true }).eq('user_id', user.id),
   supabase.from('coffee_logs').select('id', { count: 'exact', head: true }).eq('user_id', user.id)
-    .gte('logged_at', new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString()),
+    .gte('logged_at', monthStart),
   supabase.from('coffee_logs').select('id', { count: 'exact', head: true }).eq('user_id', user.id)
-    .gte('logged_at', new Date(Date.now() - 7 * 86400000).toISOString()),
+    .gte('logged_at', weekStart),
   supabase.from('bean_votes')
     .select('rating, bean_bags(name, roaster)')
     .eq('user_id', user.id)
@@ -39,7 +42,11 @@ const totalCups = totalRes.count ?? 0
 const monthCups = monthRes.count ?? 0
 const weekCups  = weekRes.count ?? 0
 const favorite  = (favoriteRes.data as { rating: number; bean_bags: { name: string; roaster: string | null } | null } | null)?.bean_bags
-const members   = (membersRes.data ?? []) as MemberRow[]
+const members   = (membersRes.data ?? []).map(m => ({
+  user_id: m.user_id,
+  role: m.role,
+  profiles: Array.isArray(m.profiles) ? m.profiles[0] : m.profiles,
+})) as unknown as MemberRow[]
 
 const otherMembers = members.filter(m => m.user_id !== user.id)
 const isOwner      = group?.role === 'owner'
@@ -73,7 +80,7 @@ function displayName(m: MemberRow) {
       {[
         { label: 'All time',   value: totalCups },
         { label: 'This month', value: monthCups },
-        { label: 'This week',  value: weekCups  },
+        { label: '7 days',     value: weekCups  },
       ].map(s => (
         <div style="background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:14px;text-align:center;">
           <div style="font-family:'IBM Plex Mono',monospace;font-size:28px;font-weight:500;color:var(--c-accent);line-height:1;">
