@@ -19,6 +19,8 @@ export interface BeanBag {
   is_void: boolean
   voided_at: string | null
   voided_by: string | null
+  finished_at: string | null
+  finished_by: string | null
   created_at: string
 }
 

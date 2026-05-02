@@ -178,6 +178,63 @@ test('local Supabase supports profile display names, group rename, and standalon
   assertNoError(newOwnerRename.error, 'new owner renames group')
 })
 
+test('local Supabase blocks leaving or removal while active bean bags involve the member', { timeout: 120_000 }, async () => {
+  const owner = await createSignedInUser('active-owner')
+  const member = await createSignedInUser('active-member')
+  const buyer = await createSignedInUser('active-buyer')
+
+  const group = await createGroup(owner, 'Active Departure Lab')
+  await joinGroup(member, group.invite_token)
+  await joinGroup(buyer, group.invite_token)
+
+  const loggedBean = await owner.client
+    .from('bean_bags')
+    .insert({
+      group_id: group.id,
+      name: 'Active Logged Beans',
+      weight_grams: 250,
+      price_cents: 1200,
+      registered_by: owner.id,
+    })
+    .select('id')
+    .single()
+  assertNoError(loggedBean.error, 'create active logged bean')
+  assert.ok(loggedBean.data)
+
+  const activeLog = await member.client.from('coffee_logs').insert({
+    group_id: group.id,
+    user_id: member.id,
+    bean_bag_id: loggedBean.data.id,
+  })
+  assertNoError(activeLog.error, 'log active bean before departure')
+
+  const leaveWithActiveLog = await member.client.rpc('leave_group', { p_new_owner_id: null })
+  assert.ok(leaveWithActiveLog.error)
+  assert.match(leaveWithActiveLog.error.message, /active bean bags/i)
+
+  const removeWithActiveLog = await owner.client.rpc('remove_group_member', { p_user_id: member.id })
+  assert.ok(removeWithActiveLog.error)
+  assert.match(removeWithActiveLog.error.message, /active bean bags/i)
+
+  const boughtBean = await buyer.client
+    .from('bean_bags')
+    .insert({
+      group_id: group.id,
+      name: 'Active Bought Beans',
+      weight_grams: 250,
+      price_cents: 1200,
+      registered_by: buyer.id,
+    })
+    .select('id')
+    .single()
+  assertNoError(boughtBean.error, 'create active bought bean')
+  assert.ok(boughtBean.data)
+
+  const leaveWithActivePurchase = await buyer.client.rpc('leave_group', { p_new_owner_id: null })
+  assert.ok(leaveWithActivePurchase.error)
+  assert.match(leaveWithActivePurchase.error.message, /bought or logged/i)
+})
+
 test('local Supabase only undoes the current user latest coffee from today', { timeout: 120_000 }, async () => {
   const owner = await createSignedInUser('undo-owner')
   const member = await createSignedInUser('undo-member')
@@ -236,6 +293,89 @@ test('local Supabase only undoes the current user latest coffee from today', { t
   assertNoError(undoAudit.error, 'read undo audit event')
   assert.equal(undoAudit.data?.target_id, ownerLog.data.id)
   assert.equal(undoAudit.data?.actor_id, owner.id)
+})
+
+test('local Supabase blocks reopening stale bags or bags with departed participants', { timeout: 120_000 }, async () => {
+  const owner = await createSignedInUser('reopen-owner')
+  const member = await createSignedInUser('reopen-member')
+
+  const group = await createGroup(owner, 'Reopen Guard Lab')
+  await joinGroup(member, group.invite_token)
+
+  const departedBean = await owner.client
+    .from('bean_bags')
+    .insert({
+      group_id: group.id,
+      name: 'Departed Participant Beans',
+      weight_grams: 250,
+      price_cents: 1200,
+      registered_by: owner.id,
+    })
+    .select('id')
+    .single()
+  assertNoError(departedBean.error, 'create departed participant bean')
+  assert.ok(departedBean.data)
+
+  const departedLog = await member.client.from('coffee_logs').insert({
+    group_id: group.id,
+    user_id: member.id,
+    bean_bag_id: departedBean.data.id,
+  })
+  assertNoError(departedLog.error, 'log departed participant bean')
+
+  const finishDepartedBean = await owner.client.rpc('finish_bean_bag', { p_bean_bag_id: departedBean.data.id })
+  assertNoError(finishDepartedBean.error, 'finish departed participant bean')
+
+  const finishedState = await admin
+    .from('bean_bags')
+    .select('finished_at, finished_by')
+    .eq('id', departedBean.data.id)
+    .single()
+  assertNoError(finishedState.error, 'read finished bean state')
+  assert.ok(finishedState.data?.finished_at)
+  assert.equal(finishedState.data?.finished_by, owner.id)
+
+  const settleDepartingMember = await member.client.from('settlements').insert({
+    group_id: group.id,
+    payer_id: member.id,
+    receiver_id: owner.id,
+    amount_cents: 1200,
+  })
+  assertNoError(settleDepartingMember.error, 'settle departing member')
+
+  const leaveAfterSettlement = await member.client.rpc('leave_group', { p_new_owner_id: null })
+  assertNoError(leaveAfterSettlement.error, 'settled member leaves')
+
+  const reopenWithDepartedParticipant = await owner.client.rpc('reopen_bean_bag', { p_bean_bag_id: departedBean.data.id })
+  assert.ok(reopenWithDepartedParticipant.error)
+  assert.match(reopenWithDepartedParticipant.error.message, /left the group/i)
+
+  const staleBean = await owner.client
+    .from('bean_bags')
+    .insert({
+      group_id: group.id,
+      name: 'Stale Finished Beans',
+      weight_grams: 250,
+      price_cents: 1200,
+      registered_by: owner.id,
+    })
+    .select('id')
+    .single()
+  assertNoError(staleBean.error, 'create stale bean')
+  assert.ok(staleBean.data)
+
+  const finishStaleBean = await owner.client.rpc('finish_bean_bag', { p_bean_bag_id: staleBean.data.id })
+  assertNoError(finishStaleBean.error, 'finish stale bean')
+
+  const ageFinishedBean = await admin
+    .from('bean_bags')
+    .update({ finished_at: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString() })
+    .eq('id', staleBean.data.id)
+  assertNoError(ageFinishedBean.error, 'age finished bean')
+
+  const reopenStaleBean = await owner.client.rpc('reopen_bean_bag', { p_bean_bag_id: staleBean.data.id })
+  assert.ok(reopenStaleBean.error)
+  assert.match(reopenStaleBean.error.message, /within 7 days/i)
 })
 
 test('local Supabase rejects non-member settlements and invalid coffee bean logs', { timeout: 120_000 }, async () => {

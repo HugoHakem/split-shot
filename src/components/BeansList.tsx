@@ -404,7 +404,12 @@ export default function BeansList({ userId, isOwner, initialBeans }: Props) {
         body: JSON.stringify({ bean_bag_id: beanId }),
       })
       if (!res.ok) { showToast('Failed to mark finished', 'err'); return }
-      setBeans(prev => prev.map(b => b.id === beanId ? { ...b, is_active: false } : b))
+      setBeans(prev => prev.map(b => b.id === beanId ? {
+        ...b,
+        is_active: false,
+        finished_at: new Date().toISOString(),
+        finished_by: userId,
+      } : b))
       showToast('Bag marked as finished', 'ok')
     } catch { showToast('Network error', 'err') }
   }, [])
@@ -417,7 +422,12 @@ export default function BeansList({ userId, isOwner, initialBeans }: Props) {
         body: JSON.stringify({ bean_bag_id: beanId }),
       })
       if (!res.ok) { const { error } = await res.json(); showToast(error ?? 'Failed to reopen', 'err'); return }
-      setBeans(prev => prev.map(b => b.id === beanId ? { ...b, is_active: true } : b))
+      setBeans(prev => prev.map(b => b.id === beanId ? {
+        ...b,
+        is_active: true,
+        finished_at: null,
+        finished_by: null,
+      } : b))
       showToast('Bag reopened', 'ok')
     } catch { showToast('Network error', 'err') }
   }, [])

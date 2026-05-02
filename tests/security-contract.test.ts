@@ -43,6 +43,7 @@ test('invite joining and one-group membership are enforced through database RPCs
 
 test('owner leave, ownership transfer, and kick paths use authoritative RPCs', () => {
   const migration = read('supabase/migrations/004_security_financial_guards.sql')
+  const migration010 = read('supabase/migrations/010_lock_reopen_and_active_departures.sql')
   const leaveRoute = read('src/pages/api/groups/leave.ts')
   const kickRoute = read('src/pages/api/groups/kick.ts')
 
@@ -51,6 +52,9 @@ test('owner leave, ownership transfer, and kick paths use authoritative RPCs', (
   assert.match(migration, /delete from public\.groups g where g\.id = v_group_id/)
   assert.match(migration, /create or replace function public\.remove_group_member/)
   assert.match(migration, /Only the group owner can remove members\./)
+  assert.match(migration010, /create or replace function public\.member_has_active_bean_bag_involvement/)
+  assert.match(migration010, /Finish or void active bean bags you bought or logged before leaving\./)
+  assert.match(migration010, /This member bought or logged active bean bags\./)
 
   assert.match(leaveRoute, /getUserNetCents/)
   assert.match(leaveRoute, /supabase\.rpc\('leave_group'/)
@@ -105,6 +109,7 @@ test('financial correction workflows are present and audit-preserving', () => {
   const migration006 = read('supabase/migrations/006_reopen_bean_rpc.sql')
   const migration008 = read('supabase/migrations/008_same_day_coffee_undo.sql')
   const migration009 = read('supabase/migrations/009_audit_events.sql')
+  const migration010 = read('supabase/migrations/010_lock_reopen_and_active_departures.sql')
   const reopenRoute = read('src/pages/api/beans/reopen.ts')
   const beansList = read('src/components/BeansList.tsx')
   const profilePage = read('src/pages/profile.astro')
@@ -134,6 +139,13 @@ test('financial correction workflows are present and audit-preserving', () => {
   assert.match(migration009, /'Undid a coffee log\.'/)
   assert.match(profilePage, /\.from\('audit_events'\)/)
   assert.match(profilePage, /Recent changes/)
+  assert.match(migration010, /add column if not exists finished_at/)
+  assert.match(migration010, /finished_at = now\(\)/)
+  assert.match(migration010, /finished_at = null/)
+  assert.match(migration010, /create or replace function public\.bean_bag_has_departed_participant/)
+  assert.match(migration010, /interval '7 days'/)
+  assert.match(migration010, /Cannot reopen a bean bag after someone involved has left the group\./)
+  assert.match(migration010, /Bean bags can only be reopened within 7 days/)
 })
 
 test('profile and group management settings have server-backed routes', () => {
