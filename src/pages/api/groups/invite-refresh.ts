@@ -1,11 +1,5 @@
 import type { APIRoute } from 'astro'
-
-function json(status: number, body: unknown) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  })
-}
+import { json } from '../../../lib/validation'
 
 export const POST: APIRoute = async ({ locals }) => {
   const { session, supabase, group } = locals
@@ -16,12 +10,15 @@ export const POST: APIRoute = async ({ locals }) => {
 
   const newToken = crypto.randomUUID()
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('groups')
     .update({ invite_token: newToken })
     .eq('id', group.id)
+    .select('invite_token')
+    .maybeSingle()
 
   if (error) return json(500, { error: error.message })
+  if (!data) return json(404, { error: 'Group not found' })
 
   return json(200, { invite_token: newToken })
 }

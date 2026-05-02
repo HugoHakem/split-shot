@@ -1,5 +1,6 @@
 ---
 import Layout from '../../layouts/Layout.astro'
+import { LIMITS, UUID_RE } from '../../lib/validation'
 
 const { session, group, supabase } = Astro.locals
 
@@ -22,20 +23,12 @@ if (Astro.request.method === 'POST') {
       const match = token.match(/\/join\/([0-9a-f-]{36})/) ?? token.match(/^([0-9a-f-]{36})$/)
       const inviteToken = match?.[1] ?? token
 
-      const { data: targetGroup } = await supabase
-        .from('groups')
-        .select('id, name')
-        .eq('invite_token', inviteToken)
-        .maybeSingle()
-
-      if (!targetGroup) {
+      if (!UUID_RE.test(inviteToken)) {
         error = 'Invalid invite link — check the link and try again.'
       } else {
-        const { error: joinErr } = await supabase
-          .from('group_members')
-          .insert({ group_id: targetGroup.id, user_id: session.user.id, role: 'member' })
+        const { error: joinErr } = await supabase.rpc('join_group_by_invite', { p_invite_token: inviteToken })
         if (joinErr) {
-          error = 'Could not join — you may already be a member.'
+          error = joinErr.message || 'Could not join — you may already be a member.'
         } else {
           return Astro.redirect('/')
         }
@@ -44,19 +37,14 @@ if (Astro.request.method === 'POST') {
   } else {
     if (!name) {
       error = 'Group name is required.'
+    } else if (name.length > LIMITS.groupName) {
+      error = `Group name must be ${LIMITS.groupName} characters or fewer.`
     } else {
-      const { data: newGroup, error: groupErr } = await supabase
-        .from('groups')
-        .insert({ name, created_by: session.user.id })
-        .select()
-        .single()
+      const { error: groupErr } = await supabase.rpc('create_group', { p_name: name })
 
       if (groupErr) {
-        error = 'Could not create group — try again.'
+        error = groupErr.message || 'Could not create group — try again.'
       } else {
-        await supabase
-          .from('group_members')
-          .insert({ group_id: newGroup.id, user_id: session.user.id, role: 'owner' })
         return Astro.redirect('/')
       }
     }

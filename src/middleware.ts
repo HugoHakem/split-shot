@@ -9,6 +9,33 @@ const DEV_MOCK_USERS = [
   { id: 'aaaaaaaa-0000-4000-8000-000000000003', email: 'testuser3@ebi.ac.uk' },
 ]
 
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1'])
+
+function isSameOriginRequest(request: Request): boolean {
+  const url = new URL(request.url)
+  const origin = request.headers.get('Origin')
+  if (origin) return origin === url.origin
+
+  const referer = request.headers.get('Referer')
+  if (!referer) return false
+
+  try {
+    return new URL(referer).origin === url.origin
+  } catch {
+    return false
+  }
+}
+
+function assertDevBypassIsLocal(request: Request) {
+  if (import.meta.env.DEV_BYPASS_AUTH !== 'true') return
+
+  const hostname = new URL(request.url).hostname
+  if (!import.meta.env.DEV || !LOCAL_HOSTS.has(hostname)) {
+    throw new Error('DEV_BYPASS_AUTH=true is only allowed during local Astro development on localhost.')
+  }
+}
+
 async function fetchGroup(supabase: ReturnType<typeof createSupabaseAdminClient>, userId: string): Promise<UserGroup | null> {
   const { data } = await supabase
     .from('group_members')
@@ -16,11 +43,24 @@ async function fetchGroup(supabase: ReturnType<typeof createSupabaseAdminClient>
     .eq('user_id', userId)
     .maybeSingle()
   if (!data?.groups) return null
-  const g = data.groups as Record<string, unknown>
-  return { ...(g as UserGroup), role: data.role as 'owner' | 'member' }
+  const g = (Array.isArray(data.groups) ? data.groups[0] : data.groups) as unknown as Omit<UserGroup, 'role'>
+  return {
+    id: g.id,
+    name: g.name,
+    invite_token: g.invite_token,
+    created_by: g.created_by,
+    created_at: g.created_at,
+    role: data.role as 'owner' | 'member',
+  }
 }
 
 export const onRequest = defineMiddleware(async (context, next) => {
+  assertDevBypassIsLocal(context.request)
+
+  if (MUTATING_METHODS.has(context.request.method) && !isSameOriginRequest(context.request)) {
+    return new Response('Forbidden', { status: 403 })
+  }
+
   if (import.meta.env.DEV_BYPASS_AUTH === 'true') {
     const url = new URL(context.request.url)
     const devUserParam = url.searchParams.get('dev_user')

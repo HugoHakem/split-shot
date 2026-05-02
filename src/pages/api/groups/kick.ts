@@ -1,12 +1,6 @@
 import type { APIRoute } from 'astro'
-import { getUserNetCents } from './leave'
-
-function json(status: number, body: unknown) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  })
-}
+import { getUserNetCents, MIN_SETTLEMENT_CENTS } from '../../../lib/balances'
+import { json, readJsonObject, requireUuid } from '../../../lib/validation'
 
 export const POST: APIRoute = async ({ locals, request }) => {
   const { session, supabase, group } = locals
@@ -15,23 +9,31 @@ export const POST: APIRoute = async ({ locals, request }) => {
   if (!group)                 return json(400, { error: 'Not in a group' })
   if (group.role !== 'owner') return json(403, { error: 'Only the group owner can remove members' })
 
-  let user_id: string | undefined
-  try { user_id = (await request.json())?.user_id } catch {}
+  const body = await readJsonObject(request)
+  if (body instanceof Response) return body
 
-  if (!user_id)                    return json(400, { error: 'user_id required' })
+  const user_id = requireUuid(body.user_id, 'user_id')
+  if (user_id instanceof Response) return user_id
   if (user_id === session.user.id) return json(400, { error: 'Cannot remove yourself — use Leave group instead' })
 
-  const { data: member } = await supabase
+  const { data: member, error: memberError } = await supabase
     .from('group_members')
     .select('user_id')
     .eq('group_id', group.id)
     .eq('user_id', user_id)
     .maybeSingle()
 
+  if (memberError) return json(500, { error: memberError.message })
   if (!member) return json(404, { error: 'Member not found in this group' })
 
-  const netCents = await getUserNetCents(supabase, user_id, group.id)
-  if (Math.abs(netCents) >= 1) {
+  let netCents: number
+  try {
+    netCents = await getUserNetCents(supabase, user_id, group.id)
+  } catch (error) {
+    return json(500, { error: error instanceof Error ? error.message : 'Could not calculate balance' })
+  }
+
+  if (Math.abs(netCents) >= MIN_SETTLEMENT_CENTS) {
     return json(400, {
       error: netCents < 0
         ? 'This member has unsettled debts and cannot be removed yet.'
@@ -39,11 +41,8 @@ export const POST: APIRoute = async ({ locals, request }) => {
     })
   }
 
-  await supabase
-    .from('group_members')
-    .delete()
-    .eq('group_id', group.id)
-    .eq('user_id', user_id)
+  const { error } = await supabase.rpc('remove_group_member', { p_user_id: user_id })
+  if (error) return json(400, { error: error.message })
 
   return json(200, { ok: true })
 }

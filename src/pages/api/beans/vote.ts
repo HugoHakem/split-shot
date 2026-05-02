@@ -1,74 +1,47 @@
 import type { APIRoute } from 'astro'
+import { json, readJsonObject, requireUuid } from '../../../lib/validation'
 
 export const POST: APIRoute = async ({ locals, request }) => {
   const { session, supabase } = locals
 
-  if (!session) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  if (!session) return json(401, { error: 'Unauthorized' })
 
-  let body: Record<string, unknown>
-  try {
-    body = await request.json()
-  } catch {
-    return new Response(JSON.stringify({ error: 'Invalid JSON' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  const body = await readJsonObject(request)
+  if (body instanceof Response) return body
 
   const { bean_bag_id, rating } = body
 
-  if (!bean_bag_id || typeof rating !== 'number' || rating < 1 || rating > 5) {
-    return new Response(JSON.stringify({ error: 'Invalid vote data' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    })
+  const beanBagId = requireUuid(bean_bag_id, 'bean_bag_id')
+  if (beanBagId instanceof Response) return beanBagId
+
+  if (typeof rating !== 'number' || !Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return json(400, { error: 'rating must be an integer from 1 to 5' })
   }
 
   const group = locals.group
-  if (!group) {
-    return new Response(JSON.stringify({ error: 'Not in a group' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  if (!group) return json(400, { error: 'Not in a group' })
 
-  const { data: bean } = await supabase
+  const { data: bean, error: beanError } = await supabase
     .from('bean_bags')
     .select('id')
-    .eq('id', bean_bag_id)
+    .eq('id', beanBagId)
     .eq('group_id', group.id)
+    .eq('is_void', false)
     .maybeSingle()
 
-  if (!bean) {
-    return new Response(JSON.stringify({ error: 'Bean not found in your group' }), {
-      status: 403,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  if (beanError) return json(500, { error: beanError.message })
+  if (!bean) return json(403, { error: 'Bean not found in your group' })
 
   const { data: vote, error } = await supabase
     .from('bean_votes')
     .upsert(
-      { user_id: session.user.id, bean_bag_id, rating },
+      { user_id: session.user.id, bean_bag_id: beanBagId, rating },
       { onConflict: 'user_id,bean_bag_id' }
     )
     .select()
     .single()
 
-  if (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  if (error) return json(500, { error: error.message })
 
-  return new Response(JSON.stringify({ vote }), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  })
+  return json(200, { vote })
 }

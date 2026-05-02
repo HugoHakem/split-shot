@@ -1,29 +1,44 @@
 import type { APIRoute } from 'astro'
+import { json, requireUuid } from '../../../lib/validation'
 
 export const POST: APIRoute = async ({ locals, request }) => {
   const { session, supabase } = locals
 
-  if (!session) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  if (!session) return json(401, { error: 'Unauthorized' })
 
   let bean_bag_id: string | null = null
-  try {
-    const body = await request.json()
-    bean_bag_id = body?.bean_bag_id ?? null
-  } catch {
-    // no body — log without a bag
+  const rawBody = await request.text()
+  if (rawBody.trim()) {
+    try {
+      const body = JSON.parse(rawBody)
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        return json(400, { error: 'Invalid JSON payload' })
+      }
+      if (body.bean_bag_id !== null && body.bean_bag_id !== undefined) {
+        const parsed = requireUuid(body.bean_bag_id, 'bean_bag_id')
+        if (parsed instanceof Response) return parsed
+        bean_bag_id = parsed
+      }
+    } catch {
+      return json(400, { error: 'Invalid JSON' })
+    }
   }
 
   const group = locals.group
-  if (!group) {
-    return new Response(JSON.stringify({ error: 'Not in a group' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    })
+  if (!group) return json(400, { error: 'Not in a group' })
+
+  if (bean_bag_id) {
+    const { data: activeBean, error: beanError } = await supabase
+      .from('bean_bags')
+      .select('id')
+      .eq('id', bean_bag_id)
+      .eq('group_id', group.id)
+      .eq('is_active', true)
+      .eq('is_void', false)
+      .maybeSingle()
+
+    if (beanError) return json(500, { error: beanError.message })
+    if (!activeBean) return json(400, { error: 'Bean bag is not active in your group' })
   }
 
   const { data: log, error } = await supabase
@@ -32,15 +47,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     .select('*, profiles(username, avatar_url)')
     .single()
 
-  if (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  if (error) return json(500, { error: error.message })
 
-  return new Response(JSON.stringify({ log }), {
-    status: 201,
-    headers: { 'Content-Type': 'application/json' },
-  })
+  return json(201, { log })
 }

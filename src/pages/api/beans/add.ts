@@ -1,66 +1,53 @@
 import type { APIRoute } from 'astro'
+import { LIMITS, cleanOptionalString, json, readJsonObject, requirePositiveInteger, requireString } from '../../../lib/validation'
 
 export const POST: APIRoute = async ({ locals, request }) => {
   const { session, supabase } = locals
 
-  if (!session) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  if (!session) return json(401, { error: 'Unauthorized' })
 
-  let body: Record<string, unknown>
-  try {
-    body = await request.json()
-  } catch {
-    return new Response(JSON.stringify({ error: 'Invalid JSON' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  const body = await readJsonObject(request)
+  if (body instanceof Response) return body
 
   const { name, roaster, origin, weight_grams, price_cents, notes } = body
 
-  if (!name || typeof weight_grams !== 'number' || typeof price_cents !== 'number') {
-    return new Response(JSON.stringify({ error: 'Missing required fields' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  const cleanName = requireString(name, LIMITS.beanName, 'name')
+  if (cleanName instanceof Response) return cleanName
+
+  const cleanRoaster = cleanOptionalString(roaster, LIMITS.beanMeta, 'roaster')
+  if (cleanRoaster instanceof Response) return cleanRoaster
+
+  const cleanOrigin = cleanOptionalString(origin, LIMITS.beanMeta, 'origin')
+  if (cleanOrigin instanceof Response) return cleanOrigin
+
+  const cleanNotes = cleanOptionalString(notes, LIMITS.beanNotes, 'notes')
+  if (cleanNotes instanceof Response) return cleanNotes
+
+  const weightGrams = requirePositiveInteger(weight_grams, LIMITS.weightGrams, 'weight_grams')
+  if (weightGrams instanceof Response) return weightGrams
+
+  const priceCents = requirePositiveInteger(price_cents, LIMITS.priceCents, 'price_cents')
+  if (priceCents instanceof Response) return priceCents
 
   const group = locals.group
-  if (!group) {
-    return new Response(JSON.stringify({ error: 'Not in a group' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  if (!group) return json(400, { error: 'Not in a group' })
 
   const { data: bean, error } = await supabase
     .from('bean_bags')
     .insert({
-      name,
-      roaster: roaster || null,
-      origin: origin || null,
-      weight_grams,
-      price_cents,
-      notes: notes || null,
+      name: cleanName,
+      roaster: cleanRoaster,
+      origin: cleanOrigin,
+      weight_grams: weightGrams,
+      price_cents: priceCents,
+      notes: cleanNotes,
       registered_by: session.user.id,
       group_id: group.id,
     })
     .select()
     .single()
 
-  if (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  if (error) return json(500, { error: error.message })
 
-  return new Response(JSON.stringify({ bean }), {
-    status: 201,
-    headers: { 'Content-Type': 'application/json' },
-  })
+  return json(201, { bean })
 }

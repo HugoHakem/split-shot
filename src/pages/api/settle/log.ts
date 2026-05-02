@@ -1,76 +1,53 @@
 import type { APIRoute } from 'astro'
+import { LIMITS, cleanOptionalString, json, readJsonObject, requirePositiveInteger, requireUuid } from '../../../lib/validation'
 
 export const POST: APIRoute = async ({ locals, request }) => {
   const { session, supabase } = locals
 
-  if (!session) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  if (!session) return json(401, { error: 'Unauthorized' })
 
-  let body: Record<string, unknown>
-  try {
-    body = await request.json()
-  } catch {
-    return new Response(JSON.stringify({ error: 'Invalid JSON' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  const body = await readJsonObject(request)
+  if (body instanceof Response) return body
 
   const { receiver_id, amount_cents, note } = body
 
-  if (
-    !receiver_id ||
-    typeof receiver_id !== 'string' ||
-    typeof amount_cents !== 'number' ||
-    !Number.isInteger(amount_cents) ||
-    amount_cents <= 0
-  ) {
-    return new Response(
-      JSON.stringify({ error: 'receiver_id (string) and amount_cents (positive integer) are required' }),
-      { status: 400, headers: { 'Content-Type': 'application/json' } }
-    )
-  }
+  const receiverId = requireUuid(receiver_id, 'receiver_id')
+  if (receiverId instanceof Response) return receiverId
 
-  if (receiver_id === session.user.id) {
-    return new Response(JSON.stringify({ error: 'Cannot settle with yourself' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  const amountCents = requirePositiveInteger(amount_cents, LIMITS.settlementCents, 'amount_cents')
+  if (amountCents instanceof Response) return amountCents
+
+  const cleanNote = cleanOptionalString(note, LIMITS.settlementNote, 'note')
+  if (cleanNote instanceof Response) return cleanNote
+
+  if (receiverId === session.user.id) return json(400, { error: 'Cannot settle with yourself' })
 
   const group = locals.group
-  if (!group) {
-    return new Response(JSON.stringify({ error: 'Not in a group' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  if (!group) return json(400, { error: 'Not in a group' })
+
+  const { data: receiverMember, error: memberError } = await supabase
+    .from('group_members')
+    .select('user_id')
+    .eq('group_id', group.id)
+    .eq('user_id', receiverId)
+    .maybeSingle()
+
+  if (memberError) return json(500, { error: memberError.message })
+  if (!receiverMember) return json(403, { error: 'Settlement receiver is not in your group' })
 
   const { data, error } = await supabase
     .from('settlements')
     .insert({
       payer_id: session.user.id,
-      receiver_id,
-      amount_cents,
-      note: (typeof note === 'string' && note.trim()) ? note.trim() : null,
+      receiver_id: receiverId,
+      amount_cents: amountCents,
+      note: cleanNote,
       group_id: group.id,
     })
     .select()
     .single()
 
-  if (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  if (error) return json(500, { error: error.message })
 
-  return new Response(JSON.stringify({ settlement: data }), {
-    status: 201,
-    headers: { 'Content-Type': 'application/json' },
-  })
+  return json(201, { settlement: data })
 }

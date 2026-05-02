@@ -1,56 +1,24 @@
 import type { APIRoute } from 'astro'
+import { json, readJsonObject, requireUuid } from '../../../lib/validation'
 
 export const POST: APIRoute = async ({ locals, request }) => {
   const { session, supabase } = locals
 
-  if (!session) {
-    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
-      status: 401,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  if (!session) return json(401, { error: 'Unauthorized' })
 
-  let bean_bag_id: string | undefined
-  try {
-    const body = await request.json()
-    bean_bag_id = body?.bean_bag_id
-  } catch {
-    return new Response(JSON.stringify({ error: 'Invalid JSON' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  const body = await readJsonObject(request)
+  if (body instanceof Response) return body
 
-  if (!bean_bag_id) {
-    return new Response(JSON.stringify({ error: 'bean_bag_id required' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  const beanBagId = requireUuid(body.bean_bag_id, 'bean_bag_id')
+  if (beanBagId instanceof Response) return beanBagId
 
   const group = locals.group
-  if (!group) {
-    return new Response(JSON.stringify({ error: 'Not in a group' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  if (!group) return json(400, { error: 'Not in a group' })
 
-  const { error } = await supabase
-    .from('bean_bags')
-    .update({ is_active: false })
-    .eq('id', bean_bag_id)
-    .eq('group_id', group.id)
+  const { data, error } = await supabase.rpc('finish_bean_bag', { p_bean_bag_id: beanBagId })
 
-  if (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
-      status: 500,
-      headers: { 'Content-Type': 'application/json' },
-    })
-  }
+  if (error) return json(400, { error: error.message })
+  if (!data?.[0]) return json(404, { error: 'Active bean bag not found in your group' })
 
-  return new Response(JSON.stringify({ ok: true }), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  })
+  return json(200, { ok: true })
 }
