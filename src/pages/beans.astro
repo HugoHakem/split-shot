@@ -10,7 +10,7 @@ if (!group) return Astro.redirect('/profile')
 const GRAMS_PER_CUP = 9
 
 const [beansRes, votesRes, logsRes] = await Promise.all([
-  supabase.from('bean_bags').select('*').eq('group_id', group.id).order('created_at', { ascending: false }),
+  supabase.from('bean_bags').select('*').eq('group_id', group.id).eq('is_void', false).order('created_at', { ascending: false }),
   supabase.from('bean_votes').select('*'),
   supabase.from('coffee_logs').select('bean_bag_id').eq('group_id', group.id).not('bean_bag_id', 'is', null),
 ])
@@ -43,6 +43,7 @@ const beansWithStats: BeanWithStats[] = beans.map(bean => {
     <BeansList
       client:load
       userId={user?.id ?? null}
+      isOwner={group.role === 'owner'}
       initialBeans={beansWithStats}
     />
   </div>

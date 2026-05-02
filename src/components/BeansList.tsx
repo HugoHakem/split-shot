@@ -15,6 +15,7 @@ interface BeanTypeGroup {
 
 interface Props {
   userId: string | null
+  isOwner: boolean
   initialBeans: BeanWithStats[]
 }
 
@@ -46,11 +47,14 @@ function StarRating({ value, interactive, onRate }: { value: number; interactive
   )
 }
 
-function BeanCard({ bean, userId, onVote, onFinish }: {
+function BeanCard({ bean, userId, onVote, onFinish, isOwner, onEdit, onDeactivate }: {
   bean: BeanWithStats
   userId: string | null
   onVote: (beanId: string, rating: number) => Promise<void>
   onFinish: (beanId: string) => Promise<void>
+  isOwner: boolean
+  onEdit: (bean: BeanWithStats) => void
+  onDeactivate: (beanId: string) => Promise<void>
 }) {
   const [confirming, setConfirming] = useState(false)
   const [isFinishing, setIsFinishing] = useState(false)
@@ -165,34 +169,53 @@ function BeanCard({ bean, userId, onVote, onFinish }: {
           )}
         </div>
 
-        {/* Status / finish button */}
-        {bean.is_active ? (
-          userId ? (
-            <button
-              onClick={handleFinish}
-              disabled={isFinishing}
-              style={{
-                fontSize: '12px', fontWeight: 600, cursor: 'pointer',
-                background: confirming ? `rgba(var(--c-err-rgb),0.08)` : 'var(--c-surface3)',
-                color: confirming ? 'var(--c-err)' : 'var(--c-ink3)',
-                border: confirming ? `1px solid rgba(var(--c-err-rgb),0.25)` : '1px solid var(--c-border)',
-                borderRadius: '100px', padding: '5px 12px',
-                transition: 'all 120ms', fontFamily: "'Outfit', sans-serif",
-              }}
-            >
-              {isFinishing ? 'Marking…' : confirming ? 'Confirm finish?' : 'Mark finished'}
-            </button>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px', flexShrink: 0 }}>
+          {/* Status / finish button */}
+          {bean.is_active ? (
+            userId ? (
+              <button
+                onClick={handleFinish}
+                disabled={isFinishing}
+                style={{
+                  fontSize: '12px', fontWeight: 600, cursor: 'pointer',
+                  background: confirming ? `rgba(var(--c-err-rgb),0.08)` : 'var(--c-surface3)',
+                  color: confirming ? 'var(--c-err)' : 'var(--c-ink3)',
+                  border: confirming ? `1px solid rgba(var(--c-err-rgb),0.25)` : '1px solid var(--c-border)',
+                  borderRadius: '100px', padding: '5px 12px',
+                  transition: 'all 120ms', fontFamily: "'Outfit', sans-serif",
+                }}
+              >
+                {isFinishing ? 'Marking…' : confirming ? 'Confirm finish?' : 'Mark finished'}
+              </button>
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: `rgba(var(--c-ok-rgb),0.08)`, border: `1px solid rgba(var(--c-ok-rgb),0.2)`, borderRadius: '100px', padding: '4px 10px' }}>
+                <div style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--c-ok)' }} />
+                <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--c-ok)' }}>Active</span>
+              </div>
+            )
           ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: `rgba(var(--c-ok-rgb),0.08)`, border: `1px solid rgba(var(--c-ok-rgb),0.2)`, borderRadius: '100px', padding: '4px 10px' }}>
-              <div style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--c-ok)' }} />
-              <span style={{ fontSize: '11px', fontWeight: 500, color: 'var(--c-ok)' }}>Active</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'var(--c-surface3)', border: '1px solid var(--c-border)', borderRadius: '100px', padding: '4px 10px' }}>
+              <span style={{ fontSize: '11px', color: 'var(--c-ink4)' }}>Finished</span>
             </div>
-          )
-        ) : (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', background: 'var(--c-surface3)', border: '1px solid var(--c-border)', borderRadius: '100px', padding: '4px 10px' }}>
-            <span style={{ fontSize: '11px', color: 'var(--c-ink4)' }}>Finished</span>
-          </div>
-        )}
+          )}
+
+          {isOwner && bean.is_active && (
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <button
+                onClick={() => onEdit(bean)}
+                style={{ background: 'var(--c-surface2)', border: '1px solid var(--c-border)', borderRadius: '8px', padding: '5px 9px', color: 'var(--c-ink3)', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: "'Outfit', sans-serif" }}
+              >
+                Edit
+              </button>
+              <button
+                onClick={() => onDeactivate(bean.id)}
+                style={{ background: 'rgba(var(--c-err-rgb),0.06)', border: '1px solid rgba(var(--c-err-rgb),0.2)', borderRadius: '8px', padding: '5px 9px', color: 'var(--c-err)', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: "'Outfit', sans-serif" }}
+              >
+                Deactivate
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {bean.notes && (
@@ -309,11 +332,12 @@ function BeanTypeCard({ group }: { group: BeanTypeGroup }) {
   )
 }
 
-export default function BeansList({ userId, initialBeans }: Props) {
+export default function BeansList({ userId, isOwner, initialBeans }: Props) {
   const [beans, setBeans] = useState(initialBeans)
   const [showModal, setShowModal] = useState(false)
   const [toast, setToast] = useState<{ msg: string; type: 'ok' | 'err' } | null>(null)
   const [filter, setFilter] = useState<'active' | 'all' | 'by type'>('active')
+  const [editingBean, setEditingBean] = useState<BeanWithStats | null>(null)
 
   const [form, setForm] = useState({ name: '', roaster: '', origin: '', weight: '', price: '', notes: '' })
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -358,6 +382,41 @@ export default function BeansList({ userId, initialBeans }: Props) {
     } catch { showToast('Network error', 'err') }
   }, [])
 
+  function openAddBean() {
+    setEditingBean(null)
+    setForm({ name: '', roaster: '', origin: '', weight: '', price: '', notes: '' })
+    setFormError(null)
+    setShowModal(true)
+  }
+
+  function openEditBean(bean: BeanWithStats) {
+    setEditingBean(bean)
+    setForm({
+      name: bean.name,
+      roaster: bean.roaster ?? '',
+      origin: bean.origin ?? '',
+      weight: String(bean.weight_grams),
+      price: (bean.price_cents / 100).toFixed(2),
+      notes: bean.notes ?? '',
+    })
+    setFormError(null)
+    setShowModal(true)
+  }
+
+  const handleDeactivate = useCallback(async (beanId: string) => {
+    if (!window.confirm('Deactivate this active bean bag?')) return
+    try {
+      const res = await fetch('/api/beans/deactivate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bean_bag_id: beanId }),
+      })
+      if (!res.ok) { const { error } = await res.json(); showToast(error ?? 'Failed to deactivate', 'err'); return }
+      setBeans(prev => prev.filter(bean => bean.id !== beanId))
+      showToast('Bean bag deactivated', 'ok')
+    } catch { showToast('Network error', 'err') }
+  }, [])
+
   async function handleAddBean(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault()
     setFormError(null)
@@ -369,18 +428,24 @@ export default function BeansList({ userId, initialBeans }: Props) {
 
     setIsSubmitting(true)
     try {
-      const res = await fetch('/api/beans/add', {
+      const payload = { name: form.name.trim(), roaster: form.roaster.trim() || null, origin: form.origin.trim() || null, weight_grams: weight, price_cents: price, notes: form.notes.trim() || null }
+      const res = await fetch(editingBean ? '/api/beans/update' : '/api/beans/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: form.name.trim(), roaster: form.roaster.trim() || null, origin: form.origin.trim() || null, weight_grams: weight, price_cents: price, notes: form.notes.trim() || null }),
+        body: JSON.stringify(editingBean ? { ...payload, bean_bag_id: editingBean.id } : payload),
       })
       if (!res.ok) { const { error } = await res.json(); setFormError(error ?? 'Failed'); return }
       const { bean } = await res.json()
       const cupsPossible = Math.floor(weight / 9)
-      setBeans(prev => [{ ...bean, avg_rating: 0, vote_count: 0, user_vote: null, cups_logged: 0, cups_possible: cupsPossible }, ...prev])
+      if (editingBean) {
+        setBeans(prev => prev.map(item => item.id === editingBean.id ? { ...item, ...bean, cups_possible: cupsPossible } : item))
+      } else {
+        setBeans(prev => [{ ...bean, avg_rating: 0, vote_count: 0, user_vote: null, cups_logged: 0, cups_possible: cupsPossible }, ...prev])
+      }
       setForm({ name: '', roaster: '', origin: '', weight: '', price: '', notes: '' })
+      setEditingBean(null)
       setShowModal(false)
-      showToast('Bean bag added!', 'ok')
+      showToast(editingBean ? 'Bean bag updated' : 'Bean bag added!', 'ok')
     } catch { setFormError('Network error') }
     finally { setIsSubmitting(false) }
   }
@@ -429,7 +494,7 @@ export default function BeansList({ userId, initialBeans }: Props) {
           Bean Library
         </h1>
         {userId && (
-          <button onClick={() => setShowModal(true)} aria-label="Add new bean bag" style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--c-accent)', border: 'none', borderRadius: '100px', padding: '9px 16px', color: '#FFFFFF', fontSize: '13px', fontWeight: 700, cursor: 'pointer', fontFamily: "'Outfit', sans-serif" }}>
+          <button onClick={openAddBean} aria-label="Add new bean bag" style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--c-accent)', border: 'none', borderRadius: '100px', padding: '9px 16px', color: '#FFFFFF', fontSize: '13px', fontWeight: 700, cursor: 'pointer', fontFamily: "'Outfit', sans-serif" }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
               <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
@@ -467,7 +532,15 @@ export default function BeansList({ userId, initialBeans }: Props) {
             )}
             {displayed.map((bean, i) => (
               <div key={bean.id} className="animate-fade-up" style={{ animationDelay: `${i * 0.05}s` }}>
-                <BeanCard bean={bean} userId={userId} onVote={handleVote} onFinish={handleFinish} />
+                <BeanCard
+                  bean={bean}
+                  userId={userId}
+                  isOwner={isOwner}
+                  onVote={handleVote}
+                  onFinish={handleFinish}
+                  onEdit={openEditBean}
+                  onDeactivate={handleDeactivate}
+                />
               </div>
             ))}
           </>
@@ -475,13 +548,18 @@ export default function BeansList({ userId, initialBeans }: Props) {
       </div>
 
       {showModal && (
-        <div className="modal-backdrop" onClick={e => e.target === e.currentTarget && setShowModal(false)} role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div className="modal-backdrop" onClick={e => {
+          if (e.target === e.currentTarget) {
+            setShowModal(false)
+            setEditingBean(null)
+          }
+        }} role="dialog" aria-modal="true" aria-labelledby="modal-title">
           <div className="modal-sheet">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
               <h2 id="modal-title" style={{ fontFamily: "'Fraunces', serif", fontSize: '22px', fontWeight: 600, color: 'var(--c-ink)', margin: 0 }}>
-                New Bean Bag
+                {editingBean ? 'Edit Bean Bag' : 'New Bean Bag'}
               </h2>
-              <button onClick={() => setShowModal(false)} aria-label="Close" style={{ background: 'var(--c-surface3)', border: '1px solid var(--c-border)', borderRadius: '50%', width: 32, height: 32, cursor: 'pointer', color: 'var(--c-ink3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <button onClick={() => { setShowModal(false); setEditingBean(null) }} aria-label="Close" style={{ background: 'var(--c-surface3)', border: '1px solid var(--c-border)', borderRadius: '50%', width: 32, height: 32, cursor: 'pointer', color: 'var(--c-ink3)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
               </button>
             </div>
@@ -520,7 +598,7 @@ export default function BeansList({ userId, initialBeans }: Props) {
                 </p>
               )}
               <button type="submit" disabled={isSubmitting} style={{ background: 'var(--c-accent)', border: 'none', borderRadius: '12px', padding: '14px', color: '#FFFFFF', fontSize: '15px', fontWeight: 700, cursor: isSubmitting ? 'not-allowed' : 'pointer', fontFamily: "'Outfit', sans-serif", opacity: isSubmitting ? 0.6 : 1, marginTop: '4px' }}>
-                {isSubmitting ? 'Adding…' : 'Add Bean Bag'}
+                {isSubmitting ? (editingBean ? 'Saving…' : 'Adding…') : (editingBean ? 'Save Changes' : 'Add Bean Bag')}
               </button>
             </form>
           </div>

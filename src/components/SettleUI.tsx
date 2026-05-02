@@ -41,7 +41,7 @@ function SettleModal({ tx, onClose, onSuccess }: ModalProps) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault()
     setErr(null)
     const cents = Math.round(parseFloat(amount) * 100)
@@ -191,8 +191,28 @@ export default function SettleUI({ userId, myNet, transactions, history }: Props
     setTimeout(() => window.location.reload(), 500)
   }
 
+  async function reverseSettlement(settlementId: string) {
+    if (!window.confirm('Reverse this settlement?')) return
+    try {
+      const res = await fetch('/api/settle/reverse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ settlement_id: settlementId }),
+      })
+      if (!res.ok) {
+        const { error } = await res.json()
+        showToast(error ?? 'Failed to reverse settlement', 'err')
+        return
+      }
+      showToast('Settlement reversed', 'ok')
+      setTimeout(() => window.location.reload(), 500)
+    } catch {
+      showToast('Network error', 'err')
+    }
+  }
+
   const isBalanced = Math.abs(myNet) < 1
-  const iAmOwed = myNet > 1
+  const iAmOwed = myNet >= 1
 
   return (
     <div style={{ padding: '0 20px' }}>
@@ -320,17 +340,19 @@ export default function SettleUI({ userId, myNet, transactions, history }: Props
             {history.map(s => {
               const isMePaying = s.payer_id === userId
               const isMeReceiving = s.receiver_id === userId
+              const isReversed = Boolean(s.reversed_at)
               return (
                 <div
                   key={s.id}
                   style={{
-                    background: isMePaying || isMeReceiving ? `rgba(var(--c-accent-rgb), 0.05)` : 'var(--c-surface)',
+                    background: isReversed ? 'var(--c-surface3)' : isMePaying || isMeReceiving ? `rgba(var(--c-accent-rgb), 0.05)` : 'var(--c-surface)',
                     border: isMePaying || isMeReceiving ? `1px solid rgba(var(--c-accent-rgb), 0.15)` : '1px solid var(--c-border)',
                     borderRadius: '10px',
                     padding: '12px 14px',
                     display: 'flex',
                     alignItems: 'center',
                     gap: '10px',
+                    opacity: isReversed ? 0.68 : 1,
                   }}
                 >
                   <div style={{ flex: 1, minWidth: 0 }}>
@@ -344,6 +366,11 @@ export default function SettleUI({ userId, myNet, transactions, history }: Props
                         {s.note}
                       </div>
                     )}
+                    {isReversed && (
+                      <div style={{ fontSize: '11px', color: 'var(--c-err)', marginTop: '4px', fontWeight: 600 }}>
+                        Reversed {s.reversal_note ? `· ${s.reversal_note}` : ''}
+                      </div>
+                    )}
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
                     <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: '14px', fontWeight: 500, color: 'var(--c-ink2)' }}>
@@ -352,6 +379,14 @@ export default function SettleUI({ userId, myNet, transactions, history }: Props
                     <div style={{ fontSize: '11px', color: 'var(--c-ink4)', marginTop: '2px' }}>
                       {timeAgo(s.settled_at)}
                     </div>
+                    {isMePaying && !isReversed && (
+                      <button
+                        onClick={() => reverseSettlement(s.id)}
+                        style={{ marginTop: '6px', background: 'var(--c-surface2)', border: '1px solid var(--c-border)', borderRadius: '8px', padding: '4px 8px', color: 'var(--c-ink3)', fontSize: '11px', fontWeight: 600, cursor: 'pointer', fontFamily: "'Outfit', sans-serif" }}
+                      >
+                        Reverse
+                      </button>
+                    )}
                   </div>
                 </div>
               )

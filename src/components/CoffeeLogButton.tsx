@@ -123,6 +123,7 @@ export default function CoffeeLogButton({ userId, initialCount, initialLogs, use
   const [showRipple, setShowRipple] = useState(false)
   const [btnSuccess, setBtnSuccess] = useState(false)
   const [showPicker, setShowPicker] = useState(false)
+  const [isUndoing, setIsUndoing] = useState(false)
   const [toast, setToast] = useState<{ msg: string; type: 'ok' | 'err' } | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -170,6 +171,27 @@ export default function CoffeeLogButton({ userId, initialCount, initialLogs, use
       setShowPicker(true)
     }
   }, [userId, isLogging, activeBeans, doLog])
+
+  const undoLastCoffee = useCallback(async () => {
+    if (!userId || isUndoing || count <= 0) return
+    setIsUndoing(true)
+    try {
+      const res = await fetch('/api/coffee/undo', { method: 'POST' })
+      if (!res.ok) {
+        const { error } = await res.json()
+        showToast(error ?? 'Failed to undo', 'err')
+        return
+      }
+      const { log } = await res.json()
+      if (log?.id) setLogs(prev => prev.filter(item => item.id !== log.id))
+      setCount(c => Math.max(0, c - 1))
+      showToast('Last coffee undone', 'ok')
+    } catch {
+      showToast('Network error', 'err')
+    } finally {
+      setIsUndoing(false)
+    }
+  }, [userId, isUndoing, count])
 
   const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
 
@@ -237,6 +259,15 @@ export default function CoffeeLogButton({ userId, initialCount, initialLogs, use
                 ? 'Tap to choose beans & log'
                 : 'Tap to log another'}
           </p>
+        )}
+        {userId && count > 0 && (
+          <button
+            onClick={undoLastCoffee}
+            disabled={isUndoing}
+            style={{ marginTop: '10px', background: 'var(--c-surface2)', border: '1px solid var(--c-border)', borderRadius: '100px', padding: '7px 14px', color: 'var(--c-ink3)', fontSize: '12px', fontWeight: 600, cursor: isUndoing ? 'not-allowed' : 'pointer', fontFamily: "'Outfit', sans-serif", opacity: isUndoing ? 0.6 : 1 }}
+          >
+            {isUndoing ? 'Undoing…' : 'Undo last'}
+          </button>
         )}
       </div>
 

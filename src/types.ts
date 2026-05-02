@@ -16,6 +16,9 @@ export interface BeanBag {
   registered_by: string | null
   notes: string | null
   is_active: boolean
+  is_void: boolean
+  voided_at: string | null
+  voided_by: string | null
   created_at: string
 }
 
@@ -59,6 +62,9 @@ export interface Settlement {
   note: string | null
   settled_at: string
   created_at: string
+  reversed_at: string | null
+  reversed_by: string | null
+  reversal_note: string | null
 }
 
 export interface SettlementWithProfiles extends Settlement {
