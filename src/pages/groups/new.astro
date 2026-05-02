@@ -1,6 +1,6 @@
 ---
 import Layout from '../../layouts/Layout.astro'
-import { LIMITS, UUID_RE } from '../../lib/validation'
+import { LIMITS, UUID_RE, publicErrorMessage } from '../../lib/validation'
 
 const { session, group, supabase } = Astro.locals
 
@@ -28,7 +28,7 @@ if (Astro.request.method === 'POST') {
       } else {
         const { error: joinErr } = await supabase.rpc('join_group_by_invite', { p_invite_token: inviteToken })
         if (joinErr) {
-          error = joinErr.message || 'Could not join — you may already be a member.'
+          error = publicErrorMessage(joinErr, 'Could not join — you may already be a member.')
         } else {
           return Astro.redirect('/')
         }
@@ -43,7 +43,7 @@ if (Astro.request.method === 'POST') {
       const { error: groupErr } = await supabase.rpc('create_group', { p_name: name })
 
       if (groupErr) {
-        error = groupErr.message || 'Could not create group — try again.'
+        error = publicErrorMessage(groupErr, 'Could not create group — try again.')
       } else {
         return Astro.redirect('/')
       }

@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro'
-import { LIMITS, cleanOptionalString, json, readJsonObject, requirePositiveInteger, requireString } from '../../../lib/validation'
+import { LIMITS, cleanOptionalString, json, jsonPublicError, readJsonObject, requirePositiveInteger, requireString } from '../../../lib/validation'
 
 export const POST: APIRoute = async ({ locals, request }) => {
   const { session, supabase } = locals
@@ -47,7 +47,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     .select()
     .single()
 
-  if (error) return json(500, { error: error.message })
+  if (error) return jsonPublicError(500, error, 'Could not add bean bag')
 
   return json(201, { bean })
 }

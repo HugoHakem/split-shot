@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro'
 import { getUserNetCents, MIN_SETTLEMENT_CENTS } from '../../../lib/balances'
-import { json, readJsonObject, requireUuid } from '../../../lib/validation'
+import { json, jsonPublicError, readJsonObject, requireUuid } from '../../../lib/validation'
 
 export const POST: APIRoute = async ({ locals, request }) => {
   const { session, supabase, group } = locals
@@ -23,14 +23,14 @@ export const POST: APIRoute = async ({ locals, request }) => {
     .eq('user_id', user_id)
     .maybeSingle()
 
-  if (memberError) return json(500, { error: memberError.message })
+  if (memberError) return jsonPublicError(500, memberError, 'Could not verify group member')
   if (!member) return json(404, { error: 'Member not found in this group' })
 
   let netCents: number
   try {
     netCents = await getUserNetCents(supabase, user_id, group.id)
   } catch (error) {
-    return json(500, { error: error instanceof Error ? error.message : 'Could not calculate balance' })
+    return jsonPublicError(500, error, 'Could not calculate balance')
   }
 
   if (Math.abs(netCents) >= MIN_SETTLEMENT_CENTS) {
@@ -42,7 +42,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
   }
 
   const { error } = await supabase.rpc('remove_group_member', { p_user_id: user_id })
-  if (error) return json(400, { error: error.message })
+  if (error) return jsonPublicError(400, error, 'Could not remove member')
 
   return json(200, { ok: true })
 }

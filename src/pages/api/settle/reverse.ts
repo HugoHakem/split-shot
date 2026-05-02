@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro'
-import { LIMITS, cleanOptionalString, json, readJsonObject, requireUuid } from '../../../lib/validation'
+import { LIMITS, cleanOptionalString, json, jsonPublicError, readJsonObject, requireUuid } from '../../../lib/validation'
 
 export const POST: APIRoute = async ({ locals, request }) => {
   const { session, supabase, group } = locals
@@ -21,6 +21,6 @@ export const POST: APIRoute = async ({ locals, request }) => {
     p_note: note,
   })
 
-  if (error) return json(400, { error: error.message })
+  if (error) return jsonPublicError(400, error, 'Could not reverse settlement')
   return json(200, { ok: true })
 }

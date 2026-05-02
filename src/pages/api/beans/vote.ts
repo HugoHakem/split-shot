@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro'
-import { json, readJsonObject, requireUuid } from '../../../lib/validation'
+import { json, jsonPublicError, readJsonObject, requireUuid } from '../../../lib/validation'
 
 export const POST: APIRoute = async ({ locals, request }) => {
   const { session, supabase } = locals
@@ -29,7 +29,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     .eq('is_void', false)
     .maybeSingle()
 
-  if (beanError) return json(500, { error: beanError.message })
+  if (beanError) return jsonPublicError(500, beanError, 'Could not verify bean bag')
   if (!bean) return json(403, { error: 'Bean not found in your group' })
 
   const { data: vote, error } = await supabase
@@ -41,7 +41,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     .select()
     .single()
 
-  if (error) return json(500, { error: error.message })
+  if (error) return jsonPublicError(500, error, 'Could not save vote')
 
   return json(200, { vote })
 }

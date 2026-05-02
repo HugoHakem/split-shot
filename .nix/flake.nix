@@ -34,6 +34,7 @@
         packages = (with pkgs; [
           pnpm
           nodejs_22
+          supabase-cli
           # e.g, package-name
         ]);
         

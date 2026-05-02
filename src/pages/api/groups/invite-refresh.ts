@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro'
-import { json } from '../../../lib/validation'
+import { json, jsonPublicError } from '../../../lib/validation'
 
 export const POST: APIRoute = async ({ locals }) => {
   const { session, supabase, group } = locals
@@ -17,7 +17,7 @@ export const POST: APIRoute = async ({ locals }) => {
     .select('invite_token')
     .maybeSingle()
 
-  if (error) return json(500, { error: error.message })
+  if (error) return jsonPublicError(500, error, 'Could not regenerate invite link')
   if (!data) return json(404, { error: 'Group not found' })
 
   return json(200, { invite_token: newToken })

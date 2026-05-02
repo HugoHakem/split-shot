@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro'
-import { LIMITS, cleanOptionalString, json, readJsonObject, requirePositiveInteger, requireUuid } from '../../../lib/validation'
+import { LIMITS, cleanOptionalString, json, jsonPublicError, readJsonObject, requirePositiveInteger, requireUuid } from '../../../lib/validation'
 
 export const POST: APIRoute = async ({ locals, request }) => {
   const { session, supabase } = locals
@@ -32,7 +32,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     .eq('user_id', receiverId)
     .maybeSingle()
 
-  if (memberError) return json(500, { error: memberError.message })
+  if (memberError) return jsonPublicError(500, memberError, 'Could not verify settlement receiver')
   if (!receiverMember) return json(403, { error: 'Settlement receiver is not in your group' })
 
   const { data, error } = await supabase
@@ -47,7 +47,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     .select()
     .single()
 
-  if (error) return json(500, { error: error.message })
+  if (error) return jsonPublicError(500, error, 'Could not record settlement')
 
   return json(201, { settlement: data })
 }

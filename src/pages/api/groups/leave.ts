@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro'
 import { getUserNetCents, MIN_SETTLEMENT_CENTS } from '../../../lib/balances'
-import { json, requireUuid } from '../../../lib/validation'
+import { json, jsonPublicError, requireUuid } from '../../../lib/validation'
 
 export const POST: APIRoute = async ({ locals, request }) => {
   const { session, supabase, group } = locals
@@ -12,7 +12,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
   try {
     netCents = await getUserNetCents(supabase, session.user.id, group.id)
   } catch (error) {
-    return json(500, { error: error instanceof Error ? error.message : 'Could not calculate balance' })
+    return jsonPublicError(500, error, 'Could not calculate balance')
   }
 
   if (Math.abs(netCents) >= MIN_SETTLEMENT_CENTS) {
@@ -42,7 +42,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
   }
 
   const { error } = await supabase.rpc('leave_group', { p_new_owner_id: newOwnerId })
-  if (error) return json(400, { error: error.message })
+  if (error) return jsonPublicError(400, error, 'Could not leave group')
 
   return json(200, { ok: true })
 }

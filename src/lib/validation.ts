@@ -18,6 +18,32 @@ export function json(status: number, body: unknown) {
   })
 }
 
+const INTERNAL_ERROR_PATTERNS = [
+  /violates/i,
+  /constraint/i,
+  /row-level security/i,
+  /permission denied/i,
+  /duplicate key/i,
+  /invalid input syntax/i,
+  /relation .* does not exist/i,
+  /column .* does not exist/i,
+  /schema cache/i,
+]
+
+export function publicErrorMessage(error: unknown, fallback: string): string {
+  const message = typeof error === 'object' && error !== null && 'message' in error
+    ? String((error as { message?: unknown }).message ?? '')
+    : ''
+
+  if (!message || message.length > 180) return fallback
+  if (INTERNAL_ERROR_PATTERNS.some(pattern => pattern.test(message))) return fallback
+  return message
+}
+
+export function jsonPublicError(status: number, error: unknown, fallback: string) {
+  return json(status, { error: publicErrorMessage(error, fallback) })
+}
+
 export async function readJsonObject(request: Request): Promise<Record<string, unknown> | Response> {
   try {
     const body = await request.json()

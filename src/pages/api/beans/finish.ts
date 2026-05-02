@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro'
-import { json, readJsonObject, requireUuid } from '../../../lib/validation'
+import { json, jsonPublicError, readJsonObject, requireUuid } from '../../../lib/validation'
 
 export const POST: APIRoute = async ({ locals, request }) => {
   const { session, supabase } = locals
@@ -17,7 +17,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
 
   const { data, error } = await supabase.rpc('finish_bean_bag', { p_bean_bag_id: beanBagId })
 
-  if (error) return json(400, { error: error.message })
+  if (error) return jsonPublicError(400, error, 'Could not mark bean bag as finished')
   if (!data?.[0]) return json(404, { error: 'Active bean bag not found in your group' })
 
   return json(200, { ok: true })

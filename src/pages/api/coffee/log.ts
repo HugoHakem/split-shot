@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro'
-import { json, requireUuid } from '../../../lib/validation'
+import { json, jsonPublicError, requireUuid } from '../../../lib/validation'
 
 export const POST: APIRoute = async ({ locals, request }) => {
   const { session, supabase } = locals
@@ -37,7 +37,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
       .eq('is_void', false)
       .maybeSingle()
 
-    if (beanError) return json(500, { error: beanError.message })
+    if (beanError) return jsonPublicError(500, beanError, 'Could not verify bean bag')
     if (!activeBean) return json(400, { error: 'Bean bag is not active in your group' })
   }
 
@@ -47,7 +47,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     .select('*, profiles(username, avatar_url)')
     .single()
 
-  if (error) return json(500, { error: error.message })
+  if (error) return jsonPublicError(500, error, 'Could not log coffee')
 
   return json(201, { log })
 }

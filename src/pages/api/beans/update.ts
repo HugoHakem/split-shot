@@ -3,6 +3,7 @@ import {
   LIMITS,
   cleanOptionalString,
   json,
+  jsonPublicError,
   readJsonObject,
   requirePositiveInteger,
   requireString,
@@ -57,7 +58,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
     .select()
     .maybeSingle()
 
-  if (error) return json(500, { error: error.message })
+  if (error) return jsonPublicError(500, error, 'Could not update bean bag')
   if (!bean) return json(404, { error: 'Active bean bag not found in your group' })
 
   return json(200, { bean })
