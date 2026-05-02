@@ -12,10 +12,15 @@ const GRAMS_PER_CUP = 9
 const today = new Date()
 today.setHours(0, 0, 0, 0)
 
-const [todayLogsRes, userCountRes, activeBeansRes] = await Promise.all([
+const [profileRes, todayLogsRes, userCountRes, activeBeansRes] = await Promise.all([
+  supabase
+    .from('profiles')
+    .select('username, full_name')
+    .eq('id', user.id)
+    .maybeSingle(),
   supabase
     .from('coffee_logs')
-    .select('id, user_id, bean_bag_id, logged_at, profiles(username, avatar_url)')
+    .select('id, user_id, bean_bag_id, logged_at, profiles(username, full_name, avatar_url)')
     .eq('group_id', group.id)
     .gte('logged_at', today.toISOString())
     .order('logged_at', { ascending: false })
@@ -37,7 +42,10 @@ const [todayLogsRes, userCountRes, activeBeansRes] = await Promise.all([
 
 const todayLogs: LogWithProfile[] = (todayLogsRes.data ?? []) as unknown as LogWithProfile[]
 const userTodayCount = userCountRes.count ?? 0
-const userName = user?.email?.split('@')[0] ?? null
+const userName = profileRes.data?.full_name
+  ?? profileRes.data?.username
+  ?? user?.email?.split('@')[0]
+  ?? null
 
 // Count cups per active bag for the picker
 const logsWithBagRes = await supabase

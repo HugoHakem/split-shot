@@ -38,7 +38,7 @@ export interface BeanVote {
 }
 
 export interface LogWithProfile extends CoffeeLog {
-  profiles: { username: string | null; avatar_url: string | null } | null
+  profiles: { username: string | null; full_name: string | null; avatar_url: string | null } | null
 }
 
 export interface BeanWithStats extends BeanBag {

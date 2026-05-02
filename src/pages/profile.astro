@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro'
 import { rollingDaysAgo, startOfCalendarMonth } from '../lib/reporting'
+import { LIMITS } from '../lib/validation'
 
 const { user, supabase, group } = Astro.locals
 
@@ -16,7 +17,8 @@ type MemberRow = {
   profiles: { id: string; username: string | null; full_name: string | null } | null
 }
 
-const [totalRes, monthRes, weekRes, favoriteRes, membersRes] = await Promise.all([
+const [profileRes, totalRes, monthRes, weekRes, favoriteRes, membersRes] = await Promise.all([
+  supabase.from('profiles').select('id, username, full_name').eq('id', user.id).maybeSingle(),
   supabase.from('coffee_logs').select('id', { count: 'exact', head: true }).eq('user_id', user.id),
   supabase.from('coffee_logs').select('id', { count: 'exact', head: true }).eq('user_id', user.id)
     .gte('logged_at', monthStart),
@@ -42,6 +44,8 @@ const totalCups = totalRes.count ?? 0
 const monthCups = monthRes.count ?? 0
 const weekCups  = weekRes.count ?? 0
 const favorite  = (favoriteRes.data as { rating: number; bean_bags: { name: string; roaster: string | null } | null } | null)?.bean_bags
+const profile   = profileRes.data as { id: string; username: string | null; full_name: string | null } | null
+const currentDisplayName = profile?.full_name || profile?.username || emailLocal
 const members   = (membersRes.data ?? []).map(m => ({
   user_id: m.user_id,
   role: m.role,
@@ -53,7 +57,7 @@ const isOwner      = group?.role === 'owner'
 const inviteUrl    = group ? `${Astro.url.origin}/join/${group.invite_token}` : null
 
 function displayName(m: MemberRow) {
-  return m.profiles?.username ?? m.profiles?.full_name ?? m.user_id.slice(0, 8)
+  return m.profiles?.full_name ?? m.profiles?.username ?? m.user_id.slice(0, 8)
 }
 ---
 
@@ -64,15 +68,43 @@ function displayName(m: MemberRow) {
     <div style="display:flex;flex-direction:column;align-items:center;margin-bottom:32px;" class="animate-fade-up">
       <div style="width:80px;height:80px;border-radius:50%;background:var(--c-surface3);border:2px solid var(--c-borderlt);display:flex;align-items:center;justify-content:center;margin-bottom:14px;box-shadow:0 2px 12px rgba(var(--c-accent-rgb),0.12);">
         <span style="font-family:'IBM Plex Mono',monospace;font-size:26px;font-weight:500;color:var(--c-accent);text-transform:uppercase;">
-          {emailLocal.slice(0, 2)}
+          {currentDisplayName.slice(0, 2)}
         </span>
       </div>
-      <h1 style="font-family:'Fraunces',serif;font-size:24px;font-weight:600;color:var(--c-ink);margin:0 0 4px;">
-        {emailLocal}
+      <h1 id="profile-display-name" style="font-family:'Fraunces',serif;font-size:24px;font-weight:600;color:var(--c-ink);margin:0 0 4px;">
+        {currentDisplayName}
       </h1>
       <p style="font-size:13px;color:var(--c-ink3);margin:0;font-family:'IBM Plex Mono',monospace;">
         {user.email}
       </p>
+    </div>
+
+    <!-- Profile settings -->
+    <div style="background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:16px;margin-bottom:20px;" class="animate-fade-up">
+      <div style="font-size:11px;font-weight:600;color:var(--c-ink4);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:10px;">
+        Display name
+      </div>
+      <form id="profile-name-form" style="display:flex;gap:8px;align-items:flex-start;">
+        <div style="flex:1;min-width:0;">
+          <input
+            id="profile-name-input"
+            name="full_name"
+            type="text"
+            value={currentDisplayName}
+            maxlength={LIMITS.displayName}
+            required
+            style="background:var(--c-bg);border:1px solid var(--c-border);border-radius:10px;padding:11px 13px;color:var(--c-ink);font-size:14px;font-family:'Outfit',sans-serif;outline:none;width:100%;box-sizing:border-box;"
+          />
+          <p id="profile-name-error" style="display:none;font-size:12px;color:var(--c-err);margin:8px 0 0;line-height:1.4;"></p>
+        </div>
+        <button
+          id="profile-name-save"
+          type="submit"
+          style="background:var(--c-surface2);border:1px solid var(--c-border);border-radius:10px;padding:11px 14px;color:var(--c-ink);font-size:13px;font-weight:600;cursor:pointer;font-family:'Outfit',sans-serif;flex-shrink:0;"
+        >
+          Save
+        </button>
+      </form>
     </div>
 
     <!-- Cup stats -->
@@ -215,6 +247,53 @@ function displayName(m: MemberRow) {
           </button>
         )}
 
+        {isOwner && (
+          <div style="padding-top:14px;border-top:1px solid var(--c-border);margin-bottom:14px;">
+            <p style="font-size:11px;font-weight:600;color:var(--c-ink4);letter-spacing:0.07em;text-transform:uppercase;margin:0 0 10px;">
+              Group settings
+            </p>
+
+            <form id="group-name-form" style="display:flex;gap:8px;align-items:flex-start;margin-bottom:10px;">
+              <div style="flex:1;min-width:0;">
+                <input
+                  id="group-name-input"
+                  name="name"
+                  type="text"
+                  value={group.name}
+                  maxlength={LIMITS.groupName}
+                  required
+                  style="background:var(--c-bg);border:1px solid var(--c-border);border-radius:8px;padding:9px 12px;color:var(--c-ink);font-size:13px;font-family:'Outfit',sans-serif;outline:none;width:100%;box-sizing:border-box;"
+                />
+                <p id="group-settings-error" style="display:none;font-size:12px;color:var(--c-err);margin:8px 0 0;line-height:1.4;"></p>
+              </div>
+              <button
+                id="group-name-save"
+                type="submit"
+                style="background:var(--c-surface2);border:1px solid var(--c-border);border-radius:8px;padding:9px 12px;color:var(--c-ink);font-size:12px;font-weight:600;cursor:pointer;font-family:'Outfit',sans-serif;flex-shrink:0;"
+              >
+                Rename
+              </button>
+            </form>
+
+            {otherMembers.length > 0 && (
+              <div style="display:flex;gap:8px;align-items:flex-start;">
+                <select id="standalone-owner-select" style="flex:1;background:var(--c-bg);border:1px solid var(--c-border);border-radius:8px;padding:9px 12px;color:var(--c-ink);font-size:13px;font-family:'Outfit',sans-serif;box-sizing:border-box;min-width:0;">
+                  {otherMembers.map(m => (
+                    <option value={m.user_id}>{displayName(m)}</option>
+                  ))}
+                </select>
+                <button
+                  id="transfer-owner"
+                  type="button"
+                  style="background:var(--c-surface2);border:1px solid var(--c-border);border-radius:8px;padding:9px 12px;color:var(--c-ink3);font-size:12px;font-weight:600;cursor:pointer;font-family:'Outfit',sans-serif;flex-shrink:0;"
+                >
+                  Transfer
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         <!-- Leave group section -->
         <div style="padding-top:14px;border-top:1px solid var(--c-border);">
           <p id="leave-error" style="display:none;font-size:12px;color:var(--c-err);margin:0 0 10px;line-height:1.5;"></p>
@@ -312,6 +391,99 @@ function displayName(m: MemberRow) {
 )}
 
 <script>
+  function setInlineError(el: HTMLElement | null, message: string | null) {
+    if (!el) return
+    if (message) {
+      el.textContent = message
+      el.style.display = 'block'
+    } else {
+      el.textContent = ''
+      el.style.display = 'none'
+    }
+  }
+
+  // ── Profile display name ─────────────────────────────────
+  document.getElementById('profile-name-form')?.addEventListener('submit', async e => {
+    e.preventDefault()
+    const input = document.getElementById('profile-name-input') as HTMLInputElement | null
+    const btn = document.getElementById('profile-name-save') as HTMLButtonElement | null
+    const errEl = document.getElementById('profile-name-error') as HTMLElement | null
+    const fullName = input?.value.trim() ?? ''
+
+    setInlineError(errEl, null)
+    if (!fullName) { setInlineError(errEl, 'Display name is required.'); return }
+
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving…' }
+    const res = await fetch('/api/profile/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ full_name: fullName }),
+    })
+
+    if (res.ok) {
+      if (btn) btn.textContent = 'Saved!'
+      window.location.reload()
+    } else {
+      const { error } = await res.json()
+      setInlineError(errEl, error ?? 'Could not update profile.')
+      if (btn) { btn.disabled = false; btn.textContent = 'Save' }
+    }
+  })
+
+  // ── Group rename and standalone owner transfer ───────────
+  document.getElementById('group-name-form')?.addEventListener('submit', async e => {
+    e.preventDefault()
+    const input = document.getElementById('group-name-input') as HTMLInputElement | null
+    const btn = document.getElementById('group-name-save') as HTMLButtonElement | null
+    const errEl = document.getElementById('group-settings-error') as HTMLElement | null
+    const name = input?.value.trim() ?? ''
+
+    setInlineError(errEl, null)
+    if (!name) { setInlineError(errEl, 'Group name is required.'); return }
+
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving…' }
+    const res = await fetch('/api/groups/rename', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    })
+
+    if (res.ok) {
+      if (btn) btn.textContent = 'Saved!'
+      window.location.reload()
+    } else {
+      const { error } = await res.json()
+      setInlineError(errEl, error ?? 'Could not rename group.')
+      if (btn) { btn.disabled = false; btn.textContent = 'Rename' }
+    }
+  })
+
+  document.getElementById('transfer-owner')?.addEventListener('click', async () => {
+    const select = document.getElementById('standalone-owner-select') as HTMLSelectElement | null
+    const btn = document.getElementById('transfer-owner') as HTMLButtonElement | null
+    const errEl = document.getElementById('group-settings-error') as HTMLElement | null
+    const newOwnerId = select?.value
+    const newOwnerName = select?.selectedOptions[0]?.textContent?.trim() ?? 'this member'
+    if (!newOwnerId) return
+    if (!window.confirm(`Transfer group ownership to ${newOwnerName}?`)) return
+
+    setInlineError(errEl, null)
+    if (btn) { btn.disabled = true; btn.textContent = 'Transferring…' }
+    const res = await fetch('/api/groups/transfer-owner', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ new_owner_id: newOwnerId }),
+    })
+
+    if (res.ok) {
+      window.location.reload()
+    } else {
+      const { error } = await res.json()
+      setInlineError(errEl, error ?? 'Could not transfer ownership.')
+      if (btn) { btn.disabled = false; btn.textContent = 'Transfer' }
+    }
+  })
+
   // ── Copy invite link ───────────────────────────────────────
   document.getElementById('copy-invite')?.addEventListener('click', async () => {
     const url = document.getElementById('invite-url')?.textContent?.trim()

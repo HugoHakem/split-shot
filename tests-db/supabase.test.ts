@@ -142,6 +142,42 @@ test('local Supabase supports owner transfer, kick, and final-member group delet
   assert.equal(deletedGroup.data, null)
 })
 
+test('local Supabase supports profile display names, group rename, and standalone ownership transfer', { timeout: 120_000 }, async () => {
+  const owner = await createSignedInUser('settings-owner')
+  const member = await createSignedInUser('settings-member')
+
+  const group = await createGroup(owner, 'Settings Lab')
+  await joinGroup(member, group.invite_token)
+
+  const profileUpdate = await owner.client.rpc('update_profile_display_name', { p_full_name: 'Dr Settings Owner' })
+  assertNoError(profileUpdate.error, 'update display name')
+
+  const renamed = await owner.client.rpc('rename_group', { p_name: 'Renamed Settings Lab' })
+  assertNoError(renamed.error, 'owner renames group')
+
+  const nonOwnerRename = await member.client.rpc('rename_group', { p_name: 'Member Rename Attempt' })
+  assert.ok(nonOwnerRename.error)
+  assert.match(nonOwnerRename.error.message, /only the group owner/i)
+
+  const transfer = await owner.client.rpc('transfer_group_ownership', { p_new_owner_id: member.id })
+  assertNoError(transfer.error, 'standalone owner transfer')
+
+  const roles = await admin
+    .from('group_members')
+    .select('user_id, role')
+    .eq('group_id', group.id)
+  assertNoError(roles.error, 'read transferred roles')
+  assert.equal(roles.data?.find(row => row.user_id === owner.id)?.role, 'member')
+  assert.equal(roles.data?.find(row => row.user_id === member.id)?.role, 'owner')
+
+  const oldOwnerRename = await owner.client.rpc('rename_group', { p_name: 'Old Owner Rename Attempt' })
+  assert.ok(oldOwnerRename.error)
+  assert.match(oldOwnerRename.error.message, /only the group owner/i)
+
+  const newOwnerRename = await member.client.rpc('rename_group', { p_name: 'New Owner Rename' })
+  assertNoError(newOwnerRename.error, 'new owner renames group')
+})
+
 test('local Supabase rejects non-member settlements and invalid coffee bean logs', { timeout: 120_000 }, async () => {
   const owner = await createSignedInUser('money-owner')
   const member = await createSignedInUser('money-member')

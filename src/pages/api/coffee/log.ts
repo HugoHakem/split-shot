@@ -44,7 +44,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
   const { data: log, error } = await supabase
     .from('coffee_logs')
     .insert({ user_id: session.user.id, bean_bag_id, group_id: group.id })
-    .select('*, profiles(username, avatar_url)')
+    .select('*, profiles(username, full_name, avatar_url)')
     .single()
 
   if (error) return jsonPublicError(500, error, 'Could not log coffee')

@@ -280,7 +280,7 @@ export default function CoffeeLogButton({ userId, initialCount, initialLogs, use
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
             {logs.map((log, i) => {
               const p = log.profiles
-              const name = p?.username ?? 'Someone'
+              const name = p?.full_name ?? p?.username ?? 'Someone'
               const isMe = log.user_id === userId
               return (
                 <div

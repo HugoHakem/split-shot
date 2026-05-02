@@ -121,6 +121,30 @@ test('financial correction workflows are present and audit-preserving', () => {
   assert.match(beansList, /Confirm reopen\?/)
 })
 
+test('profile and group management settings have server-backed routes', () => {
+  const migration = read('supabase/migrations/007_profile_group_settings.sql')
+  const profileRoute = read('src/pages/api/profile/update.ts')
+  const renameRoute = read('src/pages/api/groups/rename.ts')
+  const transferRoute = read('src/pages/api/groups/transfer-owner.ts')
+  const profilePage = read('src/pages/profile.astro')
+  const homePage = read('src/pages/index.astro')
+  const coffeeRoute = read('src/pages/api/coffee/log.ts')
+
+  assert.match(migration, /create or replace function public\.update_profile_display_name/)
+  assert.match(migration, /create or replace function public\.rename_group/)
+  assert.match(migration, /create or replace function public\.transfer_group_ownership/)
+  assert.match(migration, /set role = 'owner'/)
+  assert.match(migration, /set role = 'member'/)
+  assert.match(profileRoute, /rpc\('update_profile_display_name'/)
+  assert.match(renameRoute, /rpc\('rename_group'/)
+  assert.match(transferRoute, /rpc\('transfer_group_ownership'/)
+  assert.match(profilePage, /profile-name-form/)
+  assert.match(profilePage, /group-name-form/)
+  assert.match(profilePage, /standalone-owner-select/)
+  assert.match(homePage, /profiles\(username, full_name, avatar_url\)/)
+  assert.match(coffeeRoute, /profiles\(username, full_name, avatar_url\)/)
+})
+
 test('reporting periods and validation scripts are configured consistently', () => {
   const reporting = read('src/lib/reporting.ts')
   const leaderboard = read('src/pages/leaderboard.astro')
