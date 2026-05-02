@@ -103,6 +103,7 @@ test('financial correction workflows are present and audit-preserving', () => {
   const migration004 = read('supabase/migrations/004_security_financial_guards.sql')
   const migration005 = read('supabase/migrations/005_deactivate_bean_rpc.sql')
   const migration006 = read('supabase/migrations/006_reopen_bean_rpc.sql')
+  const migration008 = read('supabase/migrations/008_same_day_coffee_undo.sql')
   const reopenRoute = read('src/pages/api/beans/reopen.ts')
   const beansList = read('src/components/BeansList.tsx')
 
@@ -119,6 +120,9 @@ test('financial correction workflows are present and audit-preserving', () => {
   assert.match(reopenRoute, /supabase\.rpc\('reopen_bean_bag'/)
   assert.match(beansList, /\/api\/beans\/reopen/)
   assert.match(beansList, /Confirm reopen\?/)
+  assert.match(migration008, /create or replace function public\.undo_last_coffee_log/)
+  assert.match(migration008, /cl\.logged_at >= date_trunc\('day', now\(\)\)/)
+  assert.match(migration008, /No coffee log from today to undo\./)
 })
 
 test('profile and group management settings have server-backed routes', () => {

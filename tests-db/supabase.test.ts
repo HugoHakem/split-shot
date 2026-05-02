@@ -178,6 +178,56 @@ test('local Supabase supports profile display names, group rename, and standalon
   assertNoError(newOwnerRename.error, 'new owner renames group')
 })
 
+test('local Supabase only undoes the current user latest coffee from today', { timeout: 120_000 }, async () => {
+  const owner = await createSignedInUser('undo-owner')
+  const member = await createSignedInUser('undo-member')
+
+  const group = await createGroup(owner, 'Undo Lab')
+  await joinGroup(member, group.invite_token)
+
+  const oldLog = await owner.client.from('coffee_logs').insert({
+    group_id: group.id,
+    user_id: owner.id,
+    logged_at: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString(),
+  })
+  assertNoError(oldLog.error, 'insert old coffee log')
+
+  const oldUndo = await owner.client.rpc('undo_last_coffee_log')
+  assert.ok(oldUndo.error)
+  assert.match(oldUndo.error.message, /today/i)
+
+  const memberLog = await member.client.from('coffee_logs').insert({
+    group_id: group.id,
+    user_id: member.id,
+  })
+  assertNoError(memberLog.error, 'insert member coffee log')
+
+  const ownerLog = await owner.client
+    .from('coffee_logs')
+    .insert({
+      group_id: group.id,
+      user_id: owner.id,
+    })
+    .select('id')
+    .single()
+  assertNoError(ownerLog.error, 'insert owner coffee log')
+  assert.ok(ownerLog.data)
+
+  const undone = await owner.client.rpc('undo_last_coffee_log')
+  assertNoError(undone.error, 'undo owner latest coffee')
+  const undoneRow = Array.isArray(undone.data) ? undone.data[0] : null
+  assert.equal(undoneRow?.id, ownerLog.data.id)
+
+  const memberStillExists = await admin
+    .from('coffee_logs')
+    .select('id')
+    .eq('group_id', group.id)
+    .eq('user_id', member.id)
+    .maybeSingle()
+  assertNoError(memberStillExists.error, 'read member log')
+  assert.ok(memberStillExists.data)
+})
+
 test('local Supabase rejects non-member settlements and invalid coffee bean logs', { timeout: 120_000 }, async () => {
   const owner = await createSignedInUser('money-owner')
   const member = await createSignedInUser('money-member')
