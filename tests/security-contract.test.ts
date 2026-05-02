@@ -104,8 +104,10 @@ test('financial correction workflows are present and audit-preserving', () => {
   const migration005 = read('supabase/migrations/005_deactivate_bean_rpc.sql')
   const migration006 = read('supabase/migrations/006_reopen_bean_rpc.sql')
   const migration008 = read('supabase/migrations/008_same_day_coffee_undo.sql')
+  const migration009 = read('supabase/migrations/009_audit_events.sql')
   const reopenRoute = read('src/pages/api/beans/reopen.ts')
   const beansList = read('src/components/BeansList.tsx')
+  const profilePage = read('src/pages/profile.astro')
 
   assert.match(migration004, /create or replace function public\.undo_last_coffee_log/)
   assert.match(migration004, /create or replace function public\.reverse_settlement/)
@@ -123,6 +125,15 @@ test('financial correction workflows are present and audit-preserving', () => {
   assert.match(migration008, /create or replace function public\.undo_last_coffee_log/)
   assert.match(migration008, /cl\.logged_at >= date_trunc\('day', now\(\)\)/)
   assert.match(migration008, /No coffee log from today to undo\./)
+  assert.match(migration009, /create table public\.audit_events/)
+  assert.match(migration009, /create policy "audit_events_select_group"/)
+  assert.match(migration009, /create trigger bean_bags_audit_changes/)
+  assert.match(migration009, /create trigger settlements_audit_insert/)
+  assert.match(migration009, /create trigger settlements_audit_reverse/)
+  assert.match(migration009, /'coffee\.undo'/)
+  assert.match(migration009, /'Undid a coffee log\.'/)
+  assert.match(profilePage, /\.from\('audit_events'\)/)
+  assert.match(profilePage, /Recent changes/)
 })
 
 test('profile and group management settings have server-backed routes', () => {

@@ -78,6 +78,22 @@ export interface SettlementTx {
   amount_cents: number
 }
 
+export interface AuditEvent {
+  id: string
+  group_id: string
+  actor_id: string | null
+  action: 'coffee.undo' | 'bean.update' | 'bean.finish' | 'bean.reopen' | 'bean.deactivate' | 'settlement.create' | 'settlement.reverse'
+  target_type: string
+  target_id: string | null
+  summary: string
+  metadata: Record<string, unknown>
+  created_at: string
+}
+
+export interface AuditEventWithActor extends AuditEvent {
+  actor: Pick<Profile, 'id' | 'username' | 'full_name'> | null
+}
+
 export interface BagBalanceBreakdown {
   id: string
   name: string

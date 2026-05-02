@@ -2,6 +2,7 @@
 import Layout from '../layouts/Layout.astro'
 import { rollingDaysAgo, startOfCalendarMonth } from '../lib/reporting'
 import { LIMITS } from '../lib/validation'
+import type { AuditEventWithActor } from '../types'
 
 const { user, supabase, group } = Astro.locals
 
@@ -17,7 +18,7 @@ type MemberRow = {
   profiles: { id: string; username: string | null; full_name: string | null } | null
 }
 
-const [profileRes, totalRes, monthRes, weekRes, favoriteRes, membersRes] = await Promise.all([
+const [profileRes, totalRes, monthRes, weekRes, favoriteRes, membersRes, auditRes] = await Promise.all([
   supabase.from('profiles').select('id, username, full_name').eq('id', user.id).maybeSingle(),
   supabase.from('coffee_logs').select('id', { count: 'exact', head: true }).eq('user_id', user.id),
   supabase.from('coffee_logs').select('id', { count: 'exact', head: true }).eq('user_id', user.id)
@@ -38,6 +39,14 @@ const [profileRes, totalRes, monthRes, weekRes, favoriteRes, membersRes] = await
         .eq('group_id', group.id)
         .order('joined_at', { ascending: true })
     : Promise.resolve({ data: [] }),
+  group
+    ? supabase
+        .from('audit_events')
+        .select('id, group_id, actor_id, action, target_type, target_id, summary, metadata, created_at, actor:profiles!actor_id(id, username, full_name)')
+        .eq('group_id', group.id)
+        .order('created_at', { ascending: false })
+        .limit(8)
+    : Promise.resolve({ data: [] }),
 ])
 
 const totalCups = totalRes.count ?? 0
@@ -51,6 +60,10 @@ const members   = (membersRes.data ?? []).map(m => ({
   role: m.role,
   profiles: Array.isArray(m.profiles) ? m.profiles[0] : m.profiles,
 })) as unknown as MemberRow[]
+const auditEvents = (auditRes.data ?? []).map(event => ({
+  ...event,
+  actor: Array.isArray(event.actor) ? event.actor[0] ?? null : event.actor,
+})) as unknown as AuditEventWithActor[]
 
 const otherMembers = members.filter(m => m.user_id !== user.id)
 const isOwner      = group?.role === 'owner'
@@ -58,6 +71,14 @@ const inviteUrl    = group ? `${Astro.url.origin}/join/${group.invite_token}` : 
 
 function displayName(m: MemberRow) {
   return m.profiles?.full_name ?? m.profiles?.username ?? m.user_id.slice(0, 8)
+}
+
+function auditActorName(event: AuditEventWithActor) {
+  return event.actor?.full_name ?? event.actor?.username ?? 'Unknown member'
+}
+
+function formatAuditDate(value: string) {
+  return new Date(value).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
 }
 ---
 
@@ -320,6 +341,34 @@ function displayName(m: MemberRow) {
           </div>
         </div>
 
+      </div>
+    )}
+
+    <!-- Recent group changes -->
+    {group && auditEvents.length > 0 && (
+      <div style="background:var(--c-surface);border:1px solid var(--c-border);border-radius:12px;padding:16px;margin-bottom:20px;" class="animate-fade-up">
+        <div style="font-size:11px;font-weight:600;color:var(--c-ink4);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:12px;">
+          Recent changes
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          {auditEvents.map(event => (
+            <div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--c-border);">
+              <div style="width:28px;height:28px;border-radius:50%;background:rgba(var(--c-accent-rgb),0.1);border:1px solid rgba(var(--c-accent-rgb),0.16);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:600;color:var(--c-accent);text-transform:uppercase;">
+                  {auditActorName(event).slice(0, 2)}
+                </span>
+              </div>
+              <div style="flex:1;min-width:0;">
+                <p style="font-size:13px;color:var(--c-ink);margin:0 0 3px;line-height:1.35;">
+                  {event.summary}
+                </p>
+                <p style="font-size:11px;color:var(--c-ink4);margin:0;line-height:1.3;">
+                  {auditActorName(event)} · {formatAuditDate(event.created_at)}
+                </p>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     )}
 

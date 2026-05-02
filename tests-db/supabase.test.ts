@@ -226,6 +226,16 @@ test('local Supabase only undoes the current user latest coffee from today', { t
     .maybeSingle()
   assertNoError(memberStillExists.error, 'read member log')
   assert.ok(memberStillExists.data)
+
+  const undoAudit = await admin
+    .from('audit_events')
+    .select('action, target_id, actor_id')
+    .eq('group_id', group.id)
+    .eq('action', 'coffee.undo')
+    .single()
+  assertNoError(undoAudit.error, 'read undo audit event')
+  assert.equal(undoAudit.data?.target_id, ownerLog.data.id)
+  assert.equal(undoAudit.data?.actor_id, owner.id)
 })
 
 test('local Supabase rejects non-member settlements and invalid coffee bean logs', { timeout: 120_000 }, async () => {
@@ -310,8 +320,15 @@ test('local Supabase rejects non-member settlements and invalid coffee bean logs
     payer_id: member.id,
     receiver_id: owner.id,
     amount_cents: 1,
-  })
+  }).select('id').single()
   assertNoError(validSettlement.error, 'valid settlement')
+  assert.ok(validSettlement.data)
+
+  const reverse = await member.client.rpc('reverse_settlement', {
+    p_settlement_id: validSettlement.data.id,
+    p_note: null,
+  })
+  assertNoError(reverse.error, 'reverse valid settlement')
 
   const invalidSettlement = await member.client.from('settlements').insert({
     group_id: group.id,
@@ -321,4 +338,15 @@ test('local Supabase rejects non-member settlements and invalid coffee bean logs
   })
   assert.ok(invalidSettlement.error)
   assert.match(invalidSettlement.error.message, /receiver is not in the group/i)
+
+  const audit = await admin
+    .from('audit_events')
+    .select('action, target_id, actor_id')
+    .eq('group_id', group.id)
+  assertNoError(audit.error, 'read financial audit events')
+  const auditActions = new Set(audit.data?.map(row => row.action))
+  assert.ok(auditActions.has('bean.finish'))
+  assert.ok(auditActions.has('bean.reopen'))
+  assert.ok(auditActions.has('settlement.create'))
+  assert.ok(auditActions.has('settlement.reverse'))
 })
