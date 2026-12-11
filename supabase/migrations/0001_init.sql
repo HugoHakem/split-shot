@@ -1119,6 +1119,14 @@ revoke all on all functions in schema public from public, anon;
 grant execute on all functions in schema public to authenticated;
 alter default privileges in schema public revoke execute on functions from public, anon;
 
+-- Keep-alive for free-tier projects, which pause after a week without database
+-- activity (see .github/workflows/keep-alive.yml). Reveals nothing.
+create function public.ping()
+returns boolean
+language sql stable
+as $$ select true $$;
+grant execute on function public.ping() to anon, authenticated;
+
 -- ───────────────────────────────────────────────────────────────────────────
 -- 10. Scheduled cleanup jobs
 -- ───────────────────────────────────────────────────────────────────────────
