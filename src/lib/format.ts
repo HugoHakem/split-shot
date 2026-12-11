@@ -60,3 +60,9 @@ export function paypalLink(handle: string, cents: number, currency: string): str
 	const amount = cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2);
 	return `https://paypal.me/${encodeURIComponent(handle)}/${amount}${currency}`;
 }
+
+/** "3 coffees (4 shots)", or "3 coffees" when they are all singles; `short` drops the word. */
+export function coffeesLabel(coffees: number, shots: number, short = false): string {
+	const word = short ? '' : coffees === 1 ? ' coffee' : ' coffees';
+	return shots === coffees ? `${coffees}${word}` : `${coffees}${word} (${shots} shots)`;
+}

@@ -1199,6 +1199,122 @@ begin
 end;
 $$;
 
+-- ── League ──
+-- Periods are calendar months in the group's timezone: 'month' (this one),
+-- 'last_month', or 'all'.
+create function internal.league_bounds(p_group uuid, p_period text, out p_from timestamptz, out p_to timestamptz)
+language plpgsql stable set search_path = ''
+as $$
+declare
+  v_tz text;
+  v_month timestamp;
+begin
+  select timezone into v_tz from public.groups where id = p_group;
+  v_month := date_trunc('month', now() at time zone v_tz);
+  case p_period
+    when 'month' then
+      p_from := v_month at time zone v_tz;
+      p_to := (v_month + interval '1 month') at time zone v_tz;
+    when 'last_month' then
+      p_from := (v_month - interval '1 month') at time zone v_tz;
+      p_to := v_month at time zone v_tz;
+    when 'all' then
+      p_from := '-infinity';
+      p_to := 'infinity';
+    else
+      raise exception 'Unknown period.' using errcode = '22023';
+  end case;
+end;
+$$;
+
+-- Coffees per member in the period, most first. Everyone active is listed (with
+-- 0 if need be); people who left only if they had coffees in it.
+create function public.get_league(p_period text default 'month')
+returns table (
+  participant_id uuid, display_name text, active boolean, is_me boolean,
+  coffees bigint, shots bigint, milk bigint
+)
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_from timestamptz;
+  v_to timestamptz;
+begin
+  select b.p_from, b.p_to into v_from, v_to from internal.league_bounds(v_me.group_id, p_period) b;
+  return query
+  select p.id, p.display_name, p.left_at is null, p.id = v_me.id,
+         count(l.id), coalesce(sum(l.units), 0)::bigint, count(l.id) filter (where l.milk)
+  from public.participants p
+  left join public.coffee_logs l
+    on l.participant_id = p.id and l.voided_at is null
+   and l.logged_at >= v_from and l.logged_at < v_to
+  where p.group_id = v_me.group_id and p.kind = 'member'
+  group by p.id
+  having p.left_at is null or count(l.id) > 0
+  order by count(l.id) desc, coalesce(sum(l.units), 0) desc, p.display_name;
+end;
+$$;
+
+-- The period's awards, one row each when someone earned it:
+--   generous    most money put in: confirmed top-ups and bags bought themselves (value: cents)
+--   taste       picked the best-rated bag in use in the period, at least 2 ratings;
+--               whoever added the bag, from the pot or not (value: average, detail: bag)
+--   early_bird  most days with the group's first coffee (value: days)
+create function public.get_league_awards(p_period text default 'month')
+returns table (award text, participant_id uuid, display_name text, value numeric, detail text)
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_tz text;
+  v_from timestamptz;
+  v_to timestamptz;
+begin
+  select timezone into v_tz from public.groups where id = v_me.group_id;
+  select b.p_from, b.p_to into v_from, v_to from internal.league_bounds(v_me.group_id, p_period) b;
+
+  return query
+  select 'generous'::text, p.id, p.display_name, sum(e.amount_cents)::numeric, null::text
+  from public.entries e
+  join public.participants p on p.id = e.paid_by and p.kind = 'member'
+  left join public.bean_bags bb on bb.entry_id = e.id
+  where e.group_id = v_me.group_id and e.kind in ('top_up', 'bag')
+    and e.status = 'confirmed' and e.reversed_at is null and bb.voided_at is null
+    and e.created_at >= v_from and e.created_at < v_to
+  group by p.id
+  order by sum(e.amount_cents) desc, p.display_name
+  limit 1;
+
+  return query
+  select 'taste'::text, p.id, p.display_name, round(avg(v.rating), 1), bb.name
+  from public.bean_bags bb
+  join public.entries e on e.id = bb.entry_id
+  join public.participants p on p.id = e.created_by
+  join public.bean_votes v on v.bean_bag_id = bb.id
+  where bb.group_id = v_me.group_id and bb.voided_at is null
+    and bb.opened_at < v_to and (bb.finished_at is null or bb.finished_at >= v_from)
+  group by bb.id, p.id
+  having count(v.*) >= 2
+  order by avg(v.rating) desc, count(v.*) desc, bb.opened_at desc
+  limit 1;
+
+  return query
+  select 'early_bird'::text, p.id, p.display_name, count(*)::numeric, null::text
+  from (
+    select distinct on ((l.logged_at at time zone v_tz)::date) l.participant_id
+    from public.coffee_logs l
+    where l.group_id = v_me.group_id and l.voided_at is null
+      and l.logged_at >= v_from and l.logged_at < v_to
+    order by (l.logged_at at time zone v_tz)::date, l.logged_at
+  ) firsts
+  join public.participants p on p.id = firsts.participant_id
+  group by p.id
+  order by count(*) desc, p.display_name
+  limit 1;
+end;
+$$;
+
 -- The pot's cash, pending top-ups, and how many bags it can buy.
 create function public.get_pot_status()
 returns table (cash_cents bigint, pending_cents bigint, pending_count bigint, last_bag_price_cents integer)

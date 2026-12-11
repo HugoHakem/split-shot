@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	coffeesLabel,
 	errorMessage,
 	formatMoney,
 	initials,
@@ -79,5 +80,13 @@ describe('paypal', () => {
 	it('builds a link with the amount filled in', () => {
 		expect(paypalLink('alice', 1000, 'GBP')).toBe('https://paypal.me/alice/10GBP');
 		expect(paypalLink('alice', 1050, 'EUR')).toBe('https://paypal.me/alice/10.50EUR');
+	});
+});
+
+describe('coffeesLabel', () => {
+	it('adds shots in brackets only when there were doubles', () => {
+		expect(coffeesLabel(3, 3)).toBe('3 coffees');
+		expect(coffeesLabel(1, 2)).toBe('1 coffee (2 shots)');
+		expect(coffeesLabel(2, 3, true)).toBe('2 (3 shots)');
 	});
 });

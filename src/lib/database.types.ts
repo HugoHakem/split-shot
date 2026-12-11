@@ -594,6 +594,28 @@ export type Database = {
 					treasurer_name: string;
 				}[];
 			};
+			get_league: {
+				Args: { p_period?: string };
+				Returns: {
+					active: boolean;
+					coffees: number;
+					display_name: string;
+					is_me: boolean;
+					milk: number;
+					participant_id: string;
+					shots: number;
+				}[];
+			};
+			get_league_awards: {
+				Args: { p_period?: string };
+				Returns: {
+					award: string;
+					detail: string;
+					display_name: string;
+					participant_id: string;
+					value: number;
+				}[];
+			};
 			get_my_day: {
 				Args: Record<PropertyKey, never>;
 				Returns: {

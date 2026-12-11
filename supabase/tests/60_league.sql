@@ -1,0 +1,93 @@
+-- The League: coffees per member by month, and the month's awards.
+
+begin;
+select plan(8);
+
+create temp table ids (name text primary key, id uuid);
+grant all on ids to authenticated;
+insert into ids values
+  ('alice', tests.create_user('alice@example.org')),
+  ('bob', tests.create_user(null, true)),
+  ('carol', tests.create_user(null, true)),
+  ('dave', tests.create_user(null, true));
+
+select tests.login((select id from ids where name = 'alice'));
+select public.create_group('Lab', 'Alice');
+create temp table invite as select invite_code from public.groups;
+grant all on invite to authenticated;
+insert into ids select 'pot_bag', public.add_bean_bag('Pot bag', 250, 1200, true);
+
+select tests.login((select id from ids where name = 'bob'));
+select public.join_group((select invite_code from invite), 'Bob');
+insert into ids select 'bob_bag', public.add_bean_bag('Bob bag', 250, 1000, false);
+select public.request_top_up(500);
+
+select tests.login((select id from ids where name = 'carol'));
+select public.join_group((select invite_code from invite), 'Carol');
+select public.request_top_up(2000); -- never confirmed
+select public.request_top_up(800);
+
+-- Dave joins and leaves without a coffee: not in the league.
+select tests.login((select id from ids where name = 'dave'));
+select public.join_group((select invite_code from invite), 'Dave');
+select public.leave_group();
+
+-- Alice confirms Bob's £5 and Carol's £8.
+select tests.login((select id from ids where name = 'alice'));
+select public.decide_top_up((select id from public.entries where amount_cents = 500), true);
+select public.decide_top_up((select id from public.entries where amount_cents = 800), true);
+
+-- Ratings: the pot bag (added by Alice) 5 and 4; Bob's bag a single 5 (too few to count).
+select tests.login((select id from ids where name = 'bob'));
+select public.rate_bean_bag((select id from ids where name = 'pot_bag'), 5);
+select tests.login((select id from ids where name = 'carol'));
+select public.rate_bean_bag((select id from ids where name = 'pot_bag'), 4);
+select public.rate_bean_bag((select id from ids where name = 'bob_bag'), 5);
+
+-- Coffees at set times, M = the start of this month in the group's timezone.
+select tests.logout();
+create temp table m as select date_trunc('month', now() at time zone 'Europe/London') as start;
+insert into public.coffee_logs (group_id, participant_id, bean_bag_id, units, milk, logged_at)
+select g.id, p.id, (select id from ids where name = 'pot_bag'), x.units, x.milk,
+       ((select start from m) + x.at) at time zone 'Europe/London'
+from public.groups g
+join (values
+  ('Bob', 2, false, interval '1 day 9 hours'),
+  ('Bob', 1, false, interval '2 days 10 hours'),
+  ('Bob', 1, false, interval '-10 days'),          -- last month
+  ('Carol', 1, true, interval '1 day 8 hours'),     -- first of day 2
+  ('Carol', 1, false, interval '2 days 11 hours'),
+  ('Carol', 1, false, interval '3 days 8 hours')    -- first of day 4
+) as x(name, units, milk, at) on true
+join public.participants p on p.display_name = x.name and p.group_id = g.id;
+
+select tests.login((select id from ids where name = 'bob'));
+
+select results_eq(
+  $$ select display_name, coffees, shots from public.get_league() $$,
+  $$ values ('Carol'::text, 3::bigint, 3::bigint), ('Bob', 2, 3), ('Alice', 0, 0) $$,
+  'this month: most coffees first, then shots; the leaver with none is not listed');
+select results_eq($$ select display_name from public.get_league() where is_me $$, $$ values ('Bob'::text) $$,
+  'marks the caller');
+select is((select milk from public.get_league() where display_name = 'Carol'), 1::bigint, 'counts milky ones');
+select results_eq(
+  $$ select display_name, coffees from public.get_league('last_month') $$,
+  $$ values ('Bob'::text, 1::bigint), ('Alice', 0), ('Carol', 0) $$, 'last month');
+select results_eq(
+  $$ select display_name, coffees, shots from public.get_league('all') $$,
+  $$ values ('Bob'::text, 3::bigint, 4::bigint), ('Carol', 3, 3), ('Alice', 0, 0) $$,
+  'all time: a tie on coffees goes to more shots');
+select throws_ok($$ select * from public.get_league('week') $$, '22023', null, 'unknown period');
+
+select results_eq(
+  $$ select award, display_name, value, detail from public.get_league_awards() order by award $$,
+  $$ values ('early_bird'::text, 'Carol'::text, 2::numeric, null::text),
+            ('generous', 'Bob', 1500, null),
+            ('taste', 'Alice', 4.5, 'Pot bag') $$,
+  'awards: first coffee of the day; own bag + confirmed top-ups; picked the best-rated bag (2+ ratings)');
+select results_eq(
+  $$ select award, display_name from public.get_league_awards('last_month') $$,
+  $$ values ('early_bird'::text, 'Bob'::text) $$, 'last month: only the early bird');
+
+select * from finish();
+rollback;
