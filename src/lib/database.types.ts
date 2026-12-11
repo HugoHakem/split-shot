@@ -553,6 +553,14 @@ export type Database = {
 					participant_id: string;
 				}[];
 			};
+			get_invite_members: {
+				Args: { p_invite_code: string };
+				Returns: {
+					display_name: string;
+					participant_id: string;
+					reclaimable: boolean;
+				}[];
+			};
 			get_invite_preview: {
 				Args: { p_invite_code: string };
 				Returns: {
@@ -581,6 +589,7 @@ export type Database = {
 			};
 			ping: { Args: Record<PropertyKey, never>; Returns: boolean };
 			rate_bean_bag: { Args: { p_bag: string; p_rating: number }; Returns: undefined };
+			reclaim_member: { Args: { p_invite_code: string; p_participant: string }; Returns: string };
 			refresh_invite_code: { Args: Record<PropertyKey, never>; Returns: string };
 			remove_member: { Args: { p_participant: string }; Returns: undefined };
 			rename_group: { Args: { p_name: string }; Returns: undefined };

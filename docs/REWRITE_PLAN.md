@@ -114,6 +114,7 @@
 ## 5. Auth and access
 
 - **Join**: invite link → silent anonymous sign-in → pick your display name → in the group.
+- **New phone** (trust-based, as in Spliit and Tricount, where the link is the key and you pick who you are): open the invite link → "Already in this group on another phone?" → pick your name. The new phone takes over the name and history, the old phone loses access, and the move is recorded in the activity. The owner and the treasurer cannot be reclaimed this way; they sign in with their email.
 - **Optional email**: "Add your email to keep your history on a new phone" links an email to the same account (Supabase identity linking). Recommended for the treasurer.
 - **No access without an invite**: RLS gives a user with no membership nothing to read or write. Invite codes can be refreshed.
 - **Group creation**, per deployment (`GROUP_CREATION`):

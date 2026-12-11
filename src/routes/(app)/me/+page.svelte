@@ -107,13 +107,13 @@
 			return;
 		}
 		group.clear();
-		await goto(resolve('/'), { replaceState: true });
+		await goto(resolve('/'), { replace: true });
 	}
 
 	async function signOut() {
 		await auth.signOut();
 		group.clear();
-		await goto(resolve('/'), { replaceState: true });
+		await goto(resolve('/'), { replace: true });
 	}
 </script>
 
@@ -164,10 +164,11 @@
 				</form>
 			{:else}
 				<form class="flex flex-col gap-3" onsubmit={addEmail}>
-					<p class="font-semibold">Keep your account</p>
+					<p class="font-semibold">Email <span class="font-normal text-muted">(optional)</span></p>
 					<p class="text-sm leading-relaxed text-muted">
-						Add your email so you can sign in again on a new phone. Without it, your history stays
-						on this device only.
+						{group.isOwner || group.me?.id === group.group?.treasurer_id
+							? 'Recommended for you: the owner and whoever runs the pot get back in on a new phone with their email.'
+							: 'Not needed: on a new phone, open the invite link and pick your name. Add one if you prefer to sign in with email.'}
 					</p>
 					<input
 						class={ui.input}

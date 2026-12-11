@@ -9,7 +9,7 @@
 	$effect(() => {
 		if (!auth.ready || !auth.session) return;
 		if (!group.loaded && !group.loading) void group.load();
-		else if (group.loaded && group.group) void goto(resolve('/(app)/cup'), { replaceState: true });
+		else if (group.loaded && group.group) void goto(resolve('/(app)/cup'), { replace: true });
 	});
 </script>
 
@@ -51,8 +51,8 @@
 		<a href={resolve('/start')} class={ui.primary}>Start a group</a>
 		<a href={resolve('/join')} class={ui.secondary}>I have an invite</a>
 		<p class="text-center text-[13px] leading-snug text-muted">
-			Already a member on another device?
-			<a href={resolve('/signin')} class={ui.link}>Sign in with email</a>
+			New phone? Open your group's invite link again and pick your name, or
+			<a href={resolve('/signin')} class={ui.link}>sign in with email</a>.
 		</p>
 	</div>
 </main>

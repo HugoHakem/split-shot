@@ -517,6 +517,61 @@ begin
 end;
 $$;
 
+-- Members of the group behind an invite code, for "I'm already in this group".
+-- The invite link is the key to the group (as in Spliit or Tricount), so whoever
+-- holds it may see the names. The owner and treasurer cannot be reclaimed this way.
+create function public.get_invite_members(p_invite_code text)
+returns table (participant_id uuid, display_name text, reclaimable boolean)
+language sql stable security definer set search_path = ''
+as $$
+  select p.id, p.display_name,
+         p.role <> 'owner' and p.id is distinct from g.treasurer_id
+  from public.groups g
+  join public.participants p on p.group_id = g.id
+  where g.invite_code = btrim(p_invite_code) and g.deleted_at is null
+    and p.kind = 'member' and p.left_at is null
+    and auth.uid() is not null
+  order by p.display_name
+$$;
+
+-- New phone: take over your own name in the group. Trust-based, like picking
+-- "who are you" in Spliit; the move is recorded in the activity history and the
+-- old phone loses access. Owner and treasurer must sign in with their email instead.
+create function public.reclaim_member(p_invite_code text, p_participant uuid)
+returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_group public.groups;
+  v_member public.participants;
+begin
+  if auth.uid() is null then
+    raise exception 'Not signed in.' using errcode = '28000';
+  end if;
+  select * into v_group from public.groups
+  where invite_code = btrim(p_invite_code) and deleted_at is null;
+  if v_group.id is null then
+    raise exception 'This invite link is not valid any more.' using errcode = 'P0002';
+  end if;
+  if public.my_group_id() is not null then
+    raise exception 'This phone is already in a group.' using errcode = '23505';
+  end if;
+  select * into v_member from public.participants
+  where id = p_participant and group_id = v_group.id and kind = 'member' and left_at is null
+  for update;
+  if v_member.id is null then
+    raise exception 'Member not found.' using errcode = 'P0002';
+  end if;
+  if v_member.role = 'owner' or v_member.id = v_group.treasurer_id then
+    raise exception 'The owner and whoever runs the pot sign in with their email instead.'
+      using errcode = '42501';
+  end if;
+  update public.participants set user_id = auth.uid() where id = v_member.id;
+  perform internal.audit(v_group.id, v_member.id, 'member.new_device', v_member.id);
+  return v_group.id;
+end;
+$$;
+
 -- Shared by leave_group and remove_member.
 create function internal.depart(p_member public.participants, p_actor uuid, p_action text)
 returns void

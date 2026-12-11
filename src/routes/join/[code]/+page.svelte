@@ -39,7 +39,7 @@
 			await auth.ensureSignedIn();
 			await group.load();
 			if (group.group?.invite_code === current) {
-				await goto(resolve('/(app)/cup'), { replaceState: true });
+				await goto(resolve('/(app)/cup'), { replace: true });
 				return;
 			}
 			const { data, error: rpcError } = await supabase.rpc('get_invite_preview', {
@@ -66,7 +66,43 @@
 			});
 			if (rpcError) throw rpcError;
 			await group.load();
-			await goto(resolve('/(app)/cup'), { replaceState: true });
+			await goto(resolve('/(app)/cup'), { replace: true });
+		} catch (e) {
+			error = errorMessage(e);
+		} finally {
+			busy = false;
+		}
+	}
+
+	// ── "I'm already in this group" (new phone) ──
+	type Member = { participant_id: string; display_name: string; reclaimable: boolean };
+	let returning = $state(false);
+	let members = $state<Member[]>([]);
+	let chosen = $state<string | null>(null);
+
+	async function showMembers() {
+		returning = true;
+		error = null;
+		const { data, error: rpcError } = await supabase.rpc('get_invite_members', {
+			p_invite_code: code
+		});
+		if (rpcError) error = errorMessage(rpcError);
+		else members = data;
+	}
+
+	async function reclaim(event: SubmitEvent) {
+		event.preventDefault();
+		if (!chosen) return;
+		busy = true;
+		error = null;
+		try {
+			const { error: rpcError } = await supabase.rpc('reclaim_member', {
+				p_invite_code: code,
+				p_participant: chosen
+			});
+			if (rpcError) throw rpcError;
+			await group.load();
+			await goto(resolve('/(app)/cup'), { replace: true });
 		} catch (e) {
 			error = errorMessage(e);
 		} finally {
@@ -118,23 +154,78 @@
 			</dl>
 		{/if}
 
-		<form class="mt-8 flex flex-1 flex-col gap-5" onsubmit={join}>
-			<label class="flex flex-col gap-2">
-				<span class={ui.label}>Your name</span>
-				<input
-					class={ui.input}
-					name="name"
-					bind:value={yourName}
-					required
-					maxlength="40"
-					placeholder="How the others know you"
-					autocomplete="given-name"
-				/>
-			</label>
-			{#if error}<p class={ui.error} role="alert">{error}</p>{/if}
-			<button type="submit" class={[ui.primary, 'mt-auto']} disabled={busy || !preview}>
-				{busy ? 'Joining…' : 'Join'}
-			</button>
-		</form>
+		{#if !returning}
+			<form class="mt-8 flex flex-1 flex-col gap-5" onsubmit={join}>
+				<label class="flex flex-col gap-2">
+					<span class={ui.label}>Your name</span>
+					<input
+						class={ui.input}
+						name="name"
+						bind:value={yourName}
+						required
+						maxlength="40"
+						placeholder="How the others know you"
+						autocomplete="given-name"
+					/>
+				</label>
+				{#if error}<p class={ui.error} role="alert">{error}</p>{/if}
+				<div class="mt-auto flex flex-col items-center gap-2">
+					<button type="submit" class={ui.primary} disabled={busy || !preview}>
+						{busy ? 'Joining…' : 'Join'}
+					</button>
+					<button type="button" class={[ui.link, 'text-sm']} onclick={showMembers}>
+						Already in this group on another phone?
+					</button>
+				</div>
+			</form>
+		{:else}
+			<form class="mt-8 flex flex-1 flex-col gap-5" onsubmit={reclaim}>
+				<fieldset class="flex flex-col gap-2">
+					<legend class={[ui.label, 'mb-2']}>Who are you?</legend>
+					{#each members as member (member.participant_id)}
+						<label
+							class={[
+								'flex min-h-14 items-center gap-3 rounded-2xl border px-4',
+								chosen === member.participant_id ? 'border-accent bg-surface2' : 'border-line',
+								!member.reclaimable && 'opacity-50'
+							]}
+						>
+							<input
+								type="radio"
+								name="member"
+								value={member.participant_id}
+								bind:group={chosen}
+								disabled={!member.reclaimable}
+								class="accent-(--c-accent)"
+							/>
+							<span class="flex-1 font-medium">{member.display_name}</span>
+							{#if !member.reclaimable}
+								<span class="text-right text-xs text-muted">signs in with email</span>
+							{/if}
+						</label>
+					{/each}
+				</fieldset>
+				<p class="text-sm leading-relaxed text-muted">
+					This phone takes over your name and history; your old phone is signed out of the group.
+					{#if members.some((m) => !m.reclaimable)}
+						Running the group or the pot?
+						<a href={resolve('/signin')} class={ui.link}>Sign in with email</a>.
+					{/if}
+				</p>
+				{#if error}<p class={ui.error} role="alert">{error}</p>{/if}
+				<div class="mt-auto flex flex-col items-center gap-2">
+					<button type="submit" class={ui.primary} disabled={busy || !chosen}>
+						{busy ? 'One moment…' : "That's me"}
+					</button>
+					<button
+						type="button"
+						class={[ui.link, 'text-sm']}
+						onclick={() => ((returning = false), (chosen = null), (error = null))}
+					>
+						I'm new here
+					</button>
+				</div>
+			</form>
+		{/if}
 	</Screen>
 {/if}

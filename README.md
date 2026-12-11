@@ -37,7 +37,7 @@ pnpm install
 pnpm db:start             # local Supabase (database, auth, test mailbox)
 ```
 
-Then create `.env.development.local` with the `API_URL` and `PUBLISHABLE_KEY` that `pnpm db:start` prints:
+Then create `.env.local` with the `API_URL` and `PUBLISHABLE_KEY` that `pnpm db:start` prints:
 
 ```sh
 PUBLIC_SUPABASE_URL=http://127.0.0.1:54321

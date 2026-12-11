@@ -13,11 +13,11 @@
 	$effect(() => {
 		if (!auth.ready) return;
 		if (!auth.session) {
-			void goto(resolve('/'), { replaceState: true });
+			void goto(resolve('/'), { replace: true });
 		} else if (!group.loaded) {
 			if (!group.loading) void group.load();
 		} else if (!group.group) {
-			void goto(resolve('/'), { replaceState: true });
+			void goto(resolve('/'), { replace: true });
 		}
 	});
 </script>

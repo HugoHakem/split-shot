@@ -38,7 +38,7 @@
 		try {
 			await auth.verifySignInCode(email.trim(), token.trim());
 			await group.load();
-			await goto(resolve(group.group ? '/(app)/cup' : '/'), { replaceState: true });
+			await goto(resolve(group.group ? '/(app)/cup' : '/'), { replace: true });
 		} catch (e) {
 			error = errorMessage(e);
 		} finally {

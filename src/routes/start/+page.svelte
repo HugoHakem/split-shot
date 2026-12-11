@@ -25,7 +25,7 @@
 			});
 			if (rpcError) throw rpcError;
 			await group.load();
-			await goto(resolve('/(app)/cup'), { replaceState: true });
+			await goto(resolve('/(app)/cup'), { replace: true });
 		} catch (e) {
 			error = errorMessage(e);
 		} finally {
