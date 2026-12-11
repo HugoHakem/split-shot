@@ -80,6 +80,59 @@
 	--font-display: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif;
 }
 
+/*
+ * Squircle corners; pills stay fully round.
+ *   squircle      fields and buttons
+ *   squircle-box  notices and other plain boxes
+ *   squircle-lg   cards
+ * Browsers with corner-shape (Chromium 139+) draw the squircle natively, with a
+ * larger radius so it looks as round. Elsewhere, src/lib/squircle.ts clips
+ * squircle-box and squircle-lg to a squircle path; fields and buttons keep a
+ * plain rounded corner there, so their focus rings are never clipped.
+ */
+@utility squircle {
+	border-radius: 1rem;
+	@supports (corner-shape: squircle) {
+		border-radius: 1.75rem;
+		corner-shape: squircle;
+	}
+}
+
+@utility squircle-box {
+	border-radius: 1rem;
+	@supports (corner-shape: squircle) {
+		border-radius: 1.75rem;
+		corner-shape: squircle;
+	}
+}
+
+@utility squircle-lg {
+	border-radius: 1.5rem;
+	@supports (corner-shape: squircle) {
+		border-radius: 2.75rem;
+		corner-shape: squircle;
+	}
+}
+
+/* The fallback's border: the clip would cut the CSS one, so an SVG outline replaces it. */
+.squircle-fallback .squircle-outlined {
+	position: relative;
+	border-color: transparent;
+}
+
+.squircle-outlined > svg[data-squircle] {
+	position: absolute;
+	top: -1px;
+	left: -1px;
+	width: calc(100% + 2px);
+	height: calc(100% + 2px);
+	overflow: visible;
+	pointer-events: none;
+	fill: none;
+	stroke: var(--c-line);
+	stroke-width: 2px;
+}
+
 @layer base {
 	html,
 	body {

@@ -7,7 +7,7 @@ export const ui = {
 	link: 'inline-flex min-h-11 items-center font-semibold text-accent-text underline-offset-4 hover:underline',
 	label: 'text-[13px] font-semibold tracking-wide text-muted uppercase',
 	input:
-		'min-h-13 w-full rounded-2xl border border-line bg-surface px-4 text-base text-text placeholder:text-muted focus:border-accent focus:outline-none',
-	error: 'rounded-2xl bg-surface2 px-4 py-3 text-sm text-warn',
-	card: 'rounded-3xl border border-line bg-surface p-5'
+		'min-h-13 w-full squircle border border-line bg-surface px-4 text-base text-text placeholder:text-muted focus:border-accent focus:outline-none',
+	error: 'squircle-box bg-surface2 px-4 py-3 text-sm text-warn',
+	card: 'squircle-lg border border-line bg-surface p-5'
 } as const;

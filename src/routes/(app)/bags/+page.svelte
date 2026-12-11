@@ -150,7 +150,7 @@
 			/>
 
 			{#if confirming === bag.id}
-				<div class="flex flex-col gap-3 rounded-2xl bg-surface2 p-4">
+				<div class="flex flex-col gap-3 squircle-box bg-surface2 p-4">
 					<p class="text-sm leading-relaxed">
 						Is it empty? Its cost is then split by the shots each person logged, and the price per
 						shot is fixed.

@@ -136,7 +136,7 @@
 			</label>
 			<button
 				type="submit"
-				class="min-h-13 rounded-2xl border border-line px-4 font-semibold"
+				class="min-h-13 squircle border border-line px-4 font-semibold"
 				disabled={name.trim() === group.me?.display_name}
 			>
 				{nameSaved ? 'Saved' : 'Save'}

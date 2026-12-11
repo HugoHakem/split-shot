@@ -103,7 +103,7 @@
 	{#if error}<p class={ui.error} role="alert">{error}</p>{/if}
 
 	{#if group.isTreasurer && !group.group?.paypal_handle && !group.group?.pot_instructions}
-		<p class="rounded-2xl bg-surface2 px-4 py-3 text-sm leading-relaxed">
+		<p class="squircle-box bg-surface2 px-4 py-3 text-sm leading-relaxed">
 			<span class="font-semibold">Set up how people pay you</span>, at the bottom of this page, so
 			they know where to send their top-ups.
 		</p>
@@ -194,14 +194,14 @@
 								</label>
 								<button
 									type="button"
-									class="min-h-13 rounded-2xl border border-line px-3 text-sm font-semibold"
+									class="min-h-13 squircle border border-line px-3 text-sm font-semibold"
 									onclick={() => (paying = null)}
 								>
 									Cancel
 								</button>
 								<button
 									type="submit"
-									class="min-h-13 rounded-2xl bg-accent px-4 text-sm font-semibold text-on-accent"
+									class="min-h-13 squircle bg-accent px-4 text-sm font-semibold text-on-accent"
 									disabled={busy}
 								>
 									Paid
@@ -292,7 +292,7 @@
 				</label>
 				<button
 					type="submit"
-					class="min-h-13 rounded-2xl border border-line px-4 font-semibold"
+					class="min-h-13 squircle border border-line px-4 font-semibold"
 					disabled={busy || !successor}
 				>
 					Hand over

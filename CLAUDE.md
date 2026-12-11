@@ -52,6 +52,7 @@ Tokens are `--c-*` custom properties in `src/routes/layout.css` (dark default, l
 - Never hard-code hex colours in markup or inline styles: use the Tailwind token classes or `var(--c-*)`. (Exception: the fixed coffee/crema colours inside the Cup illustration.)
 - Fonts (self-hosted via Fontsource): **Bricolage Grotesque** (`font-display`, big numbers and headings), **Inter** (body).
 - Animations must respect `prefers-reduced-motion`. Touch targets ≥ 44 px.
+- Corners: cards use `squircle-lg`, notices and other plain boxes `squircle-box`, fields and buttons `squircle`; never `rounded-2xl`/`rounded-3xl`. Native `corner-shape: squircle` where supported; elsewhere `src/lib/squircle.ts` clips `squircle-lg`/`squircle-box` to a squircle path (fields and buttons stay rounded there so focus rings aren't clipped). Pills and chips stay `rounded-full`.
 - Reference designs: Claude Design canvas "Coffee split app screens" (pages *v2 · Crema* and *v3 · Pot & motion*).
 
 ## Data and money rules

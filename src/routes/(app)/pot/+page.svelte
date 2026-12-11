@@ -144,7 +144,7 @@
 				PayPal opens with the amount filled in. Your top-up counts once {treasurerName} confirms it arrived.
 			</p>
 		{:else}
-			<div class="rounded-2xl bg-surface2 p-4 text-sm leading-relaxed">
+			<div class="squircle-box bg-surface2 p-4 text-sm leading-relaxed">
 				<p class="font-semibold">How to pay</p>
 				<p class="mt-1 whitespace-pre-line text-muted">
 					{group.group?.pot_instructions ||
@@ -154,7 +154,9 @@
 		{/if}
 
 		{#if error}<p class={ui.error} role="alert">{error}</p>{/if}
-		{#if notice}<p class="rounded-2xl bg-surface2 px-4 py-3 text-sm" role="status">{notice}</p>{/if}
+		{#if notice}<p class="squircle-box bg-surface2 px-4 py-3 text-sm" role="status">
+				{notice}
+			</p>{/if}
 
 		<button type="button" class={ui.primary} disabled={busy || !chosen} onclick={topUp}>
 			{#if paypalHandle}

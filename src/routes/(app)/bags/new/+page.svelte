@@ -182,7 +182,7 @@
 		<legend class={[ui.label, 'mb-2']}>Paid with</legend>
 		<label
 			class={[
-				'flex min-h-14 items-center gap-3 rounded-2xl border px-4',
+				'flex min-h-14 items-center gap-3 squircle border px-4',
 				fromPot ? 'border-accent bg-surface2' : 'border-line',
 				!group.isTreasurer && 'opacity-50'
 			]}
@@ -206,7 +206,7 @@
 		</label>
 		<label
 			class={[
-				'flex min-h-14 items-center gap-3 rounded-2xl border px-4',
+				'flex min-h-14 items-center gap-3 squircle border px-4',
 				!fromPot ? 'border-accent bg-surface2' : 'border-line'
 			]}
 		>

@@ -185,7 +185,7 @@
 					{#each members as member (member.participant_id)}
 						<label
 							class={[
-								'flex min-h-14 items-center gap-3 rounded-2xl border px-4',
+								'flex min-h-14 items-center gap-3 squircle border px-4',
 								chosen === member.participant_id ? 'border-accent bg-surface2' : 'border-line',
 								!member.reclaimable && 'opacity-50'
 							]}
