@@ -1,33 +1,22 @@
-import { createServerClient, parseCookieHeader } from '@supabase/ssr'
-import { createClient } from '@supabase/supabase-js'
-import type { AstroCookies } from 'astro'
+import { createClient } from '@supabase/supabase-js';
+import { PUBLIC_SUPABASE_PUBLISHABLE_KEY, PUBLIC_SUPABASE_URL } from '$app/env/public';
 
-export function createSupabaseAdminClient() {
-  const serviceKey = import.meta.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!serviceKey) throw new Error('SUPABASE_SERVICE_ROLE_KEY is not set — required for DEV_BYPASS_AUTH')
-  return createClient(
-    import.meta.env.PUBLIC_SUPABASE_URL,
-    serviceKey,
-    { auth: { autoRefreshToken: false, persistSession: false } }
-  )
-}
+const url = PUBLIC_SUPABASE_URL;
+const key = PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
-export function createSupabaseServerClient(request: Request, cookies: AstroCookies) {
-  return createServerClient(
-    import.meta.env.PUBLIC_SUPABASE_URL,
-    import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY,
-    {
-      cookies: {
-        getAll() {
-          return parseCookieHeader(request.headers.get('Cookie') ?? '')
-            .filter((c): c is { name: string; value: string } => c.value !== undefined)
-        },
-        setAll(cookiesToSet: { name: string; value: string; options: Record<string, unknown> }[]) {
-          cookiesToSet.forEach(({ name, value, options }) => {
-            cookies.set(name, value, options as Parameters<AstroCookies['set']>[2])
-          })
-        },
-      },
-    }
-  )
-}
+/** True when the Supabase settings are present (see .env.example). */
+export const supabaseConfigured = Boolean(url && key);
+
+/**
+ * The single browser client. Sessions persist in local storage so people stay
+ * signed in between visits; row-level security in the database decides what
+ * each user can read and write.
+ */
+export const supabase = createClient(url || 'http://localhost:54321', key || 'missing-key', {
+	auth: {
+		persistSession: true,
+		autoRefreshToken: true,
+		detectSessionInUrl: true,
+		flowType: 'pkce'
+	}
+});

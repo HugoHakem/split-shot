@@ -1,33 +1,36 @@
-# build output
-public/
-dist/
-
-# generated types
-.astro/
-
 # dependencies
 node_modules/
 
-# logs
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
+# SvelteKit / Vite output
+/.svelte-kit
+/build
+.output
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
 
-# environment variables
+# Netlify
+.netlify
+
+# env
 .env
-.env.production
-.direnv
+.env.*
+!.env.example
+!.env.test
 
-# macOS-specific files
+# tests
+test-results
+playwright-report
+coverage
+
+# logs
+*.log
+
+# OS / editors
 .DS_Store
-
-# jetbrains setting folder
+Thumbs.db
 .idea/
+.direnv
 
 # local claude
 .claude/settings.local.json
 .claude/skills
-
-# Local Netlify folder
-.netlify

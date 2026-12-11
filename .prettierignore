@@ -1,0 +1,18 @@
+# Package Managers
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+bun.lock
+bun.lockb
+
+# Miscellaneous
+/static/
+
+# Not formatted by Prettier: hand-written docs and tool config
+docs/
+.claude/
+CLAUDE.md
+skills-lock.json
+.nix/
+.vscode/
+supabase/.temp/

@@ -1,0 +1,104 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/bricolage-grotesque';
+
+/*
+ * Crema design tokens.
+ * Raw values live in --c-* custom properties so the theme can switch at runtime
+ * (system preference, or data-theme="light" | "dark" on <html>).
+ * Tailwind utilities (bg-bg, text-muted, …) map onto them through @theme inline.
+ * In inline styles, always use var(--c-*) rather than a hex value.
+ */
+:root {
+	--c-bg: #17100c;
+	--c-surface: #231812;
+	--c-surface2: #2a1d16;
+	--c-line: #3a2a20;
+	--c-text: #f6e7d2;
+	--c-muted: #b9a797;
+	--c-accent: #e9b97a;
+	--c-accent-text: #e9b97a;
+	--c-on-accent: #17100c;
+	--c-porcelain: #f6e7d2;
+	--c-saucer: #2a1d16;
+	--c-warn: #f0a35e;
+	--c-dim: rgb(11 8 6 / 0.72);
+	color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+	:root:not([data-theme='dark']) {
+		--c-bg: #f7f0e7;
+		--c-surface: #efe4d6;
+		--c-surface2: #e6d7c4;
+		--c-line: #d6c3ad;
+		--c-text: #24170f;
+		--c-muted: #6b5646;
+		--c-accent: #d99a55;
+		--c-accent-text: #9a5520;
+		--c-on-accent: #24170f;
+		--c-porcelain: #ffffff;
+		--c-saucer: #e6d7c4;
+		--c-warn: #9a4a12;
+		--c-dim: rgb(36 23 15 / 0.45);
+		color-scheme: light;
+	}
+}
+
+:root[data-theme='light'] {
+	--c-bg: #f7f0e7;
+	--c-surface: #efe4d6;
+	--c-surface2: #e6d7c4;
+	--c-line: #d6c3ad;
+	--c-text: #24170f;
+	--c-muted: #6b5646;
+	--c-accent: #d99a55;
+	--c-accent-text: #9a5520;
+	--c-on-accent: #24170f;
+	--c-porcelain: #ffffff;
+	--c-saucer: #e6d7c4;
+	--c-warn: #9a4a12;
+	--c-dim: rgb(36 23 15 / 0.45);
+	color-scheme: light;
+}
+
+@theme inline {
+	--color-bg: var(--c-bg);
+	--color-surface: var(--c-surface);
+	--color-surface2: var(--c-surface2);
+	--color-line: var(--c-line);
+	--color-text: var(--c-text);
+	--color-muted: var(--c-muted);
+	--color-accent: var(--c-accent);
+	--color-accent-text: var(--c-accent-text);
+	--color-on-accent: var(--c-on-accent);
+	--color-porcelain: var(--c-porcelain);
+	--color-saucer: var(--c-saucer);
+	--color-warn: var(--c-warn);
+
+	--font-sans: 'Inter Variable', system-ui, sans-serif;
+	--font-display: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif;
+}
+
+@layer base {
+	html,
+	body {
+		background: var(--c-bg);
+		color: var(--c-text);
+		font-family: var(--font-sans);
+		-webkit-tap-highlight-color: transparent;
+	}
+
+	body {
+		min-height: 100dvh;
+	}
+
+	button {
+		cursor: pointer;
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--c-accent);
+		outline-offset: 2px;
+	}
+}

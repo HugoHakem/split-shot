@@ -1,107 +1,68 @@
-# CoffeeCounter — CLAUDE.md
+# Split Shot — CLAUDE.md
 
-Mobile-first Astro SSR app for scientists to track shared coffee consumption, vote on beans, and split costs.
+Open-source, mobile-first app for a lab's shared coffee: log shots, top up a pot run by a treasurer, split each bag of beans fairly. This is the v2 rewrite (branch `v2`); the old Astro app is tagged `v1-astro`.
 
-## Tech Stack
+**The plan is the source of truth for scope and decisions:** `docs/REWRITE_PLAN.md`. Brainstorm notes: `docs/brainstorm-2026-12.md`.
 
-- **Astro** (`output: 'server'`) with Netlify adapter for SSR
-- **React** islands (`client:load`) for interactive components
-- **Tailwind CSS v4** via `@tailwindcss/vite` — no `tailwind.config.js`, configure in CSS
-- **Supabase** for PostgreSQL database + Magic Link email auth
-- **pnpm** as package manager
+## Stack
 
-## Project Structure
+- **SvelteKit 3 + Svelte 5 (runes only)**, built as a static SPA with `@sveltejs/adapter-static` (`fallback: '200.html'`). Root layout sets `ssr = false`; only the landing page (`src/routes/+page.ts`) is prerendered.
+- **PWA** via `@vite-pwa/sveltekit` 2 (`withPwa` wraps the SvelteKit plugin in `vite.config.ts`).
+- **Tailwind CSS 4** via `@tailwindcss/vite`; tokens in `src/routes/layout.css`.
+- **Supabase** (Postgres + RLS + auth) through `@supabase/supabase-js` in the browser. No server code of our own.
+- **pnpm**, Node ≥ 22.17. Netlify config in `netlify.toml`.
+
+## SvelteKit 3 specifics (differs from older docs)
+
+- Config lives in `vite.config.ts` (no `svelte.config.js`).
+- Import app code with `#lib/...` **including the file extension**: `import { auth } from '#lib/session.svelte.js'`.
+- Environment variables are declared in `src/env.ts` with `defineEnvVars` and imported from `$app/env/public`. `$env/*` and `$app/environment` are deprecated.
+- Internal links and `goto` must use `resolve()` from `$app/paths` with a route ID, e.g. `resolve('/(app)/cup')` (enforced by eslint).
+- Use the Svelte MCP server (`svelte-autofixer`, docs) for any Svelte code.
+
+## Structure
 
 ```
 src/
-  components/       # React islands
-  layouts/          # Layout.astro — shell with top bar + bottom nav
+  env.ts                 # declared env vars (PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_PUBLISHABLE_KEY)
   lib/
-    supabase.ts     # Server-side Supabase client (cookie-based, @supabase/ssr)
-    supabase.client.ts  # Browser Supabase singleton
-  middleware.ts     # Attaches session/user/supabase to Astro.locals
-  pages/
-    index.astro     # Home — log coffee + activity feed
-    beans.astro     # Bean library — cards with star voting + add modal
-    leaderboard.astro  # Rankings + cost split
-    profile.astro   # User stats + sign out
-    auth/
-      signin.astro    # Email form — validates @ebi.ac.uk, sends magic link
-      verify.astro    # "Check your inbox" screen + Resend option
-      callback.astro  # Exchanges PKCE code for session (exchangeCodeForSession)
-      signout.astro   # Clears session, redirects to /
-    api/            # REST endpoints (auth-gated)
-  styles/global.css # Design system: tokens, animations, component styles
-  types.ts          # Shared TypeScript interfaces
-supabase/
-  migrations/001_initial.sql  # Full schema + RLS + auto-profile trigger
+    supabase.ts          # browser Supabase client
+    session.svelte.ts    # reactive auth state (auth.session, auth.ready)
+    components/          # Cup (animated pour), TabBar
+  routes/
+    +page.svelte         # landing (prerendered)
+    (app)/               # signed-in shell: header + tab bar
+      cup/ bags/ league/
+    join/[code]/         # invite link
+static/                  # icon.svg (placeholder), _redirects (SPA fallback)
+supabase/                # migrations (v2 starts from a single 0001_init.sql)
 ```
 
-## Auth Flow
+## Design system — "Crema"
 
-Passwordless Magic Link via Supabase, restricted to `@ebi.ac.uk` domain:
+Tokens are `--c-*` custom properties in `src/routes/layout.css` (dark default, light via `prefers-color-scheme` or `data-theme`), mapped to Tailwind colours (`bg-bg`, `bg-surface`, `bg-surface2`, `border-line`, `text-text`, `text-muted`, `bg-accent`, `text-accent-text`, `text-on-accent`, `bg-porcelain`, `bg-saucer`, `text-warn`).
 
-1. `POST /auth/signin` — validates email domain server-side, calls `signInWithOtp`, sets `otp_pending` cookie (55 min), redirects to `/auth/verify`
-2. User clicks link in email → Supabase redirects to `GET /auth/callback?code=...`
-3. `/auth/callback` calls `exchangeCodeForSession(code)` (PKCE), clears `otp_pending` cookie, redirects to `/`
-4. Middleware runs on every request: reads session cookie, populates `Astro.locals`
+- Never hard-code hex colours in markup or inline styles: use the Tailwind token classes or `var(--c-*)`. (Exception: the fixed coffee/crema colours inside the Cup illustration.)
+- Fonts (self-hosted via Fontsource): **Bricolage Grotesque** (`font-display`, big numbers and headings), **Inter** (body).
+- Animations must respect `prefers-reduced-motion`. Touch targets ≥ 44 px.
+- Reference designs: Claude Design canvas "Coffee split app screens" (pages *v2 · Crema* and *v3 · Pot & motion*).
 
-**Rate-limit guard:** if `otp_pending` cookie matches the submitted email, the sign-in page skips re-sending and shows the verify screen immediately. A "Resend" button posts `force=1` to bypass this.
+## Data and money rules
 
-**Session persistence:** access token (1 h) + refresh token (60 days), both as `httpOnly` cookies. The middleware refreshes silently on each request — users rarely need to re-authenticate.
+- Balances are always derived from the ledger, never stored; corrections are reversing entries.
+- Shots: single = 1 unit, double = 2 units; milk is a flag.
+- Money follows Spliit's model: entries with a payer and a split by shares; the pot is a participant. Details in the plan, §4.
 
-Access in `.astro` files: `const { session, user, supabase } = Astro.locals`
-
-## Database
-
-Tables: `profiles`, `bean_bags`, `coffee_logs`, `bean_votes`
-
-All tables have RLS enabled. Reads are public; writes require `auth.uid()`.
-A trigger auto-creates a `profiles` row on sign-up, using the email local-part as the default username (e.g. `hakem` from `hakem@ebi.ac.uk`).
-
-Cost split formula: `user_cups / total_cups × total_bean_spend`
-
-## Design System — "Dark Espresso Lab"
-
-Defined in `src/styles/global.css` using Tailwind v4 `@theme {}`.
-
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--color-bg` | `#0A0705` | Page background |
-| `--color-surface` | `#160E08` | Cards |
-| `--color-surface2` | `#211408` | Elevated surfaces / modals |
-| `--color-accent` | `#C47820` | Primary amber accent |
-| `--color-cream` | `#F0DCC8` | Primary text |
-| `--color-cream2` | `#B89070` | Secondary text |
-| `--color-cream3` | `#7A5A3A` | Muted text / labels |
-| `--color-border` | `#422610` | Borders |
-
-**Fonts:** `Fraunces` (display headings) · `Outfit` (body) · `IBM Plex Mono` (data/numbers)
-
-**Key CSS classes:** `.coffee-btn`, `.modal-backdrop`, `.modal-sheet`, `.toast`, `.bottom-nav`, `.nav-item`, `.skeleton`, `.animate-fade-up`, `.animate-scale-in`, `.animate-slide-up`
-
-## API Routes
-
-All routes live under `src/pages/api/` and use `Astro.locals.session` for auth.
-
-| Route | Method | Body |
-|-------|--------|------|
-| `/api/coffee/log` | POST | — |
-| `/api/beans/add` | POST | `{ name, roaster?, origin?, weight_grams, price_cents, notes? }` |
-| `/api/beans/vote` | POST | `{ bean_bag_id, rating }` (1–5, upserts) |
-
-## Dev Commands
+## Commands
 
 ```bash
-pnpm dev       # local dev server
-pnpm build     # SSR build → dist/
-pnpm preview   # preview the build
+pnpm dev        # dev server
+pnpm check      # svelte-check (types)
+pnpm lint       # prettier --check + eslint
+pnpm format     # prettier --write (docs/, .claude/, CLAUDE.md are ignored)
+pnpm test       # vitest
+pnpm build      # static build → build/
+pnpm preview    # serve the build
 ```
 
-## Supabase Setup Checklist
-
-1. ~~Run `supabase/migrations/001_initial.sql`~~ — already applied via MCP
-2. In Supabase Dashboard → **Authentication → Providers → Email**: enable Email provider + Confirm email
-3. No GitHub OAuth app needed — magic link only
-4. Env vars in `.env`: `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-5. For Netlify: add the same env vars in Site settings + add `https://<your-app>.netlify.app/auth/callback` to Supabase → Authentication → URL Configuration → Redirect URLs
+Run `pnpm check && pnpm lint && pnpm test && pnpm build` before committing.

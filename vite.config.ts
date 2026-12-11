@@ -1,0 +1,54 @@
+import tailwindcss from '@tailwindcss/vite';
+import { withPwa } from '@vite-pwa/sveltekit';
+import adapter from '@sveltejs/adapter-static';
+import { defineConfig } from 'vitest/config';
+
+// Static single-page app: every route is rendered in the browser. `200.html` is the
+// fallback page that Netlify serves for any path (see static/_redirects).
+const FALLBACK = '200.html';
+
+export default defineConfig({
+	plugins: [
+		tailwindcss(),
+		withPwa(
+			{
+				compilerOptions: {
+					// Force runes mode for the project, except for libraries. Can be removed in svelte 6.
+					runes: ({ filename }) =>
+						filename.split(/[/\\]/).includes('node_modules') ? undefined : true
+				},
+				adapter: adapter({ fallback: FALLBACK })
+			},
+			{
+				strategies: 'generateSW',
+				registerType: 'autoUpdate',
+				kit: { spa: true, adapterFallback: FALLBACK },
+				manifest: {
+					name: 'Split Shot',
+					short_name: 'Split Shot',
+					description: 'Share a lab coffee pot: log shots, top up the pot, split each bag fairly.',
+					theme_color: '#17100C',
+					background_color: '#17100C',
+					display: 'standalone',
+					start_url: '/',
+					scope: '/',
+					icons: [
+						{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+						{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' }
+					]
+				},
+				generateSW: {
+					globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
+					// Never cache Supabase API calls: balances must always be fresh.
+					navigateFallbackDenylist: [/^\/auth\//]
+				}
+			}
+		)
+	],
+	test: {
+		expect: { requireAssertions: true },
+		include: ['src/**/*.{test,spec}.{js,ts}', 'supabase/tests/**/*.test.ts'],
+		exclude: ['src/**/*.svelte.{test,spec}.{js,ts}', '**/*.e2e.ts'],
+		environment: 'node'
+	}
+});
