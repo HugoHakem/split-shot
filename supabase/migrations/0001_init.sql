@@ -41,7 +41,7 @@ revoke all on schema internal from public;
 
 -- Deployment-wide settings (one row). Set during setup, e.g.
 --   update public.settings set group_creation = 'allowlist',
---     group_creation_allowlist = '{ebi.ac.uk}';
+--     group_creation_allowlist = '{example.org}';
 create table public.settings (
   id boolean primary key default true check (id),
   -- open: anyone can create a group; allowlist: only signed-in users whose email

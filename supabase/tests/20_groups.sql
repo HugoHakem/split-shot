@@ -6,25 +6,25 @@ select plan(17);
 create temp table ids (name text primary key, id uuid);
 grant all on ids to authenticated;
 insert into ids values
-  ('owner', tests.create_user('owner@ebi.ac.uk')),
+  ('owner', tests.create_user('owner@example.org')),
   ('guest', tests.create_user(null, true)),
   ('other', tests.create_user('someone@gmail.com')),
-  ('unconfirmed', tests.create_user('claims@ebi.ac.uk', false, false));
+  ('unconfirmed', tests.create_user('claims@example.org', false, false));
 
 -- Group creation follows the deployment setting.
 update public.settings set group_creation = 'closed';
-select tests.login((select id from ids where name = 'owner'), 'owner@ebi.ac.uk');
+select tests.login((select id from ids where name = 'owner'), 'owner@example.org');
 select throws_ok($$ select public.create_group('Lab', 'Owner') $$, '42501', null, 'closed: nobody creates groups');
 
 select tests.logout();
-update public.settings set group_creation = 'allowlist', group_creation_allowlist = '{ebi.ac.uk}';
+update public.settings set group_creation = 'allowlist', group_creation_allowlist = '{example.org}';
 select tests.login((select id from ids where name = 'other'), 'someone@gmail.com');
 select throws_ok($$ select public.create_group('Lab', 'Other') $$, '42501', null, 'allowlist: other domains are refused');
 select tests.login((select id from ids where name = 'guest'));
 select throws_ok($$ select public.create_group('Lab', 'Guest') $$, '42501', null, 'allowlist: anonymous users are refused');
-select tests.login((select id from ids where name = 'unconfirmed'), 'claims@ebi.ac.uk');
+select tests.login((select id from ids where name = 'unconfirmed'), 'claims@example.org');
 select throws_ok($$ select public.create_group('Lab', 'Claimer') $$, '42501', null, 'allowlist: an unconfirmed email does not count');
-select tests.login((select id from ids where name = 'owner'), 'owner@ebi.ac.uk');
+select tests.login((select id from ids where name = 'owner'), 'owner@example.org');
 select lives_ok($$ select public.create_group('Lab 3', 'Owner') $$, 'allowlist: a listed domain can create a group');
 select throws_ok($$ select public.create_group('Second', 'Owner') $$, '23505', null, 'one group at a time');
 

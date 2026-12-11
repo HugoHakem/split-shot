@@ -118,7 +118,7 @@
 - **No access without an invite**: RLS gives a user with no membership nothing to read or write. Invite codes can be refreshed.
 - **Group creation**, per deployment (`GROUP_CREATION`):
   - `open`: anyone can create a group.
-  - `allowlist`: only users whose linked email matches `GROUP_CREATION_ALLOWLIST` (emails or domains, e.g. `ebi.ac.uk`).
+  - `allowlist`: only users whose linked email matches `GROUP_CREATION_ALLOWLIST` (emails or domains, e.g. `example.org`).
   - `closed`: no new groups.
   - Enforced in the `create_group` database function, not only in the UI.
 - **Abuse**: if anonymous sign-ups are abused, enable Supabase's CAPTCHA protection (Turnstile) in the dashboard.
