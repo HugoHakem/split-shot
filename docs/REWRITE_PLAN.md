@@ -1,0 +1,175 @@
+# Split Shot (CoffeeCounter v2) — Rewrite Plan
+
+> Status: draft, updated 2026-12-11. Sources: brainstorm transcript (`docs/brainstorm-2026-12.md`), the Claude Design canvas "Coffee split app screens" (pages **v2 · Crema** and **v3 · Pot & motion**), and a review of [Spliit](https://github.com/spliit-app/spliit) (MIT), an open-source Splitwise alternative.
+
+## 1. Goals
+
+- Feel like an app, not a website: instant tab switches, installable to the home screen, works on flaky lab Wi-Fi.
+- Logging a shot takes one tap from the home screen (two if switching Single/Double/Milk).
+- Joining takes seconds: open the invite link, pick your name, tap the cup. No email required.
+- Money is simple for a lab: a **shared pot run by a treasurer**, topped up by members, with exact per-bag costs.
+- More personality: Crema look, pour / latte-art animations, a League with awards.
+- **Open source and self-hostable**: any lab can deploy its own copy on its own Supabase project.
+
+## 2. Decisions so far
+
+| Topic | Decision |
+|---|---|
+| Repository | Start a **new public repo** for v2 (MIT license). This repo stays private as the archive. |
+| Framework | **SvelteKit static SPA** (Svelte 5 runes) + PWA. Confirm the current SvelteKit major at scaffold time. |
+| Backend | **Supabase** (Postgres, RLS, auth). |
+| Hosting | **Netlify** (static deploy), with a "Deploy to Netlify" button for self-hosters. |
+| Database setup | One fresh **`0001_init.sql`** for v2; numbered migrations only after launch. |
+| Auth | **Anonymous sign-in via invite link**; adding an email is optional (keeps your account across devices). No email-domain rule. |
+| Group creation | Deployment setting **`GROUP_CREATION`** = `open` / `allowlist` / `closed`. |
+| Units | Shots: **single = 1 unit, double = 2 units**. Optional **milk** flag per log. |
+| Money model | Spliit-style **entries**: every money event has a payer and a split by shares. Bags are split by shot units once finished; a **live estimate** is shown before that. |
+| Ledger | Entries and logs are never edited; corrections are reversing entries; balances are **derived in the database**, never stored. |
+| Pot | A **pot** is a participant in the ledger. A **treasurer** (transferable role) buys bags from it. Members can still buy a bag themselves. |
+| Payments | Pot payment method: **PayPal** (default, PayPal.me link with amount filled in) or **Other** (free-text instructions). Top-ups are **pending until the treasurer confirms**. No PayPal API. |
+| Leavers | Leaving mid-bag: pay units × current estimate; that share is frozen. Leftover credit is refunded Pot → leaver. |
+| Cleanup | Group deletion with a **30-day restore window**, then purge. Anonymous users who never joined a group are deleted after ~7 days. |
+| Screens | **Cup / Bags / League** tabs; profile, group and payments behind the avatar; settle-up appears in context. |
+| Onboarding | Landing page, invite-link join, "Add to home screen" step, one-tap tutorial. |
+
+## 3. What carries over vs. what is rewritten
+
+**Carries over (as reference, adapted into the new repo):**
+- Security approach: group isolation in RLS, members only see their own group.
+- The rules encoded in migrations `001`–`010`: invite join and refresh, leave / kick / transfer ownership, finish / reopen / deactivate bag, same-day undo, settlement reversal, audit trail. These are rewritten into the single `0001_init.sql` (§4.1), not copied file by file.
+- `src/lib/balances.ts` logic (largest-remainder cent allocation) and `tests/balances.test.ts` cases, ported to SQL with the TS version kept for tests.
+- `tests-db/` integration-test approach (`pnpm test:db` against local Supabase).
+
+**Rewritten:**
+- All pages and React islands → Svelte components.
+- `src/pages/api/*` (Astro endpoints) → Postgres functions (RPC) or RLS-guarded inserts called from the client.
+- Auth: server cookie flow (`@supabase/ssr`, middleware, `otp_pending` cookie, magic link) → client-side anonymous sign-in, with optional email linking.
+- Design system: Dark Espresso Lab tokens → Crema tokens (dark + light).
+
+## 4. Data model
+
+### 4.1 One setup file
+- The app is not in production, so v2 starts from a single, readable `supabase/migrations/0001_init.sql`, organized by section (tables, RLS, functions, triggers, scheduled jobs).
+- Reset the current dev Supabase project (or create a new one) so it matches.
+- **After launch**, every schema change is a new numbered migration (`0002_…`): deployed databases (yours and self-hosters') hold real data and have already run `0001`.
+
+### 4.2 Groups, members, roles
+- `groups`: `name`, `invite_code`, `treasurer_id`, `pot_method ('paypal'|'other')`, `paypal_handle`, `pot_instructions`, `grams_per_unit` (default 8), `currency` (GBP), `deleted_at`.
+- `group_members`: `group_id`, `user_id`, `display_name`, `role ('owner'|'member')`, `joined_at`, `left_at`.
+- Treasurer is a column on the group, transferable by the owner or the current treasurer.
+
+### 4.3 Participants and the pot
+- `participants`: one row per member **and one row per group for the pot** (`kind 'member'|'pot'`, `user_id` null for the pot). All money references point at participants, so the pot needs no special cases.
+
+### 4.4 Coffee logs
+- `coffee_logs`: `group_id`, `participant_id`, `bean_bag_id`, `units smallint check (units in (1,2))`, `milk boolean`, `logged_at`, `voided_at`.
+- Same-day undo voids the latest log.
+
+### 4.5 Bags
+- `bean_bags`: name, roaster, origin, `weight_grams`, `price_cents`, `opened_at`, `finished_at`, `voided_at`, `entry_id` (the money entry that paid for it).
+- Ratings and tasting notes: `bean_votes` (rating 1–5) + `bean_notes` (chips).
+
+### 4.6 Money entries (Spliit-style)
+- `entries`: `group_id`, `kind ('bag'|'top_up'|'refund'|'leaver_settlement'|'transfer')`, `paid_by` (participant), `amount_cents`, `status ('pending'|'confirmed'|'rejected')`, `confirmed_by`, `confirmed_at`, `reverses_entry_id`, `note`, `created_at`.
+- `entry_shares`: `entry_id`, `participant_id`, `shares` — who the entry is for, split by shares.
+- How each event maps:
+  - **Bag paid from the pot**: kind `bag`, paid by the pot. Shares = each member's units from that bag, filled in when the bag is finished.
+  - **Bag bought by a member**: same, paid by the member.
+  - **Top-up**: kind `top_up`, paid by the member, one share for the pot. `pending` until the treasurer confirms.
+  - **Refund / paying a member back**: kind `refund`, paid by the pot, one share for the member.
+  - **Leaver**: kind `leaver_settlement` at the estimate; when the bag is finished, the leaver's units are excluded from the split and the price is reduced by what they paid.
+- Only `confirmed`, non-reversed entries count in balances. `bag` entries confirm automatically.
+
+### 4.7 Balances in the database
+- `participant_balances(group_id)`: per participant, `paid − share`, from confirmed entries (largest-remainder rounding per entry, so totals always add up).
+- `open_bag_estimates(group_id)`: estimated cost per unit and each member's running estimate for open bags.
+- `pot_status(group_id)`: pot balance and "bags left" hint.
+- Member **credit** shown on the Cup screen = confirmed balance − running estimate on open bags.
+- Settle-up suggestions (rarely needed with a pot) use Spliit's **stable ordering**, so making one suggested payment doesn't reshuffle the others.
+- Port `balances.test.ts` cases to SQL tests; add pot, top-up, leaver and units cases. Check the old TODO bug ("paid £10, still shown −£5") is covered.
+
+### 4.8 League
+- `league(group_id, period)`: units per member, leader title, awards — **Most generous** (top-ups / bags bought), **Best taste** (highest-rated bags they bought; open question for pot-bought bags), **Early bird** (most first-shot-of-the-day logs). Monthly by default.
+
+### 4.9 Activity and export
+- `audit_events` (as today) feeds an **Activity** list in the avatar menu.
+- **CSV / JSON export** of entries and logs for the treasurer.
+
+### 4.10 Cleanup jobs (`pg_cron`)
+- Purge groups whose `deleted_at` is more than 30 days ago.
+- Delete anonymous users with no group membership after ~7 days.
+
+## 5. Auth and access
+
+- **Join**: invite link → silent anonymous sign-in → pick your display name → in the group.
+- **Optional email**: "Add your email to keep your history on a new phone" links an email to the same account (Supabase identity linking). Recommended for the treasurer.
+- **No access without an invite**: RLS gives a user with no membership nothing to read or write. Invite codes can be refreshed.
+- **Group creation**, per deployment (`GROUP_CREATION`):
+  - `open`: anyone can create a group.
+  - `allowlist`: only users whose linked email matches `GROUP_CREATION_ALLOWLIST` (emails or domains, e.g. `ebi.ac.uk`).
+  - `closed`: no new groups.
+  - Enforced in the `create_group` database function, not only in the UI.
+- **Abuse**: if anonymous sign-ups are abused, enable Supabase's CAPTCHA protection (Turnstile) in the dashboard.
+
+## 6. Screens
+
+| Screen | Contents |
+|---|---|
+| **Landing** (signed out) | One screen: what it is, sign in, "open your invite link". Prerendered. |
+| **Join** (`/join/:code`) | Group name, members, who runs the pot → Join → pick your name. |
+| **Install + tutorial** | "Add to home screen" (iOS instructions; Android install button), then "tap the cup". |
+| **Cup** (home) | Your credit, the animated cup, Single / Double / Milk, current bag. Low-credit banner → Top up. |
+| **Top up** (sheet) | £5 / £10 / £20. PayPal → opens `paypal.me/<handle>/<amount>GBP`, records a pending top-up. Other → treasurer's note + "I paid £__". |
+| **Bags** | Open bags with level gauge and "~N shots left", ratings, tasting notes; "Add bag" (from the pot / I bought it); finished bags. |
+| **Bag empty** | Final cost per unit vs. estimate, your share, the full split behind a link. |
+| **League** | Leader card with title, ranked bars, awards. |
+| **Avatar menu** | Profile, add email, group (invite, members, treasurer), activity, export, theme. |
+| **Treasurer** | Pot level, top-ups to confirm/reject, pay a member back, payment method, hand the pot over. |
+
+## 7. Look and motion
+
+- Crema palette (dark + light), Bricolage Grotesque for big numbers, Inter for body, as on the design canvas.
+- **Pour**: on tap, a stream spirals into the cup and the crema floods and settles; a double pours longer.
+- **Milk**: latte art (heart first; rosetta later) drawn on the crema.
+- **Bag gauge**: level drops as units are logged.
+- SVG + CSS / Web Animations. No WebGL. ≤ ~1.2 s, interruptible on rapid taps, off under `prefers-reduced-motion`. `navigator.vibrate` where supported.
+
+## 8. Open source and self-hosting
+
+- **License**: MIT.
+- **README**: what it is, features, screenshots, run locally, deploy your own, configuration reference, contributing.
+- **Deploy your own** (documented step by step):
+  1. Create a Supabase project; apply `supabase/migrations` (`supabase db push`, or paste `0001_init.sql` in the SQL editor).
+  2. Enable anonymous sign-ins (and email, if wanted) in Supabase Auth settings; add the site URL to redirect URLs.
+  3. "Deploy to Netlify" button; set `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `GROUP_CREATION` (+ allowlist).
+  4. Note: free Supabase projects pause after ~1 week of inactivity (restorable, no data loss); document an optional weekly keep-alive GitHub Action.
+- **`.env.example`** listing every variable with a comment.
+- **Build-time config**: a static SPA bakes env vars in at build time; self-hosters change them in Netlify and redeploy. Server-enforced settings (`GROUP_CREATION`) also live in the database (a `settings` table set during setup), since the client can't be trusted to enforce them.
+
+## 9. Project setup and quality
+
+- **CI** (GitHub Actions, read-only permissions): type check (`svelte-check`), lint, format check, unit tests.
+- **Database tests**: local Supabase via CLI + Docker, run in CI.
+- **End-to-end tests** (Playwright, phone viewport): join via invite, log shots, top up + confirm, finish a bag, leave a group, PWA installability.
+- **Dependabot** for npm and GitHub Actions.
+- Optional, off by default: privacy-friendly analytics (Plausible/Umami), never sending group IDs.
+
+## 10. Phases
+
+1. **New repo + setup**: SvelteKit static + PWA, MIT license, README skeleton, `.env.example`, CI, Dependabot, Netlify deploy.
+2. **Schema**: `0001_init.sql` (§4), SQL balance functions + tests, cleanup jobs. Reset the dev Supabase project.
+3. **Auth + join**: anonymous sign-in, invite join, display name, optional email linking, `GROUP_CREATION`.
+4. **Cup + Bags**: logging with units/milk, undo, add/finish/reopen/rate bags, estimates.
+5. **Pot**: top-up sheet, treasurer queue, pot status, refunds, treasurer handover.
+6. **League, Bag empty, leavers, activity, export.**
+7. **Onboarding**: landing, install step, tutorial.
+8. **Motion polish**: pour, latte art, gauge, haptics.
+9. **Launch**: self-hosting guide, end-to-end tests green, production Supabase settings, first public release.
+
+## 11. Open questions
+
+- **Milk**: just a flag, or a shared purchase (an entry like a bag)?
+- **Best taste** award with pot-bought bags: who gets credit?
+- **Currency**: GBP only, or a per-group setting (cheap to add now)?
+- **Leftover credit on leave**: automatic refund request, or treasurer decides?
+- **Translations**: English only for now?
