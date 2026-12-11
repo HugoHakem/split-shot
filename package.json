@@ -18,7 +18,11 @@
 		"format": "prettier --write .",
 		"test": "vitest --run --passWithNoTests",
 		"test:watch": "vitest",
-		"test:e2e": "playwright test"
+		"test:e2e": "playwright test",
+		"db:start": "supabase start -x realtime,storage-api,imgproxy,edge-runtime,logflare,vector,supavisor",
+		"db:stop": "supabase stop",
+		"db:reset": "supabase db reset",
+		"test:db": "supabase test db"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
@@ -37,6 +41,7 @@
 		"prettier": "^3.10.1",
 		"prettier-plugin-svelte": "^4.1.1",
 		"prettier-plugin-tailwindcss": "^0.8.1",
+		"supabase": "3.6.0",
 		"svelte": "^5.57.3",
 		"svelte-check": "^4.7.8",
 		"tailwindcss": "^4.3.5",

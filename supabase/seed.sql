@@ -1,0 +1,2 @@
+-- Local development seed data (runs after migrations on `pnpm db:reset`).
+-- Intentionally empty for now: create a group from the app to get started.

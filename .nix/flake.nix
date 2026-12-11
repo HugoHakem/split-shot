@@ -34,7 +34,8 @@
         packages = (with pkgs; [
           pnpm
           nodejs_22
-          supabase-cli
+          colima
+          docker-client
           # e.g, package-name
         ]);
         

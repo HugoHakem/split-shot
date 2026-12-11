@@ -16,3 +16,4 @@ skills-lock.json
 .nix/
 .vscode/
 supabase/.temp/
+supabase/config.jsonc

@@ -1,0 +1,1168 @@
+-- Split Shot — database setup (v2).
+--
+-- One readable file for a fresh project. After the first release, every schema
+-- change goes into a new numbered migration (0002_…), never into this file.
+--
+-- Principles
+--   * Each person belongs to at most one group at a time.
+--   * Tables are READ-ONLY for users (row-level security scopes reads to their
+--     own group). Every change goes through a `security definer` function below,
+--     which checks permissions and writes the audit trail.
+--   * Money follows an expense-sharing model (as in Spliit): an *entry* has a
+--     payer and is split over participants by *shares*. The group's pot is a
+--     participant like any member. Balances are always computed, never stored.
+--   * Amounts are integer cents.
+--
+-- Sections
+--   1. Extensions and schemas
+--   2. Tables
+--   3. Internal helpers (not exposed through the API)
+--   4. Row-level security (read access)
+--   5. Group functions
+--   6. Pot and payment functions
+--   7. Bag functions
+--   8. Coffee functions
+--   9. Read functions (balances, pot, invite preview)
+--  10. Scheduled cleanup jobs
+
+-- ───────────────────────────────────────────────────────────────────────────
+-- 1. Extensions and schemas
+-- ───────────────────────────────────────────────────────────────────────────
+
+create extension if not exists pg_cron;
+
+-- Helpers that must not be callable through the API.
+create schema if not exists internal;
+revoke all on schema internal from public;
+
+-- ───────────────────────────────────────────────────────────────────────────
+-- 2. Tables
+-- ───────────────────────────────────────────────────────────────────────────
+
+-- Deployment-wide settings (one row). Set during setup, e.g.
+--   update public.settings set group_creation = 'allowlist',
+--     group_creation_allowlist = '{ebi.ac.uk}';
+create table public.settings (
+  id boolean primary key default true check (id),
+  -- open: anyone can create a group; allowlist: only signed-in users whose email
+  -- or email domain is listed; closed: nobody (join existing groups only).
+  group_creation text not null default 'open'
+    check (group_creation in ('open', 'allowlist', 'closed')),
+  group_creation_allowlist text[] not null default '{}'
+);
+insert into public.settings default values;
+
+create table public.groups (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(btrim(name)) between 1 and 60),
+  invite_code text not null unique,
+  currency text not null default 'GBP' check (currency ~ '^[A-Z]{3}$'),
+  -- Grams of coffee in a single shot; used to estimate a bag's yield.
+  grams_per_unit numeric(4, 1) not null default 8 check (grams_per_unit between 4 and 30),
+  -- Calendar day boundaries (same-day undo, monthly league).
+  timezone text not null default 'Europe/London',
+  -- How members top up the pot.
+  pot_method text not null default 'paypal' check (pot_method in ('paypal', 'other')),
+  paypal_handle text check (paypal_handle ~ '^[A-Za-z0-9._-]{1,40}$'),
+  pot_instructions text check (char_length(pot_instructions) <= 280),
+  treasurer_id uuid, -- participant; foreign key added below
+  created_at timestamptz not null default now(),
+  -- Deleted groups can be restored for 30 days, then they are purged.
+  deleted_at timestamptz
+);
+
+-- Everyone (and everything) that can appear in the ledger: members, and one
+-- pot per group. A person who leaves and rejoins gets a new participant row.
+create table public.participants (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references public.groups (id) on delete cascade,
+  kind text not null check (kind in ('member', 'pot')),
+  user_id uuid references auth.users (id) on delete set null,
+  display_name text not null check (char_length(btrim(display_name)) between 1 and 40),
+  role text not null default 'member' check (role in ('owner', 'member')),
+  joined_at timestamptz not null default now(),
+  left_at timestamptz,
+  check (kind = 'member' or user_id is null)
+);
+create unique index participants_one_pot_per_group on public.participants (group_id) where kind = 'pot';
+create unique index participants_one_active_group_per_user on public.participants (user_id)
+  where kind = 'member' and left_at is null;
+create index participants_group_idx on public.participants (group_id);
+
+alter table public.groups
+  add constraint groups_treasurer_fk foreign key (treasurer_id)
+  references public.participants (id) on delete set null;
+
+-- Money. kind:
+--   bag     the purchase of a bag of beans (paid by the pot or a member);
+--           split by shot units when the bag is finished
+--   top_up  a member puts money in the pot (pending until the treasurer confirms)
+--   refund  the pot pays a member back
+create table public.entries (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references public.groups (id) on delete cascade,
+  kind text not null check (kind in ('bag', 'top_up', 'refund')),
+  paid_by uuid not null references public.participants (id),
+  amount_cents integer not null check (amount_cents > 0 and amount_cents <= 1000000),
+  method text check (method in ('paypal', 'other')),
+  note text check (char_length(note) <= 200),
+  status text not null default 'confirmed' check (status in ('pending', 'confirmed', 'rejected')),
+  created_by uuid not null references public.participants (id),
+  created_at timestamptz not null default now(),
+  decided_by uuid references public.participants (id),
+  decided_at timestamptz,
+  reversed_at timestamptz,
+  reversed_by uuid references public.participants (id),
+  reversal_note text check (char_length(reversal_note) <= 200)
+);
+create index entries_group_idx on public.entries (group_id, created_at desc);
+
+-- Who an entry is for. Either `shares` (the rest of the amount is split in
+-- proportion) or a fixed amount in cents (used to freeze a leaver's share of an
+-- open bag at its estimate).
+create table public.entry_shares (
+  entry_id uuid not null references public.entries (id) on delete cascade,
+  participant_id uuid not null references public.participants (id),
+  shares integer check (shares > 0),
+  fixed_cents integer check (fixed_cents >= 0),
+  primary key (entry_id, participant_id),
+  check ((shares is null) <> (fixed_cents is null))
+);
+
+create table public.bean_bags (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references public.groups (id) on delete cascade,
+  entry_id uuid not null unique references public.entries (id),
+  name text not null check (char_length(btrim(name)) between 1 and 80),
+  roaster text check (char_length(roaster) <= 80),
+  origin text check (char_length(origin) <= 80),
+  weight_grams integer not null check (weight_grams between 50 and 5000),
+  price_cents integer not null check (price_cents > 0),
+  opened_at timestamptz not null default now(),
+  finished_at timestamptz,
+  finished_by uuid references public.participants (id),
+  voided_at timestamptz,
+  voided_by uuid references public.participants (id)
+);
+create index bean_bags_group_idx on public.bean_bags (group_id, opened_at desc);
+
+create table public.coffee_logs (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references public.groups (id) on delete cascade,
+  participant_id uuid not null references public.participants (id),
+  bean_bag_id uuid not null references public.bean_bags (id),
+  units smallint not null check (units in (1, 2)),
+  milk boolean not null default false,
+  logged_at timestamptz not null default now(),
+  voided_at timestamptz
+);
+create index coffee_logs_group_idx on public.coffee_logs (group_id, logged_at desc);
+create index coffee_logs_bag_idx on public.coffee_logs (bean_bag_id) where voided_at is null;
+
+create table public.bean_votes (
+  bean_bag_id uuid not null references public.bean_bags (id) on delete cascade,
+  participant_id uuid not null references public.participants (id),
+  rating smallint not null check (rating between 1 and 5),
+  updated_at timestamptz not null default now(),
+  primary key (bean_bag_id, participant_id)
+);
+
+create table public.bean_notes (
+  bean_bag_id uuid not null references public.bean_bags (id) on delete cascade,
+  participant_id uuid not null references public.participants (id),
+  note text not null check (char_length(btrim(note)) between 1 and 30),
+  primary key (bean_bag_id, participant_id, note)
+);
+
+create table public.audit_events (
+  id uuid primary key default gen_random_uuid(),
+  group_id uuid not null references public.groups (id) on delete cascade,
+  actor_id uuid references public.participants (id),
+  action text not null,
+  target_id uuid,
+  details jsonb not null default '{}',
+  created_at timestamptz not null default now()
+);
+create index audit_events_group_idx on public.audit_events (group_id, created_at desc);
+
+-- Nobody writes to tables directly; reads are granted below and filtered by RLS.
+revoke all on all tables in schema public from anon, authenticated;
+grant select on all tables in schema public to authenticated;
+revoke select on public.settings from authenticated;
+
+-- ───────────────────────────────────────────────────────────────────────────
+-- 3. Internal helpers
+-- ───────────────────────────────────────────────────────────────────────────
+
+-- The caller's active membership (or an error).
+create function internal.me()
+returns public.participants
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v public.participants;
+begin
+  if auth.uid() is null then
+    raise exception 'Not signed in.' using errcode = '28000';
+  end if;
+  select p.* into v
+  from public.participants p
+  join public.groups g on g.id = p.group_id
+  where p.user_id = auth.uid() and p.kind = 'member' and p.left_at is null
+    and g.deleted_at is null;
+  if v.id is null then
+    raise exception 'You are not in a group.' using errcode = 'P0002';
+  end if;
+  return v;
+end;
+$$;
+
+-- The pot participant of a group.
+create function internal.pot_of(p_group uuid)
+returns uuid
+language sql stable security definer set search_path = ''
+as $$ select id from public.participants where group_id = p_group and kind = 'pot' $$;
+
+-- Treasurer, or the owner when nobody is treasurer.
+create function internal.assert_treasurer(p_me public.participants)
+returns void
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_treasurer uuid;
+begin
+  select treasurer_id into v_treasurer from public.groups where id = p_me.group_id;
+  if p_me.id = v_treasurer or (v_treasurer is null and p_me.role = 'owner') then
+    return;
+  end if;
+  raise exception 'Only the treasurer can do this.' using errcode = '42501';
+end;
+$$;
+
+create function internal.assert_owner(p_me public.participants)
+returns void
+language plpgsql immutable
+as $$
+begin
+  if p_me.role <> 'owner' then
+    raise exception 'Only the group owner can do this.' using errcode = '42501';
+  end if;
+end;
+$$;
+
+create function internal.audit(p_group uuid, p_actor uuid, p_action text, p_target uuid, p_details jsonb default '{}')
+returns void
+language sql security definer set search_path = ''
+as $$
+  insert into public.audit_events (group_id, actor_id, action, target_id, details)
+  values (p_group, p_actor, p_action, p_target, coalesce(p_details, '{}'));
+$$;
+
+create function internal.new_invite_code()
+returns text
+language sql volatile
+as $$ select substr(replace(gen_random_uuid()::text, '-', ''), 1, 10) $$;
+
+create function internal.clean_name(p_name text, p_max integer)
+returns text
+language plpgsql immutable
+as $$
+declare
+  v text := btrim(coalesce(p_name, ''));
+begin
+  if char_length(v) = 0 or char_length(v) > p_max then
+    raise exception 'Please enter a name of 1 to % characters.', p_max using errcode = '22023';
+  end if;
+  return v;
+end;
+$$;
+
+-- How much of each entry each participant consumed, in cents.
+-- Fixed amounts are taken first; the rest is split by shares with the
+-- largest-remainder method, so every entry's allocations add up exactly.
+-- A bag only has share rows once it is finished (leavers' fixed rows excepted),
+-- so an open bag's cost is not yet allocated.
+create function internal.allocations(p_group uuid)
+returns table (entry_id uuid, participant_id uuid, cents bigint)
+language sql stable security definer set search_path = ''
+as $$
+  with live as (
+    select e.id, e.amount_cents
+    from public.entries e
+    where e.group_id = p_group and e.status = 'confirmed' and e.reversed_at is null
+  ),
+  fixed as (
+    select s.entry_id, s.participant_id, s.fixed_cents::bigint as cents
+    from public.entry_shares s join live l on l.id = s.entry_id
+    where s.fixed_cents is not null
+  ),
+  remaining as (
+    select l.id as entry_id,
+           greatest(l.amount_cents - coalesce((select sum(f.cents) from fixed f where f.entry_id = l.id), 0), 0) as cents
+    from live l
+  ),
+  prop as (
+    select s.entry_id, s.participant_id, s.shares::bigint as shares, r.cents as remaining,
+           sum(s.shares) over (partition by s.entry_id) as total
+    from public.entry_shares s join remaining r on r.entry_id = s.entry_id
+    where s.shares is not null
+  ),
+  base as (
+    select entry_id, participant_id, remaining,
+           (remaining * shares) / total as base,
+           (remaining * shares) % total as rest
+    from prop
+  ),
+  ranked as (
+    select entry_id, participant_id, base,
+           row_number() over (partition by entry_id order by rest desc, participant_id) as rank,
+           remaining - sum(base) over (partition by entry_id) as leftover
+    from base
+  )
+  select entry_id, participant_id, base + case when rank <= leftover then 1 else 0 end
+  from ranked
+  union all
+  select entry_id, participant_id, cents from fixed
+$$;
+
+-- Estimated cost of one unit from an open bag: price / expected units.
+create function internal.estimated_unit_cents(p_bag public.bean_bags, p_grams_per_unit numeric)
+returns numeric
+language sql immutable
+as $$ select p_bag.price_cents / greatest(1, floor(p_bag.weight_grams / p_grams_per_unit)) $$;
+
+-- Each participant's running estimate on open bags (units not yet frozen).
+create function internal.open_estimates(p_group uuid)
+returns table (participant_id uuid, units bigint, cents bigint)
+language sql stable security definer set search_path = ''
+as $$
+  select l.participant_id,
+         sum(l.units)::bigint,
+         round(sum(l.units * internal.estimated_unit_cents(b, g.grams_per_unit)))::bigint
+  from public.coffee_logs l
+  join public.bean_bags b on b.id = l.bean_bag_id
+  join public.groups g on g.id = b.group_id
+  where l.group_id = p_group and l.voided_at is null
+    and b.finished_at is null and b.voided_at is null
+    and not exists (
+      select 1 from public.entry_shares s
+      where s.entry_id = b.entry_id and s.participant_id = l.participant_id and s.fixed_cents is not null
+    )
+  group by l.participant_id
+$$;
+
+-- Freeze a participant's share of every open bag at its current estimate
+-- (used when they leave the group mid-bag).
+create function internal.freeze_open_shares(p_participant uuid)
+returns void
+language sql security definer set search_path = ''
+as $$
+  insert into public.entry_shares (entry_id, participant_id, fixed_cents)
+  select b.entry_id, l.participant_id,
+         round(sum(l.units * internal.estimated_unit_cents(b, g.grams_per_unit)))::integer
+  from public.coffee_logs l
+  join public.bean_bags b on b.id = l.bean_bag_id
+  join public.groups g on g.id = b.group_id
+  where l.participant_id = p_participant and l.voided_at is null
+    and b.finished_at is null and b.voided_at is null
+  group by b.entry_id, l.participant_id
+  on conflict (entry_id, participant_id) do nothing
+$$;
+
+-- Ledger balance per participant: paid minus consumed (cents).
+create function internal.balances(p_group uuid)
+returns table (participant_id uuid, paid_cents bigint, consumed_cents bigint, balance_cents bigint)
+language sql stable security definer set search_path = ''
+as $$
+  with paid as (
+    select paid_by as participant_id, sum(amount_cents)::bigint as cents
+    from public.entries
+    where group_id = p_group and status = 'confirmed' and reversed_at is null
+    group by paid_by
+  ),
+  consumed as (
+    select a.participant_id, sum(a.cents)::bigint as cents
+    from internal.allocations(p_group) a
+    group by a.participant_id
+  )
+  select p.id, coalesce(pd.cents, 0), coalesce(c.cents, 0), coalesce(pd.cents, 0) - coalesce(c.cents, 0)
+  from public.participants p
+  left join paid pd on pd.participant_id = p.id
+  left join consumed c on c.participant_id = p.id
+  where p.group_id = p_group
+$$;
+
+revoke all on all functions in schema internal from public;
+
+-- ───────────────────────────────────────────────────────────────────────────
+-- 4. Row-level security (read access)
+-- ───────────────────────────────────────────────────────────────────────────
+
+-- The caller's group id, or null. Used by every read policy.
+create function public.my_group_id()
+returns uuid
+language sql stable security definer set search_path = ''
+as $$
+  select p.group_id
+  from public.participants p
+  join public.groups g on g.id = p.group_id
+  where p.user_id = auth.uid() and p.kind = 'member' and p.left_at is null and g.deleted_at is null
+$$;
+
+alter table public.settings enable row level security;
+alter table public.groups enable row level security;
+alter table public.participants enable row level security;
+alter table public.entries enable row level security;
+alter table public.entry_shares enable row level security;
+alter table public.bean_bags enable row level security;
+alter table public.coffee_logs enable row level security;
+alter table public.bean_votes enable row level security;
+alter table public.bean_notes enable row level security;
+alter table public.audit_events enable row level security;
+
+create policy groups_read on public.groups for select to authenticated
+  using (id = (select public.my_group_id()));
+create policy participants_read on public.participants for select to authenticated
+  using (group_id = (select public.my_group_id()));
+create policy entries_read on public.entries for select to authenticated
+  using (group_id = (select public.my_group_id()));
+create policy entry_shares_read on public.entry_shares for select to authenticated
+  using (exists (select 1 from public.entries e where e.id = entry_id and e.group_id = (select public.my_group_id())));
+create policy bean_bags_read on public.bean_bags for select to authenticated
+  using (group_id = (select public.my_group_id()));
+create policy coffee_logs_read on public.coffee_logs for select to authenticated
+  using (group_id = (select public.my_group_id()));
+create policy bean_votes_read on public.bean_votes for select to authenticated
+  using (exists (select 1 from public.bean_bags b where b.id = bean_bag_id and b.group_id = (select public.my_group_id())));
+create policy bean_notes_read on public.bean_notes for select to authenticated
+  using (exists (select 1 from public.bean_bags b where b.id = bean_bag_id and b.group_id = (select public.my_group_id())));
+create policy audit_events_read on public.audit_events for select to authenticated
+  using (group_id = (select public.my_group_id()));
+
+-- ───────────────────────────────────────────────────────────────────────────
+-- 5. Group functions
+-- ───────────────────────────────────────────────────────────────────────────
+
+create function public.create_group(p_name text, p_display_name text)
+returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_settings public.settings;
+  v_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
+  v_group uuid;
+  v_me uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'Not signed in.' using errcode = '28000';
+  end if;
+  select * into v_settings from public.settings;
+  if v_settings.group_creation = 'closed' then
+    raise exception 'Creating new groups is turned off on this server.' using errcode = '42501';
+  elsif v_settings.group_creation = 'allowlist' and not exists (
+    select 1 from unnest(v_settings.group_creation_allowlist) a(entry)
+    where v_email <> ''
+      and (v_email = lower(a.entry) or v_email like '%@' || lower(ltrim(a.entry, '@')))
+  ) then
+    raise exception 'Only allowed email addresses can create groups on this server.' using errcode = '42501';
+  end if;
+  if public.my_group_id() is not null then
+    raise exception 'Leave your current group before creating a new one.' using errcode = '23505';
+  end if;
+
+  insert into public.groups (name, invite_code)
+  values (internal.clean_name(p_name, 60), internal.new_invite_code())
+  returning id into v_group;
+
+  insert into public.participants (group_id, kind, display_name) values (v_group, 'pot', 'Pot');
+  insert into public.participants (group_id, kind, user_id, display_name, role)
+  values (v_group, 'member', auth.uid(), internal.clean_name(p_display_name, 40), 'owner')
+  returning id into v_me;
+
+  update public.groups set treasurer_id = v_me where id = v_group;
+  perform internal.audit(v_group, v_me, 'group.create', v_group);
+  return v_group;
+end;
+$$;
+
+create function public.join_group(p_invite_code text, p_display_name text)
+returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_group uuid;
+  v_me uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'Not signed in.' using errcode = '28000';
+  end if;
+  select id into v_group from public.groups
+  where invite_code = btrim(p_invite_code) and deleted_at is null;
+  if v_group is null then
+    raise exception 'This invite link is not valid any more.' using errcode = 'P0002';
+  end if;
+  if public.my_group_id() = v_group then
+    return v_group;
+  elsif public.my_group_id() is not null then
+    raise exception 'Leave your current group before joining another one.' using errcode = '23505';
+  end if;
+
+  insert into public.participants (group_id, kind, user_id, display_name)
+  values (v_group, 'member', auth.uid(), internal.clean_name(p_display_name, 40))
+  returning id into v_me;
+  perform internal.audit(v_group, v_me, 'member.join', v_me);
+  return v_group;
+end;
+$$;
+
+-- Shared by leave_group and remove_member.
+create function internal.depart(p_member public.participants, p_actor uuid, p_action text)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_active integer;
+begin
+  select count(*) into v_active from public.participants
+  where group_id = p_member.group_id and kind = 'member' and left_at is null;
+  if p_member.role = 'owner' and v_active > 1 then
+    raise exception 'Hand over ownership before leaving the group.' using errcode = '42501';
+  end if;
+  perform internal.freeze_open_shares(p_member.id);
+  update public.participants set left_at = now() where id = p_member.id;
+  update public.groups set treasurer_id = null
+  where id = p_member.group_id and treasurer_id = p_member.id;
+  perform internal.audit(p_member.group_id, p_actor, p_action, p_member.id);
+  -- The last member left: the group enters the 30-day deletion window.
+  if v_active = 1 then
+    update public.groups set deleted_at = now() where id = p_member.group_id;
+  end if;
+end;
+$$;
+
+create function public.leave_group()
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+begin
+  perform internal.depart(v_me, v_me.id, 'member.leave');
+end;
+$$;
+
+create function public.remove_member(p_participant uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_member public.participants;
+begin
+  perform internal.assert_owner(v_me);
+  select * into v_member from public.participants
+  where id = p_participant and group_id = v_me.group_id and kind = 'member' and left_at is null;
+  if v_member.id is null or v_member.id = v_me.id then
+    raise exception 'Member not found.' using errcode = 'P0002';
+  end if;
+  perform internal.depart(v_member, v_me.id, 'member.remove');
+end;
+$$;
+
+create function public.transfer_ownership(p_participant uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+begin
+  perform internal.assert_owner(v_me);
+  update public.participants set role = 'owner'
+  where id = p_participant and group_id = v_me.group_id and kind = 'member' and left_at is null;
+  if not found then
+    raise exception 'Member not found.' using errcode = 'P0002';
+  end if;
+  update public.participants set role = 'member' where id = v_me.id;
+  perform internal.audit(v_me.group_id, v_me.id, 'group.transfer_ownership', p_participant);
+end;
+$$;
+
+create function public.rename_group(p_name text)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+begin
+  perform internal.assert_owner(v_me);
+  update public.groups set name = internal.clean_name(p_name, 60) where id = v_me.group_id;
+  perform internal.audit(v_me.group_id, v_me.id, 'group.rename', v_me.group_id, jsonb_build_object('name', btrim(p_name)));
+end;
+$$;
+
+create function public.refresh_invite_code()
+returns text
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_code text := internal.new_invite_code();
+begin
+  perform internal.assert_owner(v_me);
+  update public.groups set invite_code = v_code where id = v_me.group_id;
+  perform internal.audit(v_me.group_id, v_me.id, 'group.refresh_invite', v_me.group_id);
+  return v_code;
+end;
+$$;
+
+create function public.set_display_name(p_display_name text)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+begin
+  update public.participants set display_name = internal.clean_name(p_display_name, 40) where id = v_me.id;
+end;
+$$;
+
+-- Soft delete: restorable for 30 days by the owner.
+create function public.delete_group()
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+begin
+  perform internal.assert_owner(v_me);
+  update public.groups set deleted_at = now() where id = v_me.group_id;
+  perform internal.audit(v_me.group_id, v_me.id, 'group.delete', v_me.group_id);
+end;
+$$;
+
+create function public.restore_group()
+returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_group uuid;
+  v_me uuid;
+begin
+  select p.group_id, p.id into v_group, v_me
+  from public.participants p join public.groups g on g.id = p.group_id
+  where p.user_id = auth.uid() and p.role = 'owner' and p.left_at is null
+    and g.deleted_at > now() - interval '30 days';
+  if v_group is null then
+    raise exception 'There is no deleted group to restore.' using errcode = 'P0002';
+  end if;
+  update public.groups set deleted_at = null where id = v_group;
+  perform internal.audit(v_group, v_me, 'group.restore', v_group);
+  return v_group;
+end;
+$$;
+
+-- ───────────────────────────────────────────────────────────────────────────
+-- 6. Pot and payment functions
+-- ───────────────────────────────────────────────────────────────────────────
+
+-- The owner or the current treasurer hands the pot over to another member.
+create function public.set_treasurer(p_participant uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_treasurer uuid;
+begin
+  select treasurer_id into v_treasurer from public.groups where id = v_me.group_id;
+  if v_me.role <> 'owner' and v_me.id is distinct from v_treasurer then
+    raise exception 'Only the owner or the treasurer can hand over the pot.' using errcode = '42501';
+  end if;
+  if not exists (
+    select 1 from public.participants
+    where id = p_participant and group_id = v_me.group_id and kind = 'member' and left_at is null
+  ) then
+    raise exception 'Member not found.' using errcode = 'P0002';
+  end if;
+  update public.groups set treasurer_id = p_participant where id = v_me.group_id;
+  perform internal.audit(v_me.group_id, v_me.id, 'pot.set_treasurer', p_participant);
+end;
+$$;
+
+create function public.update_pot_settings(p_method text, p_paypal_handle text, p_instructions text)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+begin
+  perform internal.assert_treasurer(v_me);
+  if p_method = 'paypal' and nullif(btrim(p_paypal_handle), '') is null then
+    raise exception 'Enter your PayPal.me username.' using errcode = '22023';
+  end if;
+  update public.groups
+  set pot_method = p_method,
+      paypal_handle = nullif(btrim(p_paypal_handle), ''),
+      pot_instructions = nullif(btrim(p_instructions), '')
+  where id = v_me.group_id;
+  perform internal.audit(v_me.group_id, v_me.id, 'pot.update_settings', v_me.group_id,
+    jsonb_build_object('method', p_method));
+end;
+$$;
+
+-- A member says they paid money into the pot. Pending until the treasurer confirms.
+create function public.request_top_up(p_amount_cents integer, p_note text default null)
+returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_method text;
+  v_entry uuid;
+begin
+  if p_amount_cents is null or p_amount_cents <= 0 or p_amount_cents > 100000 then
+    raise exception 'Top-ups must be between 0.01 and 1000.' using errcode = '22023';
+  end if;
+  select pot_method into v_method from public.groups where id = v_me.group_id;
+  insert into public.entries (group_id, kind, paid_by, amount_cents, method, note, status, created_by)
+  values (v_me.group_id, 'top_up', v_me.id, p_amount_cents, v_method, nullif(btrim(p_note), ''), 'pending', v_me.id)
+  returning id into v_entry;
+  insert into public.entry_shares (entry_id, participant_id, shares)
+  values (v_entry, internal.pot_of(v_me.group_id), 1);
+  perform internal.audit(v_me.group_id, v_me.id, 'pot.top_up_request', v_entry, jsonb_build_object('cents', p_amount_cents));
+  return v_entry;
+end;
+$$;
+
+-- The member can withdraw their own top-up while it is still pending.
+create function public.cancel_top_up(p_entry uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+begin
+  update public.entries set status = 'rejected', decided_by = v_me.id, decided_at = now()
+  where id = p_entry and paid_by = v_me.id and kind = 'top_up' and status = 'pending';
+  if not found then
+    raise exception 'No pending top-up to cancel.' using errcode = 'P0002';
+  end if;
+  perform internal.audit(v_me.group_id, v_me.id, 'pot.top_up_cancel', p_entry);
+end;
+$$;
+
+create function public.decide_top_up(p_entry uuid, p_confirm boolean)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+begin
+  perform internal.assert_treasurer(v_me);
+  update public.entries
+  set status = case when p_confirm then 'confirmed' else 'rejected' end,
+      decided_by = v_me.id, decided_at = now()
+  where id = p_entry and group_id = v_me.group_id and kind = 'top_up' and status = 'pending';
+  if not found then
+    raise exception 'No pending top-up found.' using errcode = 'P0002';
+  end if;
+  perform internal.audit(v_me.group_id, v_me.id,
+    case when p_confirm then 'pot.top_up_confirm' else 'pot.top_up_reject' end, p_entry);
+end;
+$$;
+
+-- The treasurer pays a member back from the pot (e.g. leftover credit, or a bag
+-- the member bought themselves).
+create function public.pay_back_member(p_participant uuid, p_amount_cents integer, p_note text default null)
+returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_entry uuid;
+begin
+  perform internal.assert_treasurer(v_me);
+  if p_amount_cents is null or p_amount_cents <= 0 or p_amount_cents > 100000 then
+    raise exception 'Amounts must be between 0.01 and 1000.' using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.participants
+                 where id = p_participant and group_id = v_me.group_id and kind = 'member') then
+    raise exception 'Member not found.' using errcode = 'P0002';
+  end if;
+  insert into public.entries (group_id, kind, paid_by, amount_cents, note, created_by, decided_by, decided_at)
+  values (v_me.group_id, 'refund', internal.pot_of(v_me.group_id), p_amount_cents,
+          nullif(btrim(p_note), ''), v_me.id, v_me.id, now())
+  returning id into v_entry;
+  insert into public.entry_shares (entry_id, participant_id, shares) values (v_entry, p_participant, 1);
+  perform internal.audit(v_me.group_id, v_me.id, 'pot.pay_back', v_entry,
+    jsonb_build_object('cents', p_amount_cents, 'participant', p_participant));
+  return v_entry;
+end;
+$$;
+
+-- Undo a confirmed top-up or refund recorded by mistake.
+create function public.reverse_entry(p_entry uuid, p_note text default null)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+begin
+  perform internal.assert_treasurer(v_me);
+  update public.entries
+  set reversed_at = now(), reversed_by = v_me.id, reversal_note = nullif(btrim(p_note), '')
+  where id = p_entry and group_id = v_me.group_id and kind in ('top_up', 'refund')
+    and status = 'confirmed' and reversed_at is null;
+  if not found then
+    raise exception 'Nothing to reverse.' using errcode = 'P0002';
+  end if;
+  perform internal.audit(v_me.group_id, v_me.id, 'entry.reverse', p_entry);
+end;
+$$;
+
+-- ───────────────────────────────────────────────────────────────────────────
+-- 7. Bag functions
+-- ───────────────────────────────────────────────────────────────────────────
+
+-- Paid from the pot (treasurer only) or by the member who bought it.
+create function public.add_bean_bag(
+  p_name text, p_weight_grams integer, p_price_cents integer,
+  p_paid_from_pot boolean default true, p_roaster text default null, p_origin text default null
+)
+returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_payer uuid;
+  v_entry uuid;
+  v_bag uuid;
+begin
+  if p_paid_from_pot then
+    perform internal.assert_treasurer(v_me);
+    v_payer := internal.pot_of(v_me.group_id);
+  else
+    v_payer := v_me.id;
+  end if;
+  if p_price_cents is null or p_price_cents <= 0 or p_price_cents > 100000 then
+    raise exception 'Enter the price of the bag.' using errcode = '22023';
+  end if;
+  insert into public.entries (group_id, kind, paid_by, amount_cents, created_by)
+  values (v_me.group_id, 'bag', v_payer, p_price_cents, v_me.id)
+  returning id into v_entry;
+  insert into public.bean_bags (group_id, entry_id, name, roaster, origin, weight_grams, price_cents)
+  values (v_me.group_id, v_entry, internal.clean_name(p_name, 80),
+          nullif(btrim(p_roaster), ''), nullif(btrim(p_origin), ''), p_weight_grams, p_price_cents)
+  returning id into v_bag;
+  perform internal.audit(v_me.group_id, v_me.id, 'bag.add', v_bag,
+    jsonb_build_object('cents', p_price_cents, 'from_pot', p_paid_from_pot));
+  return v_bag;
+end;
+$$;
+
+-- Split the bag by units actually logged. Leavers keep their frozen estimate.
+create function public.finish_bean_bag(p_bag uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_bag public.bean_bags;
+begin
+  select * into v_bag from public.bean_bags
+  where id = p_bag and group_id = v_me.group_id and voided_at is null and finished_at is null
+  for update;
+  if v_bag.id is null then
+    raise exception 'This bag is not open.' using errcode = 'P0002';
+  end if;
+
+  insert into public.entry_shares (entry_id, participant_id, shares)
+  select v_bag.entry_id, l.participant_id, sum(l.units)
+  from public.coffee_logs l
+  where l.bean_bag_id = v_bag.id and l.voided_at is null
+    and not exists (select 1 from public.entry_shares s
+                    where s.entry_id = v_bag.entry_id and s.participant_id = l.participant_id)
+  group by l.participant_id;
+
+  -- Nobody (else) drank from it: whoever paid absorbs the rest.
+  if not exists (select 1 from public.entry_shares where entry_id = v_bag.entry_id and shares is not null) then
+    insert into public.entry_shares (entry_id, participant_id, shares)
+    select v_bag.entry_id, e.paid_by, 1 from public.entries e where e.id = v_bag.entry_id
+    on conflict do nothing;
+  end if;
+
+  update public.bean_bags set finished_at = now(), finished_by = v_me.id where id = v_bag.id;
+  perform internal.audit(v_me.group_id, v_me.id, 'bag.finish', v_bag.id);
+end;
+$$;
+
+-- Undo "finished" (e.g. marked by mistake). Leavers' frozen shares stay.
+create function public.reopen_bean_bag(p_bag uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_bag public.bean_bags;
+begin
+  perform internal.assert_treasurer(v_me);
+  select * into v_bag from public.bean_bags
+  where id = p_bag and group_id = v_me.group_id and voided_at is null and finished_at is not null
+  for update;
+  if v_bag.id is null then
+    raise exception 'This bag is not finished.' using errcode = 'P0002';
+  end if;
+  delete from public.entry_shares where entry_id = v_bag.entry_id and shares is not null;
+  update public.bean_bags set finished_at = null, finished_by = null where id = v_bag.id;
+  perform internal.audit(v_me.group_id, v_me.id, 'bag.reopen', v_bag.id);
+end;
+$$;
+
+-- Remove a bag added by mistake. Only possible before anyone logged from it.
+create function public.void_bean_bag(p_bag uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_bag public.bean_bags;
+begin
+  select * into v_bag from public.bean_bags
+  where id = p_bag and group_id = v_me.group_id and voided_at is null for update;
+  if v_bag.id is null then
+    raise exception 'Bag not found.' using errcode = 'P0002';
+  end if;
+  if not exists (select 1 from public.entries e where e.id = v_bag.entry_id and e.paid_by = v_me.id) then
+    perform internal.assert_treasurer(v_me);
+  end if;
+  if exists (select 1 from public.coffee_logs where bean_bag_id = v_bag.id and voided_at is null) then
+    raise exception 'Shots were already logged from this bag; finish it instead.' using errcode = '42501';
+  end if;
+  update public.bean_bags set voided_at = now(), voided_by = v_me.id where id = v_bag.id;
+  update public.entries set reversed_at = now(), reversed_by = v_me.id, reversal_note = 'Bag removed'
+  where id = v_bag.entry_id;
+  perform internal.audit(v_me.group_id, v_me.id, 'bag.void', v_bag.id);
+end;
+$$;
+
+create function public.rate_bean_bag(p_bag uuid, p_rating integer)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+begin
+  if not exists (select 1 from public.bean_bags where id = p_bag and group_id = v_me.group_id and voided_at is null) then
+    raise exception 'Bag not found.' using errcode = 'P0002';
+  end if;
+  insert into public.bean_votes (bean_bag_id, participant_id, rating)
+  values (p_bag, v_me.id, p_rating)
+  on conflict (bean_bag_id, participant_id) do update set rating = excluded.rating, updated_at = now();
+end;
+$$;
+
+create function public.toggle_bean_note(p_bag uuid, p_note text)
+returns boolean
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_note text := internal.clean_name(p_note, 30);
+begin
+  if not exists (select 1 from public.bean_bags where id = p_bag and group_id = v_me.group_id and voided_at is null) then
+    raise exception 'Bag not found.' using errcode = 'P0002';
+  end if;
+  delete from public.bean_notes where bean_bag_id = p_bag and participant_id = v_me.id and note = v_note;
+  if found then
+    return false;
+  end if;
+  insert into public.bean_notes (bean_bag_id, participant_id, note) values (p_bag, v_me.id, v_note);
+  return true;
+end;
+$$;
+
+-- ───────────────────────────────────────────────────────────────────────────
+-- 8. Coffee functions
+-- ───────────────────────────────────────────────────────────────────────────
+
+-- Log a shot. Without a bag, use the most recently opened open bag.
+create function public.log_coffee(p_units integer, p_milk boolean default false, p_bag uuid default null)
+returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_bag uuid;
+  v_log uuid;
+begin
+  if p_units not in (1, 2) then
+    raise exception 'A shot is single (1) or double (2).' using errcode = '22023';
+  end if;
+  select id into v_bag from public.bean_bags
+  where group_id = v_me.group_id and finished_at is null and voided_at is null
+    and (p_bag is null or id = p_bag)
+  order by opened_at desc limit 1;
+  if v_bag is null then
+    raise exception 'There is no open bag to log from.' using errcode = 'P0002';
+  end if;
+  insert into public.coffee_logs (group_id, participant_id, bean_bag_id, units, milk)
+  values (v_me.group_id, v_me.id, v_bag, p_units, coalesce(p_milk, false))
+  returning id into v_log;
+  return v_log;
+end;
+$$;
+
+-- Undo the caller's latest shot, if it was logged today (group time zone).
+create function public.undo_last_coffee()
+returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_tz text;
+  v_log uuid;
+begin
+  select timezone into v_tz from public.groups where id = v_me.group_id;
+  select l.id into v_log
+  from public.coffee_logs l
+  join public.bean_bags b on b.id = l.bean_bag_id
+  where l.participant_id = v_me.id and l.voided_at is null and b.finished_at is null
+    and (l.logged_at at time zone v_tz)::date = (now() at time zone v_tz)::date
+  order by l.logged_at desc limit 1;
+  if v_log is null then
+    raise exception 'No shot from today to undo.' using errcode = 'P0002';
+  end if;
+  update public.coffee_logs set voided_at = now() where id = v_log;
+  perform internal.audit(v_me.group_id, v_me.id, 'coffee.undo', v_log);
+  return v_log;
+end;
+$$;
+
+-- ───────────────────────────────────────────────────────────────────────────
+-- 9. Read functions
+-- ───────────────────────────────────────────────────────────────────────────
+
+-- Every participant of the caller's group with their money position.
+--   balance_cents   confirmed ledger balance (paid − consumed)
+--   estimate_cents  running estimate of shots on open bags
+--   credit_cents    balance − estimate: what the Cup screen shows
+create function public.get_balances()
+returns table (
+  participant_id uuid, kind text, display_name text, active boolean,
+  paid_cents bigint, consumed_cents bigint, balance_cents bigint,
+  open_units bigint, estimate_cents bigint, credit_cents bigint
+)
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_group uuid := public.my_group_id();
+begin
+  if v_group is null then
+    raise exception 'You are not in a group.' using errcode = 'P0002';
+  end if;
+  return query
+  select p.id, p.kind, p.display_name, p.left_at is null,
+         b.paid_cents, b.consumed_cents, b.balance_cents,
+         coalesce(o.units, 0), coalesce(o.cents, 0), b.balance_cents - coalesce(o.cents, 0)
+  from public.participants p
+  join internal.balances(v_group) b on b.participant_id = p.id
+  left join internal.open_estimates(v_group) o on o.participant_id = p.id
+  where p.group_id = v_group
+  order by p.kind desc, p.display_name;
+end;
+$$;
+
+-- The pot's cash, pending top-ups, and how many bags it can buy.
+create function public.get_pot_status()
+returns table (cash_cents bigint, pending_cents bigint, pending_count bigint, last_bag_price_cents integer)
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_group uuid := public.my_group_id();
+begin
+  if v_group is null then
+    raise exception 'You are not in a group.' using errcode = 'P0002';
+  end if;
+  return query
+  select
+    -- Cash in = confirmed top-ups to the pot; cash out = what the pot paid.
+    coalesce((select sum(a.cents) from internal.allocations(v_group) a
+              where a.participant_id = internal.pot_of(v_group)), 0)::bigint
+      - coalesce((select sum(e.amount_cents) from public.entries e
+                  where e.group_id = v_group and e.paid_by = internal.pot_of(v_group)
+                    and e.status = 'confirmed' and e.reversed_at is null), 0)::bigint,
+    coalesce((select sum(e.amount_cents) from public.entries e
+              where e.group_id = v_group and e.kind = 'top_up' and e.status = 'pending'), 0)::bigint,
+    (select count(*) from public.entries e
+     where e.group_id = v_group and e.kind = 'top_up' and e.status = 'pending'),
+    (select b.price_cents from public.bean_bags b
+     where b.group_id = v_group and b.voided_at is null order by b.opened_at desc limit 1);
+end;
+$$;
+
+-- What someone sees before joining: callable by any signed-in user with the code.
+create function public.get_invite_preview(p_invite_code text)
+returns table (group_name text, member_count bigint, treasurer_name text, current_bag text)
+language sql stable security definer set search_path = ''
+as $$
+  select g.name,
+         (select count(*) from public.participants p where p.group_id = g.id and p.kind = 'member' and p.left_at is null),
+         (select p.display_name from public.participants p where p.id = g.treasurer_id),
+         (select b.name from public.bean_bags b where b.group_id = g.id and b.finished_at is null and b.voided_at is null
+          order by b.opened_at desc limit 1)
+  from public.groups g
+  where g.invite_code = btrim(p_invite_code) and g.deleted_at is null and auth.uid() is not null
+$$;
+
+-- Lock down function access: nothing for anonymous visitors, RPCs for signed-in users.
+revoke all on all functions in schema public from public, anon;
+grant execute on all functions in schema public to authenticated;
+alter default privileges in schema public revoke execute on functions from public, anon;
+
+-- ───────────────────────────────────────────────────────────────────────────
+-- 10. Scheduled cleanup jobs
+-- ───────────────────────────────────────────────────────────────────────────
+
+-- Purge groups deleted more than 30 days ago.
+create function internal.purge_deleted_groups()
+returns integer
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_groups uuid[];
+begin
+  select coalesce(array_agg(id), '{}') into v_groups
+  from public.groups where deleted_at < now() - interval '30 days';
+  -- Children first: they reference participants, which reference the group.
+  delete from public.coffee_logs where group_id = any (v_groups);
+  delete from public.bean_bags where group_id = any (v_groups);
+  delete from public.entries where group_id = any (v_groups);
+  delete from public.audit_events where group_id = any (v_groups);
+  update public.groups set treasurer_id = null where id = any (v_groups);
+  delete from public.participants where group_id = any (v_groups);
+  delete from public.groups where id = any (v_groups);
+  return cardinality(v_groups);
+end;
+$$;
+
+-- Delete anonymous accounts that never joined a group within a week.
+create function internal.purge_unused_anonymous_users()
+returns integer
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_count integer;
+begin
+  delete from auth.users u
+  where u.is_anonymous
+    and u.created_at < now() - interval '7 days'
+    and not exists (select 1 from public.participants p where p.user_id = u.id);
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$$;
+
+revoke all on all functions in schema internal from public;
+
+select cron.schedule('split-shot-purge-deleted-groups', '17 3 * * *', 'select internal.purge_deleted_groups()');
+select cron.schedule('split-shot-purge-anonymous-users', '27 3 * * *', 'select internal.purge_unused_anonymous_users()');
