@@ -73,7 +73,7 @@
 			<a
 				href={resolve('/(app)/pot')}
 				class={[
-					'mt-1 rounded-full px-3 py-1 text-sm font-semibold no-underline',
+					'mt-1 pill px-3 py-1 text-sm font-semibold no-underline',
 					credit < 0 ? 'bg-surface2 text-warn' : 'bg-surface2 text-accent-text'
 				]}
 			>
@@ -92,14 +92,14 @@
 		<div
 			role="group"
 			aria-label="Shot size"
-			class="grid w-[200px] grid-cols-2 rounded-full bg-surface2 p-1"
+			class="grid w-[200px] grid-cols-2 pill bg-surface2 p-1"
 		>
 			<button
 				type="button"
 				aria-pressed={units === 1}
 				onclick={() => (units = 1)}
 				class={[
-					'min-h-11 rounded-full text-sm font-semibold',
+					'min-h-11 pill text-sm font-semibold',
 					units === 1 ? 'bg-accent text-on-accent' : 'text-muted'
 				]}
 			>
@@ -110,7 +110,7 @@
 				aria-pressed={units === 2}
 				onclick={() => (units = 2)}
 				class={[
-					'min-h-11 rounded-full text-sm font-semibold',
+					'min-h-11 pill text-sm font-semibold',
 					units === 2 ? 'bg-accent text-on-accent' : 'text-muted'
 				]}
 			>
@@ -122,7 +122,7 @@
 			aria-pressed={milk}
 			onclick={() => (milk = !milk)}
 			class={[
-				'flex min-h-13 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold',
+				'flex min-h-13 items-center gap-1.5 pill border px-4 text-sm font-semibold',
 				milk ? 'border-porcelain bg-porcelain text-on-accent' : 'border-line text-muted'
 			]}
 		>

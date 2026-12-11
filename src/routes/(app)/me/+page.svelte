@@ -265,7 +265,7 @@
 					</button>
 					<button
 						type="button"
-						class="flex min-h-14 w-full items-center justify-center rounded-full bg-warn px-6 font-semibold text-bg"
+						class="flex min-h-14 w-full items-center justify-center pill bg-warn px-6 font-semibold text-bg"
 						onclick={leave}
 					>
 						Leave

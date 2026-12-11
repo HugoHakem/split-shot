@@ -120,7 +120,7 @@
 					aria-pressed={!custom && amount === a}
 					onclick={() => ((amount = a), (custom = ''))}
 					class={[
-						'min-h-12 rounded-full border text-sm font-semibold',
+						'min-h-12 pill border text-sm font-semibold',
 						!custom && amount === a ? 'border-accent bg-accent text-on-accent' : 'border-line'
 					]}
 				>
@@ -130,7 +130,7 @@
 			<label>
 				<span class="sr-only">Other amount</span>
 				<input
-					class="min-h-12 w-full rounded-full border border-line bg-surface px-3 text-center text-sm text-text focus:border-accent focus:outline-none"
+					class="min-h-12 w-full pill border border-line bg-surface px-3 text-center text-sm text-text focus:border-accent focus:outline-none"
 					name="amount"
 					inputmode="decimal"
 					placeholder="Other"

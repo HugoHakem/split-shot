@@ -131,7 +131,7 @@
 					aria-pressed={weight === w}
 					onclick={() => (weight = w)}
 					class={[
-						'min-h-11 flex-1 rounded-full border text-sm font-semibold',
+						'min-h-11 flex-1 pill border text-sm font-semibold',
 						weight === w ? 'border-accent bg-accent text-on-accent' : 'border-line text-muted'
 					]}
 				>
@@ -141,7 +141,7 @@
 			<label class="flex-1">
 				<span class="sr-only">Other weight in grams</span>
 				<input
-					class="min-h-11 w-full rounded-full border border-line bg-surface px-3 text-center text-sm text-text focus:border-accent focus:outline-none"
+					class="min-h-11 w-full pill border border-line bg-surface px-3 text-center text-sm text-text focus:border-accent focus:outline-none"
 					name="weight"
 					type="number"
 					min="50"

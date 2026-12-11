@@ -64,7 +64,7 @@
 				{#key pour}
 					{#if pour > 0}
 						<span class={['pour absolute inset-0', lastUnits === 2 && 'dbl', lastMilk && 'milk']}>
-							<span class="flood absolute inset-0 rounded-full"></span>
+							<span class="flood absolute inset-0 pill"></span>
 							<svg viewBox="0 0 168 168" class="absolute inset-0 size-full" aria-hidden="true">
 								<path
 									class="spiral"
@@ -88,7 +88,7 @@
 								/>
 							</svg>
 							<span class="stream absolute top-[70px] left-[70px] size-7 rounded-full"></span>
-							<span class="pour-ring absolute inset-1.5 rounded-full"></span>
+							<span class="pour-ring absolute inset-1.5 pill"></span>
 						</span>
 					{/if}
 				{/key}

@@ -130,7 +130,7 @@
 							</span>
 							<button
 								type="button"
-								class="min-h-11 rounded-full border border-line px-3 text-sm font-semibold text-muted"
+								class="min-h-11 pill border border-line px-3 text-sm font-semibold text-muted"
 								disabled={busy}
 								onclick={() => decide(entry.id, false)}
 							>
@@ -138,7 +138,7 @@
 							</button>
 							<button
 								type="button"
-								class="min-h-11 rounded-full bg-accent px-4 text-sm font-semibold text-on-accent"
+								class="min-h-11 pill bg-accent px-4 text-sm font-semibold text-on-accent"
 								disabled={busy}
 								onclick={() => decide(entry.id, true)}
 							>
@@ -223,7 +223,7 @@
 				{#each [{ value: 'paypal', label: 'PayPal' }, { value: 'other', label: 'Other' }] as option (option.value)}
 					<label
 						class={[
-							'flex min-h-12 items-center justify-center gap-2 rounded-full border text-sm font-semibold',
+							'flex min-h-12 items-center justify-center gap-2 pill border text-sm font-semibold',
 							method === option.value ? 'border-accent bg-accent text-on-accent' : 'border-line'
 						]}
 					>

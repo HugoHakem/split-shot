@@ -106,6 +106,14 @@
 	}
 }
 
+/* Pills (buttons, chips): fully round, with slightly smoother ends where supported. */
+@utility pill {
+	border-radius: calc(infinity* 1px);
+	@supports (corner-shape: squircle) {
+		corner-shape: superellipse(1.3);
+	}
+}
+
 @utility squircle-lg {
 	border-radius: 1.5rem;
 	@supports (corner-shape: squircle) {

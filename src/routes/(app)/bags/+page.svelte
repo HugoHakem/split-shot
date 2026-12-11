@@ -64,7 +64,7 @@
 		<h1 class="font-display text-[34px] leading-none font-extrabold tracking-[-0.03em]">Bags</h1>
 		<a
 			href={resolve('/(app)/bags/new')}
-			class="flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-semibold text-on-accent no-underline"
+			class="flex min-h-11 items-center pill bg-accent px-4 text-sm font-semibold text-on-accent no-underline"
 		>
 			Add bag
 		</a>
