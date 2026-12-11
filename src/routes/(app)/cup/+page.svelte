@@ -105,9 +105,4 @@
 			Milk
 		</button>
 	</div>
-	<p class="mt-3 text-xs text-muted">
-		{units === 2
-			? 'A double uses twice the beans, so it costs 2× a single.'
-			: 'A single is the base price.'}
-	</p>
 </div>
