@@ -85,7 +85,15 @@
 	</div>
 
 	<div class="mt-7">
-		<Cup {pour} {units} {milk} {label} disabled={!bag} onpour={logShot} />
+		<Cup
+			{pour}
+			{units}
+			{milk}
+			filled={coffee.today.length > 0}
+			{label}
+			disabled={!bag}
+			onpour={logShot}
+		/>
 	</div>
 
 	<div class="mt-6 flex items-center gap-2.5">
