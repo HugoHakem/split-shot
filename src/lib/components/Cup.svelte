@@ -38,9 +38,10 @@
 		{#if pour > 0}
 			<span
 				aria-hidden="true"
-				class="float pointer-events-none absolute inset-x-0 -top-2 text-center font-display text-[28px] font-extrabold text-accent-text"
+				class="float pointer-events-none absolute inset-x-0 -top-2 flex items-baseline justify-center gap-1.5 text-accent-text"
 			>
-				+{lastUnits}
+				<span class="font-display text-[28px] font-extrabold">+1</span>
+				<span class="text-sm font-semibold">{lastUnits === 2 ? 'double' : 'single'}</span>
 			</span>
 		{/if}
 	{/key}

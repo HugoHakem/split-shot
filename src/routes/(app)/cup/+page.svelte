@@ -4,7 +4,19 @@
 	// Phase 1: the cup works locally. Logging to the database arrives with the schema (phase 4).
 	let units = $state<1 | 2>(2);
 	let milk = $state(false);
-	let shots = $state(0);
+	// One tap = one coffee. A double counts as two shots of beans, so it costs twice a single.
+	let singles = $state(0);
+	let doubles = $state(0);
+	const coffees = $derived(singles + doubles);
+	const summary = $derived(
+		[
+			coffees === 1 ? 'coffee' : 'coffees',
+			doubles && `${doubles} double${doubles > 1 ? 's' : ''}`,
+			singles && `${singles} single${singles > 1 ? 's' : ''}`
+		]
+			.filter(Boolean)
+			.join(' · ')
+	);
 	let pour = $state(0);
 
 	const label = $derived(
@@ -12,7 +24,8 @@
 	);
 
 	function logShot() {
-		shots += units;
+		if (units === 1) singles += 1;
+		else doubles += 1;
 		pour += 1;
 		navigator.vibrate?.(12);
 	}
@@ -26,9 +39,10 @@
 		<span
 			class="font-display text-[88px] leading-[0.95] font-extrabold tracking-[-0.05em] tabular-nums"
 		>
-			{shots}
+			{coffees}
 		</span>
-		<span class="text-sm text-muted">shots · not saved yet</span>
+		<span class="text-sm text-muted">{summary}</span>
+		<span class="text-xs text-muted">not saved yet</span>
 	</div>
 
 	<div class="mt-7">
@@ -91,4 +105,9 @@
 			Milk
 		</button>
 	</div>
+	<p class="mt-3 text-xs text-muted">
+		{units === 2
+			? 'A double uses twice the beans, so it costs 2× a single.'
+			: 'A single is the base price.'}
+	</p>
 </div>
