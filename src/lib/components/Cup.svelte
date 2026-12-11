@@ -24,6 +24,16 @@
 
 	let { pour, units, milk, filled, label, disabled = false, onpour }: Props = $props();
 
+	/** Splash drops: where they fly to from the centre (px) and their size. */
+	const SPLASH: [number, number, number][] = [
+		[-38, -30, 9],
+		[30, -42, 7],
+		[46, 8, 8],
+		[18, 44, 6],
+		[-30, 36, 7],
+		[-50, -2, 5],
+		[4, -54, 5]
+	];
 	const HEART =
 		'M84 126 C 46 100, 42 58, 66 54 C 77 52, 84 61, 84 70 C 84 61, 91 52, 102 54 C 126 58, 122 100, 84 126 Z';
 
@@ -31,14 +41,16 @@
 	let lastMilk = $state(false);
 	let lastUnits = $state<1 | 2>(2);
 	let wasFilled = $state(false);
-	let stream = $state<{ from: Point; to: Point } | null>(null);
+	// No stream with reduced motion; the cup then fills at once.
+	let still = $state(false);
+	let stream = $state<{ to: Point } | null>(null);
 	let coffee = $state<HTMLElement>();
 
 	// A double pours longer.
 	const timing = $derived(
 		lastUnits === 2
-			? { stream: 1500, land: 630, fill: 950 }
-			: { stream: 1100, land: 460, fill: 680 }
+			? { stream: 1650, land: 760, fill: 950 }
+			: { stream: 1250, land: 580, fill: 700 }
 	);
 
 	function tap() {
@@ -46,22 +58,17 @@
 		lastUnits = units;
 		wasFilled = filled;
 		const rect = coffee?.getBoundingClientRect();
-		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		stream =
-			rect && !still
-				? {
-						from: { x: -24, y: -24 },
-						to: { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 }
-					}
-				: null;
+			rect && !still ? { to: { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 } } : null;
 		onpour();
 	}
 </script>
 
 <div
 	class="relative"
-	style:--land="{stream ? timing.land : 0}ms"
-	style:--fill="{stream ? timing.fill : 300}ms"
+	style:--land="{still ? 0 : timing.land}ms"
+	style:--fill="{still ? 300 : timing.fill}ms"
 >
 	{#key pour}
 		{#if pour > 0}
@@ -74,12 +81,7 @@
 			</span>
 		{/if}
 		{#if stream}
-			<PourStream
-				from={stream.from}
-				to={stream.to}
-				duration={timing.stream}
-				ondone={() => (stream = null)}
-			/>
+			<PourStream to={stream.to} duration={timing.stream} ondone={() => (stream = null)} />
 		{/if}
 	{/key}
 	<button
@@ -115,6 +117,16 @@
 					</span>
 					{#if pour > 0}
 						<span class="ripple absolute inset-2 rounded-full"></span>
+						<!-- Splash where the stream lands. -->
+						{#each SPLASH as [x, y, size], i (i)}
+							<span
+								class="drop absolute top-1/2 left-1/2 rounded-full"
+								style:--x="{x}px"
+								style:--y="{y}px"
+								style:width="{size}px"
+								style:height="{size}px"
+							></span>
+						{/each}
 						{#if lastMilk}
 							<svg viewBox="0 0 168 168" class="absolute inset-0 size-full" aria-hidden="true">
 								<path class="heartfill" d={HEART} fill="#FBF3E6" />
@@ -196,6 +208,26 @@
 	.fresh {
 		background: radial-gradient(circle at 50% 50%, #1e0b03 0%, #2e1306 55%, #4a210b 100%);
 		animation: fade calc(var(--fill) * 1.3) ease-in-out calc(var(--land) + var(--fill) * 0.45) both;
+	}
+	.drop {
+		opacity: 0;
+		margin: -4px;
+		background: radial-gradient(circle at 35% 35%, #8a4a1c, #2a1105 70%);
+		animation: splash calc(var(--fill) * 0.7) cubic-bezier(0.2, 0.7, 0.4, 1) var(--land);
+	}
+	@keyframes splash {
+		0% {
+			opacity: 1;
+			transform: translate(0, 0) scale(0.4);
+		}
+		45% {
+			opacity: 1;
+			transform: translate(var(--x), var(--y)) scale(1.25);
+		}
+		100% {
+			opacity: 0;
+			transform: translate(calc(var(--x) * 1.15), calc(var(--y) * 1.15)) scale(0.5);
+		}
 	}
 	.ripple {
 		opacity: 0;
@@ -325,6 +357,7 @@
 		.drain,
 		.swirl,
 		.ripple,
+		.drop,
 		.float {
 			animation: none;
 			transition: none;

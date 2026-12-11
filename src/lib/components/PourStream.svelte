@@ -1,35 +1,62 @@
 <script lang="ts">
 	/**
-	 * The coffee stream: it flows from `from` (a corner of the screen) in one
-	 * turn down into the cup at `to`, then its tail follows it in. Drawn on a
-	 * fixed full-screen layer; the head and tail are moved every frame.
+	 * The coffee stream: it flows in from beyond the top-left corner, sweeps
+	 * across the upper screen and sinks into the cup at `to`, then its tail
+	 * follows it in. Shaded like a round stream (dark edges, warm core, a glossy
+	 * highlight on the side facing the light), its edges wobble as it flows.
+	 * Drawn on a fixed full-screen layer; updated every frame.
 	 */
 	import { onMount } from 'svelte';
-	import { pourPath, visiblePart, type Point } from '#lib/pour.js';
+	import { ribbon, streamPath, visiblePart, type Point } from '#lib/pour.js';
 
 	interface Props {
-		from: Point;
 		to: Point;
 		/** Whole animation in ms; the stream lands about 40% in. */
 		duration: number;
-		onland?: () => void;
 		ondone?: () => void;
 	}
 
-	let { from, to, duration, onland, ondone }: Props = $props();
+	let { to, duration, ondone }: Props = $props();
 
 	const id = $props.id();
-	const pour = $derived(pourPath(from, to));
-	let masks = $state<SVGPathElement[]>([]);
-	let flow = $state(0);
 
-	const LAND = 0.42;
-	const easeOut = (x: number) => 1 - (1 - x) * (1 - x);
+	// Sized to the screen: thick, entering from beyond the top-left corner.
+	const vw = window.innerWidth;
+	const width = Math.min(130, Math.max(70, vw * 0.24));
+	const seed = Math.random();
+	const stream = $derived(
+		streamPath({ x: -width * 0.6, y: -width * 0.9 }, to, {
+			width,
+			reach: Math.min(to.x, vw - to.x),
+			seed
+		})
+	);
+
+	/** Bands across the stream, back to front: [share of width, shift to the light, fill]. */
+	const BANDS: [number, number, string][] = [
+		[1.12, -0.14, 'rgb(30 11 3 / 0.22)'],
+		[1, 0, '#2a1206'],
+		[0.8, 0.05, '#4a220c'],
+		[0.5, 0.14, '#6e3715'],
+		[0.24, 0.26, '#9a5a2a'],
+		[0.09, 0.36, 'rgb(255 222 175 / 0.7)']
+	];
+	/** Streaks running down the stream: [share of width, speed, opacity]. */
+	const STREAKS: [number, number, number][] = [
+		[0.12, 0.9, 0.26],
+		[0.06, 0.65, 0.18]
+	];
+
+	let masks = $state<SVGPathElement[]>([]);
+	let bands = $state<SVGPathElement[]>([]);
+	let streaks = $state<SVGPathElement[]>([]);
+
+	const easeOut = (x: number) => 1 - Math.pow(1 - x, 2.2);
 	const easeIn = (x: number) => x * x;
 	const between = (x: number, a: number, b: number) => Math.min(1, Math.max(0, (x - a) / (b - a)));
 
-	function show(head: number, tail: number) {
-		pour.pieces.forEach((piece, i) => {
+	function draw(head: number, tail: number, elapsed: number) {
+		stream.pieces.forEach((piece, i) => {
 			const part = visiblePart(piece, tail, head);
 			const el = masks[i];
 			if (!el) return;
@@ -39,23 +66,24 @@
 				el.setAttribute('stroke-dashoffset', String(part.dashoffset));
 			}
 		});
+		const phase = elapsed / 70;
+		BANDS.forEach(([share, shift], i) =>
+			bands[i]?.setAttribute('d', ribbon(stream, share, shift, phase))
+		);
+		streaks.forEach((el, k) => {
+			const speed = STREAKS[k % STREAKS.length][1];
+			el?.setAttribute('stroke-dashoffset', String(-elapsed * speed));
+		});
 	}
 
 	onMount(() => {
 		const started = performance.now();
-		let landed = false;
 		let alive = true;
 		let frame = requestAnimationFrame(function step(now) {
 			if (!alive) return;
-			const t = Math.min(1, (now - started) / duration);
-			const head = easeOut(between(t, 0, 0.45));
-			const tail = easeIn(between(t, 0.3, 0.78));
-			show(head, tail);
-			flow = (now - started) / 600;
-			if (!landed && t >= LAND) {
-				landed = true;
-				onland?.();
-			}
+			const elapsed = now - started;
+			const t = Math.min(1, elapsed / duration);
+			draw(easeOut(between(t, 0, 0.48)), easeIn(between(t, 0.3, 0.8)), elapsed);
 			if (t < 1) frame = requestAnimationFrame(step);
 			else ondone?.();
 		});
@@ -69,47 +97,49 @@
 <svg class="pointer-events-none fixed inset-0 z-50 size-full" aria-hidden="true">
 	<defs>
 		<mask id="{id}-flow" maskUnits="userSpaceOnUse">
-			{#each pour.pieces as piece, i (i)}
+			{#each stream.pieces as piece, i (i)}
 				<path
 					bind:this={masks[i]}
 					d={piece.d}
 					pathLength="1"
 					fill="none"
 					stroke="white"
-					stroke-width={piece.width + 4}
+					stroke-width={piece.width * 1.4 + 6}
 					stroke-linecap="round"
 					stroke-linejoin="round"
 					visibility="hidden"
 				/>
 			{/each}
 		</mask>
-		<filter id="{id}-shadow" x="-10%" y="-10%" width="120%" height="120%">
-			<feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#1e0b03" flood-opacity="0.35" />
-		</filter>
+		<filter id="{id}-shadow"><feGaussianBlur stdDeviation="5" /></filter>
+		<filter id="{id}-soft"><feGaussianBlur stdDeviation="1.4" /></filter>
+		<filter id="{id}-streak"><feGaussianBlur stdDeviation="2" /></filter>
 	</defs>
-	<g mask="url(#{id}-flow)" filter="url(#{id}-shadow)">
-		<path d={pour.ribbon} fill="#3a1a08" />
-	</g>
-	<!-- A highlight running down the stream, so it reads as flowing liquid. -->
 	<g mask="url(#{id}-flow)">
-		{#each pour.pieces as piece, i (i)}
-			<path
-				d={piece.d}
-				fill="none"
-				stroke="rgb(236 178 112 / 0.45)"
-				stroke-width={Math.max(1, piece.width * 0.22)}
-				stroke-linecap="round"
-				stroke-linejoin="round"
-			/>
-			<path
-				d={piece.d}
-				fill="none"
-				stroke="rgb(255 226 180 / 0.35)"
-				stroke-width={Math.max(1, piece.width * 0.1)}
-				stroke-linecap="round"
-				stroke-dasharray="{piece.width * 0.9} {piece.width * 1.6}"
-				stroke-dashoffset={-flow * piece.width * 6}
-			/>
-		{/each}
+		<g filter="url(#{id}-shadow)">
+			<path bind:this={bands[0]} fill={BANDS[0][2]} />
+		</g>
+		<path bind:this={bands[1]} fill={BANDS[1][2]} />
+		<g filter="url(#{id}-soft)">
+			{#each BANDS.slice(2) as band, i (i)}
+				<path bind:this={bands[i + 2]} fill={band[2]} />
+			{/each}
+		</g>
+		<!-- Streaks running down the stream, so it reads as flowing. -->
+		<g filter="url(#{id}-streak)">
+			{#each stream.pieces as piece, j (j)}
+				{#each STREAKS as [share, , opacity], k (k)}
+					<path
+						bind:this={streaks[j * STREAKS.length + k]}
+						d={piece.d}
+						fill="none"
+						stroke="rgb(255 228 190 / {opacity})"
+						stroke-width={piece.width * share}
+						stroke-linecap="round"
+						stroke-dasharray="{piece.width * (0.6 + k * 0.5)} {piece.width * (1.2 + k * 0.8)}"
+					/>
+				{/each}
+			{/each}
+		</g>
 	</g>
 </svg>
