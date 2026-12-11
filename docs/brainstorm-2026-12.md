@@ -1,4 +1,4 @@
-I am trying to understand what framework to use to build web-apps (eventually packageable into proper apps later) 
+I am trying to understand what framework to use to build web-apps (eventually packageable into proper apps later)
 I guess Astro is not the best framework for that?
 
 You're right: Astro isn't the best fit. It's built for content-heavy sites like blogs, docs and marketing pages, where most of the page is static HTML with a few interactive "islands". You can build an app with it, but you'd be working against its design.
@@ -127,7 +127,7 @@ For the look I went with warm off-white paper, an espresso-dark card for money, 
 
 Once you like the direction, export the screens or take screenshots and put them in the repo as the visual reference for Claude Code.
 
-How about a coffee leaderboard ? 
+How about a coffee leaderboard ?
 Also it doesn't feel very unique neither is appealing so far and very generic. It may also feel like a lot of information
 
 Coffee split app screens

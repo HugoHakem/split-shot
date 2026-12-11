@@ -1,12 +1,55 @@
 ---
 name: coffee-counter project context
-description: Full architecture, design system, features, DB schema, and dev setup for CoffeeCounter — current as of 2026-05-01 (updated 2026-05-01 session 2)
+description: Full architecture, design system, features, DB schema, review findings, product scope, and dev setup for CoffeeCounter — current as of 2026-05-02
 type: project
 ---
 
-CoffeeCounter is a mobile-first Astro SSR app for tracking shared coffee consumption, voting on beans, and splitting costs fairly. Originally built for EBI scientists; now open to any group via invite links.
+CoffeeCounter is a mobile-first Astro SSR app for tracking shared coffee consumption, voting on beans, and splitting costs fairly. Originally built for EBI scientists; now open to any group via invite links. Current expected deployment scope is a small trusted daily-use group on free Supabase hosting, not a large public multi-tenant app.
 
 **Why:** People share a machine and buy bags together. They need a tap-to-log interface, bean voting, cost splitting proportional to consumption, bag-level tracking, and debt settlement.
+
+**Current status (2026-05-02 review):** `pnpm build` passes, but the app is not ship-ready until the security and accounting issues in `TODO.md` are resolved. A separate trusted-group product plan lives in `TODO_PRODUCT.md`.
+
+Out of scope for the near-term product:
+
+- Payment integrations, bank details, payment links, or receipts
+- Data export and migration tooling
+- Notifications, reminders, and automated nudges
+- Large public-user-base scaling work
+
+Near-term product priorities after the security fixes:
+
+- Undo/correction flows for coffee logs
+- Edit bean bag details
+- Reopen finished bags
+- Settlement reversal or lightweight confirmation
+- Bag-level balance explanations
+- Profile display name editing
+- Group rename and standalone ownership transfer
+
+---
+
+## Review Findings — 2026-05-02
+
+The deep review found several P0/P1 issues. Use `TODO.md` as the canonical remediation plan.
+
+Ship blockers:
+
+- RLS allows any authenticated user to read all `groups` rows, including invite tokens.
+- `group_members` insert policy lets authenticated users self-insert into arbitrary groups and does not prevent self-assigned `owner` role.
+- The intended one-group-per-user rule is not enforced by a unique database constraint.
+- Owner leave, kick, transfer, and last-member group deletion are not supported by current production RLS, and the API ignores several mutation errors.
+- `/api/settle/log` accepts a receiver outside the current group, which can corrupt or hide settlement balances.
+- Settlement math rounds each user's share independently and can create impossible one-cent residuals.
+- `/api/coffee/log` does not validate that a supplied `bean_bag_id` belongs to the current group and is active.
+- `DEV_BYPASS_AUTH=true` uses a service-role client and must never be enabled in production.
+
+Important follow-up security work:
+
+- Restrict `/auth/callback?next=` to safe relative app paths.
+- Reduce `profiles_select_all` to group-scoped profile visibility.
+- Add CSRF/origin protection for state-changing routes.
+- Add automated checks and tests; `astro check` is not configured yet because `@astrojs/check` and `typescript` are missing.
 
 ---
 
@@ -36,6 +79,7 @@ CoffeeCounter is a mobile-first Astro SSR app for tracking shared coffee consump
 ### Dev bypass
 
 `DEV_BYPASS_AUTH=true` in `.env` skips real auth:
+
 - Supports **3 mock users** switchable at runtime — no re-deploy needed:
   - `hakem` (`de22d43d-ef42-4233-8f73-0c8ab748684e`)
   - `testuser2` (`aaaaaaaa-0000-4000-8000-000000000002`)
@@ -52,6 +96,7 @@ CoffeeCounter is a mobile-first Astro SSR app for tracking shared coffee consump
 Every user belongs to exactly **one group**. All data (beans, logs, settlements) is scoped to the group.
 
 ### Onboarding flow
+
 - Middleware redirects authenticated users with no group to `/profile` (not `/groups/new`)
 - `/profile` shows a "no group" card when user has no group — inline join input (POSTs to `/groups/new`) + "Create a group" link
 - `/groups/new` — create a new group OR paste an invite link to join
@@ -60,20 +105,24 @@ Every user belongs to exactly **one group**. All data (beans, logs, settlements)
 - All 4 main pages also have page-level `if (!group) redirect('/profile')` guards
 
 ### Invite links
+
 - Format: `{origin}/join/{group.invite_token}` — invite_token is a UUID
 - Owner can regenerate the token via `POST /api/groups/invite-refresh`
 - The invite URL is shown in the profile page group card (copy button for all members)
 
 ### Leaving a group
+
 - `POST /api/groups/leave` — debt-checked; requires `new_owner_id` in body if owner with others remaining
 - If last member: group is deleted entirely
 - Debt check: runs the same Minimum Cash Flow calculation as `settle.astro`; blocks if `|net| >= 1 cent`
 
 ### Removing a member (owner only)
+
 - `POST /api/groups/kick` — owner-only; same debt check as leave; re-uses `getUserNetCents` exported from `leave.ts`
 - Profile page shows Remove button per non-self member; clicking opens a bottom-sheet confirmation modal (modal-backdrop/modal-sheet pattern) with member name, warning, and full-width buttons
 
 ### Ownership transfer
+
 - Owner's "Leave group" first-click reveals a successor picker (`<select>` of other members)
 - Second click sends `new_owner_id` to `/api/groups/leave`
 
@@ -84,20 +133,21 @@ Every user belongs to exactly **one group**. All data (beans, logs, settlements)
 All color tokens are CSS custom properties (`--c-*`) in `src/styles/global.css`.
 Default: **light parchment** theme. Dark overrides under `html[data-theme="dark"]`.
 
-| Token | Light | Dark |
-|-------|-------|------|
-| `--c-bg` | `#FAF5EE` | `#0A0705` |
-| `--c-surface` | `#FFFFFF` | `#160E08` |
-| `--c-accent` | `#C47820` | `#C47820` (same) |
-| `--c-ink` | `#1C0F05` | `#F0DCC8` |
-| `--c-border` | `#E5D5B8` | `#422610` |
-| `--c-err` | `#B01C1C` | `#C84040` |
+| Token         | Light     | Dark             |
+| ------------- | --------- | ---------------- |
+| `--c-bg`      | `#FAF5EE` | `#0A0705`        |
+| `--c-surface` | `#FFFFFF` | `#160E08`        |
+| `--c-accent`  | `#C47820` | `#C47820` (same) |
+| `--c-ink`     | `#1C0F05` | `#F0DCC8`        |
+| `--c-border`  | `#E5D5B8` | `#422610`        |
+| `--c-err`     | `#B01C1C` | `#C84040`        |
 
 RGB-channel variants (`--c-ink-rgb`, `--c-accent-rgb`, `--c-ok-rgb`, `--c-err-rgb`) exist for `rgba()` in inline styles.
 
 **Fonts:** `Fraunces` (display headings) · `Outfit` (body) · `IBM Plex Mono` (data/numbers)
 
 ### Theme toggle
+
 - `Layout.astro` has moon/sun button (`#theme-toggle`) in the top bar
 - **Anti-FOUC:** `<script is:inline>` reads `localStorage('coffee-theme')` and sets `data-theme` before first paint
 - Layout top bar also shows a group name badge (amber pill, `IBM Plex Mono`) when user is in a group
@@ -186,12 +236,12 @@ The `groups` table allows any authenticated user to SELECT (needed for invite to
 ### 9g/cup heuristics
 
 ```typescript
-const GRAMS_PER_CUP = 9
-const cups_possible = Math.floor(bean.weight_grams / GRAMS_PER_CUP)
-const cups_logged   = cupsPerBag.get(bean.id) ?? 0
-const remaining     = Math.max(0, cups_possible - cups_logged)
-const pct           = Math.min(100, (cups_logged / cups_possible) * 100)
-const isLow         = bean.is_active && pct >= 75
+const GRAMS_PER_CUP = 9;
+const cups_possible = Math.floor(bean.weight_grams / GRAMS_PER_CUP);
+const cups_logged = cupsPerBag.get(bean.id) ?? 0;
+const remaining = Math.max(0, cups_possible - cups_logged);
+const pct = Math.min(100, (cups_logged / cups_possible) * 100);
+const isLow = bean.is_active && pct >= 75;
 ```
 
 ### Price per cup (beans page only)
@@ -211,6 +261,7 @@ The same `getUserNetCents()` logic from `leave.ts` is used to gate group leave/k
 ## Coffee Logging — Bean Picker
 
 `CoffeeLogButton.tsx` logic on button press:
+
 - **0 active bags** → button disabled, hint: "No active bags — add beans first"
 - **1 active bag** → log immediately with that bag's ID
 - **2+ active bags** → show `BeanPickerSheet` modal; user selects a bag
@@ -221,30 +272,30 @@ The same `getUserNetCents()` logic from `leave.ts` is used to gate group leave/k
 
 All have RLS. All data-tables have a `group_id` FK (added in migration 003).
 
-| Table | Key columns |
-|-------|-------------|
-| `profiles` | `id` (FK → auth.users), `username`, `full_name`, `avatar_url` |
-| `groups` | `id`, `name`, `invite_token` (uuid, unique), `created_by`, `created_at` |
-| `group_members` | `group_id`, `user_id`, `role` ('owner'\|'member'), `joined_at` |
-| `bean_bags` | `id`, `name`, `roaster`, `origin`, `weight_grams`, `price_cents`, `notes`, `is_active`, `registered_by`, `group_id` |
-| `coffee_logs` | `id`, `user_id`, `bean_bag_id` (nullable), `logged_at`, `group_id` |
-| `bean_votes` | `id`, `user_id`, `bean_bag_id`, `rating` (1–5) |
-| `settlements` | `id`, `payer_id`, `receiver_id`, `amount_cents`, `note`, `settled_at`, `group_id` |
+| Table           | Key columns                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `profiles`      | `id` (FK → auth.users), `username`, `full_name`, `avatar_url`                                                       |
+| `groups`        | `id`, `name`, `invite_token` (uuid, unique), `created_by`, `created_at`                                             |
+| `group_members` | `group_id`, `user_id`, `role` ('owner'\|'member'), `joined_at`                                                      |
+| `bean_bags`     | `id`, `name`, `roaster`, `origin`, `weight_grams`, `price_cents`, `notes`, `is_active`, `registered_by`, `group_id` |
+| `coffee_logs`   | `id`, `user_id`, `bean_bag_id` (nullable), `logged_at`, `group_id`                                                  |
+| `bean_votes`    | `id`, `user_id`, `bean_bag_id`, `rating` (1–5)                                                                      |
+| `settlements`   | `id`, `payer_id`, `receiver_id`, `amount_cents`, `note`, `settled_at`, `group_id`                                   |
 
 ---
 
 ## API Routes
 
-| Route | Method | Auth | Notes |
-|-------|--------|------|-------|
-| `/api/coffee/log` | POST | required | `{ bean_bag_id? }` — group_id injected from locals |
-| `/api/beans/add` | POST | required | `{ name, roaster?, origin?, weight_grams, price_cents, notes? }` — group_id injected |
-| `/api/beans/vote` | POST | required | `{ bean_bag_id, rating }` — upserts |
-| `/api/beans/finish` | POST | required | `{ bean_bag_id }` — sets is_active=false |
-| `/api/settle/log` | POST | required | `{ receiver_id, amount_cents, note? }` — group_id injected |
-| `/api/groups/leave` | POST | required | `{ new_owner_id? }` — required when owner with others; debt-checked |
-| `/api/groups/kick` | POST | owner only | `{ user_id }` — removes member; debt-checked |
-| `/api/groups/invite-refresh` | POST | owner only | Regenerates group invite_token |
+| Route                        | Method | Auth       | Notes                                                                                |
+| ---------------------------- | ------ | ---------- | ------------------------------------------------------------------------------------ |
+| `/api/coffee/log`            | POST   | required   | `{ bean_bag_id? }` — group_id injected from locals                                   |
+| `/api/beans/add`             | POST   | required   | `{ name, roaster?, origin?, weight_grams, price_cents, notes? }` — group_id injected |
+| `/api/beans/vote`            | POST   | required   | `{ bean_bag_id, rating }` — upserts                                                  |
+| `/api/beans/finish`          | POST   | required   | `{ bean_bag_id }` — sets is_active=false                                             |
+| `/api/settle/log`            | POST   | required   | `{ receiver_id, amount_cents, note? }` — group_id injected                           |
+| `/api/groups/leave`          | POST   | required   | `{ new_owner_id? }` — required when owner with others; debt-checked                  |
+| `/api/groups/kick`           | POST   | owner only | `{ user_id }` — removes member; debt-checked                                         |
+| `/api/groups/invite-refresh` | POST   | owner only | Regenerates group invite_token                                                       |
 
 ---
 
@@ -257,6 +308,7 @@ pnpm preview   # preview the build
 ```
 
 `.env` variables needed:
+
 ```
 PUBLIC_SUPABASE_URL=...
 PUBLIC_SUPABASE_PUBLISHABLE_KEY=...
