@@ -1,0 +1,69 @@
+import type { Tables } from './database.types.js';
+import { auth } from './session.svelte.js';
+import { supabase } from './supabase.js';
+
+export type Group = Tables<'groups'>;
+export type Participant = Tables<'participants'>;
+
+/**
+ * The caller's group and its members. Row-level security only returns the
+ * group the signed-in user currently belongs to, so "no row" means "no group".
+ */
+class GroupState {
+	group = $state<Group | null>(null);
+	participants = $state<Participant[]>([]);
+	/** The user id the data was loaded for; null until the first load. */
+	loadedFor = $state<string | null>(null);
+	loading = $state(false);
+
+	get loaded(): boolean {
+		return this.loadedFor !== null && this.loadedFor === auth.userId;
+	}
+
+	/** Active members, in the order they joined. */
+	get members(): Participant[] {
+		return this.participants.filter((p) => p.kind === 'member' && !p.left_at);
+	}
+
+	get me(): Participant | null {
+		return this.members.find((p) => p.user_id === auth.userId) ?? null;
+	}
+
+	get isOwner(): boolean {
+		return this.me?.role === 'owner';
+	}
+
+	get treasurer(): Participant | null {
+		return this.participants.find((p) => p.id === this.group?.treasurer_id) ?? null;
+	}
+
+	async load(): Promise<void> {
+		const userId = auth.userId;
+		if (!userId) {
+			this.clear();
+			return;
+		}
+		this.loading = true;
+		try {
+			const [groups, participants] = await Promise.all([
+				supabase.from('groups').select('*').maybeSingle(),
+				supabase.from('participants').select('*').order('joined_at')
+			]);
+			if (groups.error) throw groups.error;
+			if (participants.error) throw participants.error;
+			this.group = groups.data;
+			this.participants = groups.data ? participants.data : [];
+			this.loadedFor = userId;
+		} finally {
+			this.loading = false;
+		}
+	}
+
+	clear(): void {
+		this.group = null;
+		this.participants = [];
+		this.loadedFor = null;
+	}
+}
+
+export const group = new GroupState();

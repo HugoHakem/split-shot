@@ -1,22 +1,52 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import TabBar from '#lib/components/TabBar.svelte';
+	import { initials } from '#lib/format.js';
+	import { group } from '#lib/group.svelte.js';
+	import { auth } from '#lib/session.svelte.js';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
+
+	// Only members of a group get past this point.
+	$effect(() => {
+		if (!auth.ready) return;
+		if (!auth.session) {
+			void goto(resolve('/'), { replaceState: true });
+		} else if (!group.loaded) {
+			if (!group.loading) void group.load();
+		} else if (!group.group) {
+			void goto(resolve('/'), { replaceState: true });
+		}
+	});
 </script>
 
-<div class="mx-auto flex min-h-dvh max-w-md flex-col">
-	<header class="flex items-center justify-between px-6 pt-[max(1.25rem,env(safe-area-inset-top))]">
-		<span class="font-display text-lg font-bold">Lab 3</span>
-		<span
-			class="flex size-9 items-center justify-center rounded-full bg-accent text-[13px] font-semibold text-on-accent"
-			aria-hidden="true"
+{#if group.loaded && group.group && group.me}
+	<div class="mx-auto flex min-h-dvh max-w-md flex-col">
+		<header
+			class="flex items-center justify-between gap-4 px-6 pt-[max(1.25rem,env(safe-area-inset-top))]"
 		>
-			HH
-		</span>
-	</header>
-	<main class="flex flex-1 flex-col px-6 pb-3">
-		{@render children()}
-	</main>
-	<TabBar />
-</div>
+			<span class="truncate font-display text-lg font-bold">{group.group.name}</span>
+			<a
+				href={resolve('/(app)/me')}
+				class="-mr-1 flex size-11 shrink-0 items-center justify-center rounded-full"
+				aria-label="Profile and group"
+			>
+				<span
+					class="flex size-9 items-center justify-center rounded-full bg-accent text-[13px] font-semibold text-on-accent"
+				>
+					{initials(group.me.display_name)}
+				</span>
+			</a>
+		</header>
+		<main class="flex flex-1 flex-col px-6 pb-3">
+			{@render children()}
+		</main>
+		<TabBar />
+	</div>
+{:else}
+	<div class="flex min-h-dvh items-center justify-center text-muted" aria-busy="true">
+		<span class="sr-only">Loading</span>
+	</div>
+{/if}

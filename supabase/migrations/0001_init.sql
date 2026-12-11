@@ -449,7 +449,9 @@ language plpgsql security definer set search_path = ''
 as $$
 declare
   v_settings public.settings;
-  v_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
+  -- Only a confirmed email counts (read from the account, not the token).
+  v_email text := lower(coalesce(
+    (select u.email from auth.users u where u.id = auth.uid() and u.email_confirmed_at is not null), ''));
   v_group uuid;
   v_me uuid;
 begin

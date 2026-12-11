@@ -1,11 +1,15 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { group } from '#lib/group.svelte.js';
 	import { auth } from '#lib/session.svelte.js';
+	import { ui } from '#lib/ui.js';
 
-	// Signed-in people go straight to the cup.
+	// People already in a group go straight to the cup.
 	$effect(() => {
-		if (auth.ready && auth.session) void goto(resolve('/(app)/cup'), { replaceState: true });
+		if (!auth.ready || !auth.session) return;
+		if (!group.loaded && !group.loading) void group.load();
+		else if (group.loaded && group.group) void goto(resolve('/(app)/cup'), { replaceState: true });
 	});
 </script>
 
@@ -44,14 +48,11 @@
 	</div>
 
 	<div class="mt-auto flex flex-col gap-2.5 pt-8">
-		<a
-			href={resolve('/(app)/cup')}
-			class="flex min-h-14 items-center justify-center rounded-full bg-accent font-semibold text-on-accent no-underline"
-		>
-			Open the app
-		</a>
+		<a href={resolve('/start')} class={ui.primary}>Start a group</a>
+		<a href={resolve('/join')} class={ui.secondary}>I have an invite</a>
 		<p class="text-center text-[13px] leading-snug text-muted">
-			Joining a group? Open the invite link you were sent.
+			Already a member on another device?
+			<a href={resolve('/signin')} class={ui.link}>Sign in with email</a>
 		</p>
 	</div>
 </main>

@@ -4,20 +4,23 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-create schema if not exists tests;
+drop schema if exists tests cascade;
+create schema tests;
 grant usage on schema tests to authenticated;
 
--- Create a user in auth.users and return their id.
-create or replace function tests.create_user(p_email text default null, p_anonymous boolean default false)
+-- Create a user in auth.users and return their id. An email is confirmed unless p_confirmed is false.
+create or replace function tests.create_user(
+  p_email text default null, p_anonymous boolean default false, p_confirmed boolean default true
+)
 returns uuid
 language plpgsql security definer set search_path = ''
 as $$
 declare
   v_id uuid := gen_random_uuid();
 begin
-  insert into auth.users (id, instance_id, aud, role, email, is_anonymous, created_at, updated_at)
+  insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, is_anonymous, created_at, updated_at)
   values (v_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-          p_email, p_anonymous, now(), now());
+          p_email, case when p_email is not null and p_confirmed then now() end, p_anonymous, now(), now());
   return v_id;
 end;
 $$;

@@ -1,0 +1,719 @@
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+export type Database = {
+	graphql_public: {
+		Tables: {
+			[_ in never]: never;
+		};
+		Views: {
+			[_ in never]: never;
+		};
+		Functions: {
+			graphql: {
+				Args: { extensions?: Json; operationName?: string; query?: string; variables?: Json };
+				Returns: Json;
+			};
+		};
+		Enums: {
+			[_ in never]: never;
+		};
+		CompositeTypes: {
+			[_ in never]: never;
+		};
+	};
+	public: {
+		Tables: {
+			audit_events: {
+				Row: {
+					action: string;
+					actor_id: string | null;
+					created_at: string;
+					details: NonNullable<Json>;
+					group_id: string;
+					id: string;
+					target_id: string | null;
+				};
+				ComputedFields: never;
+				Insert: {
+					action: string;
+					actor_id?: string | null;
+					created_at?: string;
+					details?: NonNullable<Json>;
+					group_id: string;
+					id?: string;
+					target_id?: string | null;
+				};
+				Update: {
+					action?: string;
+					actor_id?: string | null;
+					created_at?: string;
+					details?: NonNullable<Json>;
+					group_id?: string;
+					id?: string;
+					target_id?: string | null;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'audit_events_actor_id_fkey';
+						columns: ['actor_id'];
+						isOneToOne: false;
+						referencedRelation: 'participants';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'audit_events_group_id_fkey';
+						columns: ['group_id'];
+						isOneToOne: false;
+						referencedRelation: 'groups';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			bean_bags: {
+				Row: {
+					entry_id: string;
+					finished_at: string | null;
+					finished_by: string | null;
+					group_id: string;
+					id: string;
+					name: string;
+					opened_at: string;
+					origin: string | null;
+					price_cents: number;
+					roaster: string | null;
+					voided_at: string | null;
+					voided_by: string | null;
+					weight_grams: number;
+				};
+				ComputedFields: never;
+				Insert: {
+					entry_id: string;
+					finished_at?: string | null;
+					finished_by?: string | null;
+					group_id: string;
+					id?: string;
+					name: string;
+					opened_at?: string;
+					origin?: string | null;
+					price_cents: number;
+					roaster?: string | null;
+					voided_at?: string | null;
+					voided_by?: string | null;
+					weight_grams: number;
+				};
+				Update: {
+					entry_id?: string;
+					finished_at?: string | null;
+					finished_by?: string | null;
+					group_id?: string;
+					id?: string;
+					name?: string;
+					opened_at?: string;
+					origin?: string | null;
+					price_cents?: number;
+					roaster?: string | null;
+					voided_at?: string | null;
+					voided_by?: string | null;
+					weight_grams?: number;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'bean_bags_entry_id_fkey';
+						columns: ['entry_id'];
+						isOneToOne: true;
+						referencedRelation: 'entries';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'bean_bags_finished_by_fkey';
+						columns: ['finished_by'];
+						isOneToOne: false;
+						referencedRelation: 'participants';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'bean_bags_group_id_fkey';
+						columns: ['group_id'];
+						isOneToOne: false;
+						referencedRelation: 'groups';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'bean_bags_voided_by_fkey';
+						columns: ['voided_by'];
+						isOneToOne: false;
+						referencedRelation: 'participants';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			bean_notes: {
+				Row: {
+					bean_bag_id: string;
+					note: string;
+					participant_id: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					bean_bag_id: string;
+					note: string;
+					participant_id: string;
+				};
+				Update: {
+					bean_bag_id?: string;
+					note?: string;
+					participant_id?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'bean_notes_bean_bag_id_fkey';
+						columns: ['bean_bag_id'];
+						isOneToOne: false;
+						referencedRelation: 'bean_bags';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'bean_notes_participant_id_fkey';
+						columns: ['participant_id'];
+						isOneToOne: false;
+						referencedRelation: 'participants';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			bean_votes: {
+				Row: {
+					bean_bag_id: string;
+					participant_id: string;
+					rating: number;
+					updated_at: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					bean_bag_id: string;
+					participant_id: string;
+					rating: number;
+					updated_at?: string;
+				};
+				Update: {
+					bean_bag_id?: string;
+					participant_id?: string;
+					rating?: number;
+					updated_at?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'bean_votes_bean_bag_id_fkey';
+						columns: ['bean_bag_id'];
+						isOneToOne: false;
+						referencedRelation: 'bean_bags';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'bean_votes_participant_id_fkey';
+						columns: ['participant_id'];
+						isOneToOne: false;
+						referencedRelation: 'participants';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			coffee_logs: {
+				Row: {
+					bean_bag_id: string;
+					group_id: string;
+					id: string;
+					logged_at: string;
+					milk: boolean;
+					participant_id: string;
+					units: number;
+					voided_at: string | null;
+				};
+				ComputedFields: never;
+				Insert: {
+					bean_bag_id: string;
+					group_id: string;
+					id?: string;
+					logged_at?: string;
+					milk?: boolean;
+					participant_id: string;
+					units: number;
+					voided_at?: string | null;
+				};
+				Update: {
+					bean_bag_id?: string;
+					group_id?: string;
+					id?: string;
+					logged_at?: string;
+					milk?: boolean;
+					participant_id?: string;
+					units?: number;
+					voided_at?: string | null;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'coffee_logs_bean_bag_id_fkey';
+						columns: ['bean_bag_id'];
+						isOneToOne: false;
+						referencedRelation: 'bean_bags';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'coffee_logs_group_id_fkey';
+						columns: ['group_id'];
+						isOneToOne: false;
+						referencedRelation: 'groups';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'coffee_logs_participant_id_fkey';
+						columns: ['participant_id'];
+						isOneToOne: false;
+						referencedRelation: 'participants';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			entries: {
+				Row: {
+					amount_cents: number;
+					created_at: string;
+					created_by: string;
+					decided_at: string | null;
+					decided_by: string | null;
+					group_id: string;
+					id: string;
+					kind: string;
+					method: string | null;
+					note: string | null;
+					paid_by: string;
+					reversal_note: string | null;
+					reversed_at: string | null;
+					reversed_by: string | null;
+					status: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					amount_cents: number;
+					created_at?: string;
+					created_by: string;
+					decided_at?: string | null;
+					decided_by?: string | null;
+					group_id: string;
+					id?: string;
+					kind: string;
+					method?: string | null;
+					note?: string | null;
+					paid_by: string;
+					reversal_note?: string | null;
+					reversed_at?: string | null;
+					reversed_by?: string | null;
+					status?: string;
+				};
+				Update: {
+					amount_cents?: number;
+					created_at?: string;
+					created_by?: string;
+					decided_at?: string | null;
+					decided_by?: string | null;
+					group_id?: string;
+					id?: string;
+					kind?: string;
+					method?: string | null;
+					note?: string | null;
+					paid_by?: string;
+					reversal_note?: string | null;
+					reversed_at?: string | null;
+					reversed_by?: string | null;
+					status?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'entries_created_by_fkey';
+						columns: ['created_by'];
+						isOneToOne: false;
+						referencedRelation: 'participants';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'entries_decided_by_fkey';
+						columns: ['decided_by'];
+						isOneToOne: false;
+						referencedRelation: 'participants';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'entries_group_id_fkey';
+						columns: ['group_id'];
+						isOneToOne: false;
+						referencedRelation: 'groups';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'entries_paid_by_fkey';
+						columns: ['paid_by'];
+						isOneToOne: false;
+						referencedRelation: 'participants';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'entries_reversed_by_fkey';
+						columns: ['reversed_by'];
+						isOneToOne: false;
+						referencedRelation: 'participants';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			entry_shares: {
+				Row: {
+					entry_id: string;
+					fixed_cents: number | null;
+					participant_id: string;
+					shares: number | null;
+				};
+				ComputedFields: never;
+				Insert: {
+					entry_id: string;
+					fixed_cents?: number | null;
+					participant_id: string;
+					shares?: number | null;
+				};
+				Update: {
+					entry_id?: string;
+					fixed_cents?: number | null;
+					participant_id?: string;
+					shares?: number | null;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'entry_shares_entry_id_fkey';
+						columns: ['entry_id'];
+						isOneToOne: false;
+						referencedRelation: 'entries';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'entry_shares_participant_id_fkey';
+						columns: ['participant_id'];
+						isOneToOne: false;
+						referencedRelation: 'participants';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			groups: {
+				Row: {
+					created_at: string;
+					currency: string;
+					deleted_at: string | null;
+					grams_per_unit: number;
+					id: string;
+					invite_code: string;
+					name: string;
+					paypal_handle: string | null;
+					pot_instructions: string | null;
+					pot_method: string;
+					timezone: string;
+					treasurer_id: string | null;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					currency?: string;
+					deleted_at?: string | null;
+					grams_per_unit?: number;
+					id?: string;
+					invite_code: string;
+					name: string;
+					paypal_handle?: string | null;
+					pot_instructions?: string | null;
+					pot_method?: string;
+					timezone?: string;
+					treasurer_id?: string | null;
+				};
+				Update: {
+					created_at?: string;
+					currency?: string;
+					deleted_at?: string | null;
+					grams_per_unit?: number;
+					id?: string;
+					invite_code?: string;
+					name?: string;
+					paypal_handle?: string | null;
+					pot_instructions?: string | null;
+					pot_method?: string;
+					timezone?: string;
+					treasurer_id?: string | null;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'groups_treasurer_fk';
+						columns: ['treasurer_id'];
+						isOneToOne: false;
+						referencedRelation: 'participants';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			participants: {
+				Row: {
+					display_name: string;
+					group_id: string;
+					id: string;
+					joined_at: string;
+					kind: string;
+					left_at: string | null;
+					role: string;
+					user_id: string | null;
+				};
+				ComputedFields: never;
+				Insert: {
+					display_name: string;
+					group_id: string;
+					id?: string;
+					joined_at?: string;
+					kind: string;
+					left_at?: string | null;
+					role?: string;
+					user_id?: string | null;
+				};
+				Update: {
+					display_name?: string;
+					group_id?: string;
+					id?: string;
+					joined_at?: string;
+					kind?: string;
+					left_at?: string | null;
+					role?: string;
+					user_id?: string | null;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'participants_group_id_fkey';
+						columns: ['group_id'];
+						isOneToOne: false;
+						referencedRelation: 'groups';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			settings: {
+				Row: {
+					group_creation: string;
+					group_creation_allowlist: string[];
+					id: boolean;
+				};
+				ComputedFields: never;
+				Insert: {
+					group_creation?: string;
+					group_creation_allowlist?: string[];
+					id?: boolean;
+				};
+				Update: {
+					group_creation?: string;
+					group_creation_allowlist?: string[];
+					id?: boolean;
+				};
+				Relationships: [];
+			};
+		};
+		Views: {
+			[_ in never]: never;
+		};
+		Functions: {
+			add_bean_bag: {
+				Args: {
+					p_name: string;
+					p_origin?: string;
+					p_paid_from_pot?: boolean;
+					p_price_cents: number;
+					p_roaster?: string;
+					p_weight_grams: number;
+				};
+				Returns: string;
+			};
+			cancel_top_up: { Args: { p_entry: string }; Returns: undefined };
+			create_group: { Args: { p_display_name: string; p_name: string }; Returns: string };
+			decide_top_up: { Args: { p_confirm: boolean; p_entry: string }; Returns: undefined };
+			delete_group: { Args: Record<PropertyKey, never>; Returns: undefined };
+			finish_bean_bag: { Args: { p_bag: string }; Returns: undefined };
+			get_balances: {
+				Args: Record<PropertyKey, never>;
+				Returns: {
+					active: boolean;
+					balance_cents: number;
+					consumed_cents: number;
+					credit_cents: number;
+					display_name: string;
+					estimate_cents: number;
+					kind: string;
+					open_units: number;
+					paid_cents: number;
+					participant_id: string;
+				}[];
+			};
+			get_invite_preview: {
+				Args: { p_invite_code: string };
+				Returns: {
+					current_bag: string;
+					group_name: string;
+					member_count: number;
+					treasurer_name: string;
+				}[];
+			};
+			get_pot_status: {
+				Args: Record<PropertyKey, never>;
+				Returns: {
+					cash_cents: number;
+					last_bag_price_cents: number;
+					pending_cents: number;
+					pending_count: number;
+				}[];
+			};
+			join_group: { Args: { p_display_name: string; p_invite_code: string }; Returns: string };
+			leave_group: { Args: Record<PropertyKey, never>; Returns: undefined };
+			log_coffee: { Args: { p_bag?: string; p_milk?: boolean; p_units: number }; Returns: string };
+			my_group_id: { Args: Record<PropertyKey, never>; Returns: string };
+			pay_back_member: {
+				Args: { p_amount_cents: number; p_note?: string; p_participant: string };
+				Returns: string;
+			};
+			ping: { Args: Record<PropertyKey, never>; Returns: boolean };
+			rate_bean_bag: { Args: { p_bag: string; p_rating: number }; Returns: undefined };
+			refresh_invite_code: { Args: Record<PropertyKey, never>; Returns: string };
+			remove_member: { Args: { p_participant: string }; Returns: undefined };
+			rename_group: { Args: { p_name: string }; Returns: undefined };
+			reopen_bean_bag: { Args: { p_bag: string }; Returns: undefined };
+			request_top_up: { Args: { p_amount_cents: number; p_note?: string }; Returns: string };
+			restore_group: { Args: Record<PropertyKey, never>; Returns: string };
+			reverse_entry: { Args: { p_entry: string; p_note?: string }; Returns: undefined };
+			set_display_name: { Args: { p_display_name: string }; Returns: undefined };
+			set_treasurer: { Args: { p_participant: string }; Returns: undefined };
+			toggle_bean_note: { Args: { p_bag: string; p_note: string }; Returns: boolean };
+			transfer_ownership: { Args: { p_participant: string }; Returns: undefined };
+			undo_last_coffee: { Args: Record<PropertyKey, never>; Returns: string };
+			update_pot_settings: {
+				Args: { p_instructions: string; p_method: string; p_paypal_handle: string };
+				Returns: undefined;
+			};
+			void_bean_bag: { Args: { p_bag: string }; Returns: undefined };
+		};
+		Enums: {
+			[_ in never]: never;
+		};
+		CompositeTypes: {
+			[_ in never]: never;
+		};
+	};
+};
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>;
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, 'public'>];
+
+export type Tables<
+	DefaultSchemaTableNameOrOptions extends
+		| keyof (DefaultSchema['Tables'] & DefaultSchema['Views'])
+		| { schema: keyof DatabaseWithoutInternals },
+	TableName extends (DefaultSchemaTableNameOrOptions extends {
+		schema: keyof DatabaseWithoutInternals;
+	}
+		? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'] &
+				DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Views'])
+		: never) = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+	? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'] &
+			DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Views'])[TableName] extends {
+			Row: infer R;
+		}
+		? R
+		: never
+	: DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema['Tables'] & DefaultSchema['Views'])
+		? (DefaultSchema['Tables'] & DefaultSchema['Views'])[DefaultSchemaTableNameOrOptions] extends {
+				Row: infer R;
+			}
+			? R
+			: never
+		: never;
+
+export type TablesInsert<
+	DefaultSchemaTableNameOrOptions extends
+		keyof DefaultSchema['Tables'] | { schema: keyof DatabaseWithoutInternals },
+	TableName extends (DefaultSchemaTableNameOrOptions extends {
+		schema: keyof DatabaseWithoutInternals;
+	}
+		? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
+		: never) = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+	? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'][TableName] extends {
+			Insert: infer I;
+		}
+		? I
+		: never
+	: DefaultSchemaTableNameOrOptions extends keyof DefaultSchema['Tables']
+		? DefaultSchema['Tables'][DefaultSchemaTableNameOrOptions] extends {
+				Insert: infer I;
+			}
+			? I
+			: never
+		: never;
+
+export type TablesUpdate<
+	DefaultSchemaTableNameOrOptions extends
+		keyof DefaultSchema['Tables'] | { schema: keyof DatabaseWithoutInternals },
+	TableName extends (DefaultSchemaTableNameOrOptions extends {
+		schema: keyof DatabaseWithoutInternals;
+	}
+		? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables']
+		: never) = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+	? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions['schema']]['Tables'][TableName] extends {
+			Update: infer U;
+		}
+		? U
+		: never
+	: DefaultSchemaTableNameOrOptions extends keyof DefaultSchema['Tables']
+		? DefaultSchema['Tables'][DefaultSchemaTableNameOrOptions] extends {
+				Update: infer U;
+			}
+			? U
+			: never
+		: never;
+
+export type Enums<
+	DefaultSchemaEnumNameOrOptions extends
+		keyof DefaultSchema['Enums'] | { schema: keyof DatabaseWithoutInternals },
+	EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+		schema: keyof DatabaseWithoutInternals;
+	}
+		? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions['schema']]['Enums']
+		: never) = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+	? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions['schema']]['Enums'][EnumName]
+	: DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema['Enums']
+		? DefaultSchema['Enums'][DefaultSchemaEnumNameOrOptions]
+		: never;
+
+export type CompositeTypes<
+	PublicCompositeTypeNameOrOptions extends
+		keyof DefaultSchema['CompositeTypes'] | { schema: keyof DatabaseWithoutInternals },
+	CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+		schema: keyof DatabaseWithoutInternals;
+	}
+		? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions['schema']]['CompositeTypes']
+		: never) = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+	? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions['schema']]['CompositeTypes'][CompositeTypeName]
+	: PublicCompositeTypeNameOrOptions extends keyof DefaultSchema['CompositeTypes']
+		? DefaultSchema['CompositeTypes'][PublicCompositeTypeNameOrOptions]
+		: never;
+
+export const Constants = {
+	graphql_public: {
+		Enums: {}
+	},
+	public: {
+		Enums: {}
+	}
+} as const;
