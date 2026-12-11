@@ -1129,6 +1129,70 @@ begin
 end;
 $$;
 
+-- Every (non-removed) bag of the caller's group with its consumption so far.
+--   expected_units  shots the bag should give (weight / grams per single shot)
+--   units_logged    shots logged from it (doubles count 2)
+--   my_units        the caller's share of those
+--   unit_cents      final cost per shot once finished, estimate while open
+create function public.get_bags()
+returns table (
+  id uuid, name text, roaster text, origin text, weight_grams integer, price_cents integer,
+  opened_at timestamptz, finished_at timestamptz, from_pot boolean, paid_by_name text,
+  paid_by_me boolean, expected_units integer, units_logged bigint, my_units bigint,
+  unit_cents numeric, avg_rating numeric, rating_count bigint, my_rating smallint
+)
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+begin
+  return query
+  select b.id, b.name, b.roaster, b.origin, b.weight_grams, b.price_cents,
+         b.opened_at, b.finished_at, payer.kind = 'pot', payer.display_name,
+         payer.id = v_me.id,
+         greatest(1, floor(b.weight_grams / g.grams_per_unit))::integer,
+         coalesce(l.units, 0), coalesce(l.mine, 0),
+         round(case when b.finished_at is not null and coalesce(l.units, 0) > 0
+                    then b.price_cents::numeric / l.units
+                    else internal.estimated_unit_cents(b, g.grams_per_unit) end, 2),
+         round(v.avg, 1), coalesce(v.n, 0), mv.rating
+  from public.bean_bags b
+  join public.groups g on g.id = b.group_id
+  join public.entries e on e.id = b.entry_id
+  join public.participants payer on payer.id = e.paid_by
+  left join lateral (
+    select sum(cl.units) as units,
+           sum(cl.units) filter (where cl.participant_id = v_me.id) as mine
+    from public.coffee_logs cl where cl.bean_bag_id = b.id and cl.voided_at is null
+  ) l on true
+  left join lateral (
+    select avg(bv.rating) as avg, count(*) as n from public.bean_votes bv where bv.bean_bag_id = b.id
+  ) v on true
+  left join public.bean_votes mv on mv.bean_bag_id = b.id and mv.participant_id = v_me.id
+  where b.group_id = v_me.group_id and b.voided_at is null
+  order by b.finished_at is not null, coalesce(b.finished_at, b.opened_at) desc;
+end;
+$$;
+
+-- The caller's shots today (group time zone), newest first.
+create function public.get_my_day()
+returns table (id uuid, units smallint, milk boolean, logged_at timestamptz)
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_tz text;
+begin
+  select timezone into v_tz from public.groups where groups.id = v_me.group_id;
+  return query
+  select l.id, l.units, l.milk, l.logged_at
+  from public.coffee_logs l
+  where l.participant_id = v_me.id and l.voided_at is null
+    and (l.logged_at at time zone v_tz)::date = (now() at time zone v_tz)::date
+  order by l.logged_at desc;
+end;
+$$;
+
 -- The pot's cash, pending top-ups, and how many bags it can buy.
 create function public.get_pot_status()
 returns table (cash_cents bigint, pending_cents bigint, pending_count bigint, last_bag_price_cents integer)

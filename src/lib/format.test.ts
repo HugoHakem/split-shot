@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { errorMessage, initials, inviteCodeFrom } from './format.js';
+import { errorMessage, formatMoney, initials, inviteCodeFrom, parseMoney } from './format.js';
 
 describe('initials', () => {
 	it('uses the first and last word', () => {
@@ -33,5 +33,30 @@ describe('inviteCodeFrom', () => {
 	});
 	it('accepts a bare code', () => {
 		expect(inviteCodeFrom(' abc123def0 ')).toBe('abc123def0');
+	});
+});
+
+describe('formatMoney', () => {
+	it('formats cents in the group currency', () => {
+		expect(formatMoney(1250, 'GBP')).toMatch(/12\.50/);
+		expect(formatMoney(1250, 'GBP')).toContain('£');
+		expect(formatMoney(1000, 'EUR', true)).toMatch(/10/);
+		expect(formatMoney(1000, 'EUR', true)).not.toMatch(/\.00/);
+	});
+});
+
+describe('parseMoney', () => {
+	it('reads common ways of typing a price', () => {
+		expect(parseMoney('12')).toBe(1200);
+		expect(parseMoney('12.5')).toBe(1250);
+		expect(parseMoney('12,50')).toBe(1250);
+		expect(parseMoney('£18.50')).toBe(1850);
+		expect(parseMoney('0.1')).toBe(10);
+	});
+	it('rejects nonsense and zero', () => {
+		expect(parseMoney('')).toBeNull();
+		expect(parseMoney('abc')).toBeNull();
+		expect(parseMoney('0')).toBeNull();
+		expect(parseMoney('1.234')).toBeNull();
 	});
 });

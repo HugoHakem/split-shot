@@ -25,3 +25,25 @@ export function inviteCodeFrom(input: string): string {
 	const match = /\/join\/([^/?#\s]+)/.exec(text);
 	return match ? decodeURIComponent(match[1]) : text;
 }
+
+/** "£12.50" for 1250 cents in GBP. Whole amounts drop the pence when `compact`. */
+export function formatMoney(cents: number, currency: string, compact = false): string {
+	const whole = compact && cents % 100 === 0;
+	return new Intl.NumberFormat(undefined, {
+		style: 'currency',
+		currency,
+		minimumFractionDigits: whole ? 0 : 2,
+		maximumFractionDigits: whole ? 0 : 2
+	}).format(cents / 100);
+}
+
+/** Cents from what someone typed as a price: "12", "12.5", "12,50", "£12.50". Null if invalid. */
+export function parseMoney(input: string): number | null {
+	const text = input
+		.trim()
+		.replace(/[^\d.,]/g, '')
+		.replace(',', '.');
+	if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
+	const cents = Math.round(Number(text) * 100);
+	return cents > 0 ? cents : null;
+}

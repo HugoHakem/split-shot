@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import TabBar from '#lib/components/TabBar.svelte';
+	import { coffee } from '#lib/coffee.svelte.js';
 	import { initials } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
 	import { auth } from '#lib/session.svelte.js';
@@ -19,6 +20,11 @@
 		} else if (!group.group) {
 			void goto(resolve('/'), { replace: true });
 		}
+	});
+
+	// Bags, today's shots and the balance, once we know the group.
+	$effect(() => {
+		if (group.me && !coffee.loaded) void coffee.load();
 	});
 </script>
 

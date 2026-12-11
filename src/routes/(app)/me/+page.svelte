@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { errorMessage, initials } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
+	import { coffee } from '#lib/coffee.svelte.js';
 	import { auth } from '#lib/session.svelte.js';
 	import { supabase } from '#lib/supabase.js';
 	import { ui } from '#lib/ui.js';
@@ -107,12 +108,14 @@
 			return;
 		}
 		group.clear();
+		coffee.clear();
 		await goto(resolve('/'), { replace: true });
 	}
 
 	async function signOut() {
 		await auth.signOut();
 		group.clear();
+		coffee.clear();
 		await goto(resolve('/'), { replace: true });
 	}
 </script>

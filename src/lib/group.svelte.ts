@@ -33,6 +33,13 @@ class GroupState {
 		return this.me?.role === 'owner';
 	}
 
+	/** Can spend pot money: the treasurer, or the owner when nobody runs the pot (as in the database). */
+	get isTreasurer(): boolean {
+		const me = this.me;
+		if (!me || !this.group) return false;
+		return this.group.treasurer_id ? me.id === this.group.treasurer_id : me.role === 'owner';
+	}
+
 	get treasurer(): Participant | null {
 		return this.participants.find((p) => p.id === this.group?.treasurer_id) ?? null;
 	}

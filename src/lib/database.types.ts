@@ -538,6 +538,29 @@ export type Database = {
 			decide_top_up: { Args: { p_confirm: boolean; p_entry: string }; Returns: undefined };
 			delete_group: { Args: Record<PropertyKey, never>; Returns: undefined };
 			finish_bean_bag: { Args: { p_bag: string }; Returns: undefined };
+			get_bags: {
+				Args: Record<PropertyKey, never>;
+				Returns: {
+					avg_rating: number;
+					expected_units: number;
+					finished_at: string;
+					from_pot: boolean;
+					id: string;
+					my_rating: number;
+					my_units: number;
+					name: string;
+					opened_at: string;
+					origin: string;
+					paid_by_me: boolean;
+					paid_by_name: string;
+					price_cents: number;
+					rating_count: number;
+					roaster: string;
+					unit_cents: number;
+					units_logged: number;
+					weight_grams: number;
+				}[];
+			};
 			get_balances: {
 				Args: Record<PropertyKey, never>;
 				Returns: {
@@ -568,6 +591,15 @@ export type Database = {
 					group_name: string;
 					member_count: number;
 					treasurer_name: string;
+				}[];
+			};
+			get_my_day: {
+				Args: Record<PropertyKey, never>;
+				Returns: {
+					id: string;
+					logged_at: string;
+					milk: boolean;
+					units: number;
 				}[];
 			};
 			get_pot_status: {
