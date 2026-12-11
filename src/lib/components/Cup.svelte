@@ -49,8 +49,8 @@
 	// A double pours longer.
 	const timing = $derived(
 		lastUnits === 2
-			? { stream: 1800, land: 840, fill: 950 }
-			: { stream: 1400, land: 650, fill: 700 }
+			? { stream: 1650, land: 760, fill: 950 }
+			: { stream: 1250, land: 580, fill: 700 }
 	);
 
 	function tap() {
