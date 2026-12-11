@@ -1133,12 +1133,13 @@ $$;
 --   expected_units  shots the bag should give (weight / grams per single shot)
 --   units_logged    shots logged from it (doubles count 2)
 --   my_units        the caller's share of those
+--   my_coffees      the caller's coffees from it (a double is one coffee)
 --   unit_cents      final cost per shot once finished, estimate while open
 create function public.get_bags()
 returns table (
   id uuid, name text, roaster text, origin text, weight_grams integer, price_cents integer,
   opened_at timestamptz, finished_at timestamptz, from_pot boolean, paid_by_name text,
-  paid_by_me boolean, expected_units integer, units_logged bigint, my_units bigint,
+  paid_by_me boolean, expected_units integer, units_logged bigint, my_units bigint, my_coffees bigint,
   unit_cents numeric, avg_rating numeric, rating_count bigint, my_rating smallint
 )
 language plpgsql stable security definer set search_path = ''
@@ -1151,7 +1152,7 @@ begin
          b.opened_at, b.finished_at, payer.kind = 'pot', payer.display_name,
          payer.id = v_me.id,
          greatest(1, floor(b.weight_grams / g.grams_per_unit))::integer,
-         coalesce(l.units, 0), coalesce(l.mine, 0),
+         coalesce(l.units, 0), coalesce(l.mine, 0), coalesce(l.my_coffees, 0),
          round(case when b.finished_at is not null and coalesce(l.units, 0) > 0
                     then b.price_cents::numeric / l.units
                     else internal.estimated_unit_cents(b, g.grams_per_unit) end, 2),
@@ -1162,7 +1163,8 @@ begin
   join public.participants payer on payer.id = e.paid_by
   left join lateral (
     select sum(cl.units) as units,
-           sum(cl.units) filter (where cl.participant_id = v_me.id) as mine
+           sum(cl.units) filter (where cl.participant_id = v_me.id) as mine,
+           count(*) filter (where cl.participant_id = v_me.id) as my_coffees
     from public.coffee_logs cl where cl.bean_bag_id = b.id and cl.voided_at is null
   ) l on true
   left join lateral (

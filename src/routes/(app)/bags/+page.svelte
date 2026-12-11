@@ -23,6 +23,13 @@
 		return formatMoney(Math.round(Number(bag.unit_cents)), currency);
 	}
 
+	/** "2 (3 shots)": coffees, with the shots that set the cost when they differ. */
+	function mine(bag: Bag): string {
+		const coffees = Number(bag.my_coffees);
+		const shots = Number(bag.my_units);
+		return shots === coffees ? `${coffees}` : `${coffees} (${shots} shots)`;
+	}
+
 	function paidBy(bag: Bag): string {
 		if (bag.from_pot) return 'From the pot';
 		return bag.paid_by_me ? 'You paid' : `${bag.paid_by_name} paid`;
@@ -126,8 +133,8 @@
 
 			<dl class="grid grid-cols-2 gap-3 text-sm">
 				<div>
-					<dt class="text-muted">Your shots</dt>
-					<dd class="font-semibold">{bag.my_units}</dd>
+					<dt class="text-muted">Your coffees</dt>
+					<dd class="font-semibold">{mine(bag)}</dd>
 				</div>
 				<div>
 					<dt class="text-muted">Paid by</dt>
@@ -190,7 +197,7 @@
 							</span>
 						</div>
 						<p class="text-sm text-muted">
-							{perShot(bag)} per shot · you had {bag.my_units}
+							{perShot(bag)} per shot · your coffees: {mine(bag)}
 							{#if bag.avg_rating}· ★ {bag.avg_rating}{/if}
 						</p>
 						{#if group.isTreasurer}

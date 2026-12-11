@@ -28,8 +28,8 @@ update public.coffee_logs set logged_at = logged_at - interval '1 minute' where 
 select tests.login((select id from ids where name = 'bob'));
 
 select results_eq(
-  $$ select expected_units, units_logged, my_units, unit_cents, from_pot, paid_by_me from public.get_bags() $$,
-  $$ values (31, 3::bigint, 3::bigint, 38.71::numeric, true, false) $$,
+  $$ select expected_units, units_logged, my_units, my_coffees, unit_cents, from_pot, paid_by_me from public.get_bags() $$,
+  $$ values (31, 3::bigint, 3::bigint, 2::bigint, 38.71::numeric, true, false) $$,
   'open bag: expected shots, shots so far, estimated cost per shot');
 
 select results_eq($$ select units, milk from public.get_my_day() $$,

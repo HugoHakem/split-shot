@@ -546,6 +546,7 @@ export type Database = {
 					finished_at: string;
 					from_pot: boolean;
 					id: string;
+					my_coffees: number;
 					my_rating: number;
 					my_units: number;
 					name: string;
