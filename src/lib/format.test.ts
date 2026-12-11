@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { errorMessage, formatMoney, initials, inviteCodeFrom, parseMoney } from './format.js';
+import {
+	errorMessage,
+	formatMoney,
+	initials,
+	inviteCodeFrom,
+	parseMoney,
+	paypalHandleFrom,
+	paypalLink
+} from './format.js';
 
 describe('initials', () => {
 	it('uses the first and last word', () => {
@@ -58,5 +66,18 @@ describe('parseMoney', () => {
 		expect(parseMoney('abc')).toBeNull();
 		expect(parseMoney('0')).toBeNull();
 		expect(parseMoney('1.234')).toBeNull();
+	});
+});
+
+describe('paypal', () => {
+	it('finds the username in what people paste', () => {
+		expect(paypalHandleFrom('alice')).toBe('alice');
+		expect(paypalHandleFrom(' @alice ')).toBe('alice');
+		expect(paypalHandleFrom('https://www.paypal.me/Alice.M/5')).toBe('Alice.M');
+		expect(paypalHandleFrom('paypal.me/alice')).toBe('alice');
+	});
+	it('builds a link with the amount filled in', () => {
+		expect(paypalLink('alice', 1000, 'GBP')).toBe('https://paypal.me/alice/10GBP');
+		expect(paypalLink('alice', 1050, 'EUR')).toBe('https://paypal.me/alice/10.50EUR');
 	});
 });

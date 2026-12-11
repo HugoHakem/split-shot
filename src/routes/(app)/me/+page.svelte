@@ -4,6 +4,7 @@
 	import { errorMessage, initials } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
 	import { coffee } from '#lib/coffee.svelte.js';
+	import { pot } from '#lib/pot.svelte.js';
 	import { auth } from '#lib/session.svelte.js';
 	import { supabase } from '#lib/supabase.js';
 	import { ui } from '#lib/ui.js';
@@ -109,6 +110,7 @@
 		}
 		group.clear();
 		coffee.clear();
+		pot.clear();
 		await goto(resolve('/'), { replace: true });
 	}
 
@@ -116,6 +118,7 @@
 		await auth.signOut();
 		group.clear();
 		coffee.clear();
+		pot.clear();
 		await goto(resolve('/'), { replace: true });
 	}
 </script>

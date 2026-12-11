@@ -47,3 +47,16 @@ export function parseMoney(input: string): number | null {
 	const cents = Math.round(Number(text) * 100);
 	return cents > 0 ? cents : null;
 }
+
+/** The PayPal.me username in what someone pasted: "alice", "@alice", "paypal.me/alice". */
+export function paypalHandleFrom(input: string): string {
+	const text = input.trim();
+	const match = /paypal\.me\/([^/?#\s]+)/i.exec(text);
+	return (match ? match[1] : text).replace(/^@/, '');
+}
+
+/** A PayPal.me link with the amount filled in, e.g. https://paypal.me/alice/10.50GBP */
+export function paypalLink(handle: string, cents: number, currency: string): string {
+	const amount = cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2);
+	return `https://paypal.me/${encodeURIComponent(handle)}/${amount}${currency}`;
+}

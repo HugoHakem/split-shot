@@ -71,7 +71,7 @@
 		<span class="text-sm text-muted">{summary}</span>
 		{#if coffee.balance}
 			<a
-				href={resolve('/(app)/me')}
+				href={resolve('/(app)/pot')}
 				class={[
 					'mt-1 rounded-full px-3 py-1 text-sm font-semibold no-underline',
 					credit < 0 ? 'bg-surface2 text-warn' : 'bg-surface2 text-accent-text'

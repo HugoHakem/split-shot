@@ -5,13 +5,14 @@
 	const tabs = [
 		{ href: resolve('/(app)/cup'), label: 'Cup' },
 		{ href: resolve('/(app)/bags'), label: 'Bags' },
+		{ href: resolve('/(app)/pot'), label: 'Pot' },
 		{ href: resolve('/(app)/league'), label: 'League' }
 	];
 </script>
 
 <nav
 	aria-label="Main"
-	class="grid grid-cols-3 border-t border-line bg-bg px-6 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))]"
+	class="grid grid-cols-4 border-t border-line bg-bg px-6 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))]"
 >
 	{#each tabs as tab (tab.href)}
 		{@const current = page.url.pathname.startsWith(tab.href)}

@@ -741,7 +741,10 @@ begin
   ) then
     raise exception 'Member not found.' using errcode = 'P0002';
   end if;
-  update public.groups set treasurer_id = p_participant where id = v_me.group_id;
+  -- The old treasurer's PayPal and instructions go with them, so nobody pays the wrong person.
+  update public.groups
+  set treasurer_id = p_participant, pot_method = 'paypal', paypal_handle = null, pot_instructions = null
+  where id = v_me.group_id and treasurer_id is distinct from p_participant;
   perform internal.audit(v_me.group_id, v_me.id, 'pot.set_treasurer', p_participant);
 end;
 $$;
@@ -780,7 +783,8 @@ begin
   if p_amount_cents is null or p_amount_cents <= 0 or p_amount_cents > 100000 then
     raise exception 'Top-ups must be between 0.01 and 1000.' using errcode = '22023';
   end if;
-  select pot_method into v_method from public.groups where id = v_me.group_id;
+  select case when pot_method = 'paypal' and paypal_handle is not null then 'paypal' else 'other' end
+  into v_method from public.groups where id = v_me.group_id;
   insert into public.entries (group_id, kind, paid_by, amount_cents, method, note, status, created_by)
   values (v_me.group_id, 'top_up', v_me.id, p_amount_cents, v_method, nullif(btrim(p_note), ''), 'pending', v_me.id)
   returning id into v_entry;
