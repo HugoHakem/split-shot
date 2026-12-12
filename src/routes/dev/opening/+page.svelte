@@ -12,8 +12,8 @@
 	const END = 2700;
 	const MARKS = [
 		{ at: 0, label: 'Front' },
-		{ at: 500, label: 'Turn' },
-		{ at: 850, label: 'Cup' },
+		{ at: 450, label: 'Turn' },
+		{ at: 900, label: 'Cup' },
 		{ at: 1150, label: 'Pour' },
 		{ at: 1600, label: 'Impact' },
 		{ at: 1650, label: 'S and T' },

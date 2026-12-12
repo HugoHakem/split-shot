@@ -3,38 +3,41 @@
  *
  *   node scripts/wordmark-intro.js
  *
- * Reads:
- * - design/opening/front.svg: the machine seen from the front (paths
- *   front-body, front-cuts, front-needles).
- * - design/opening/turning.svg: halfway through the turn (turning-body,
- *   turning-shade, turning-cuts, turning-needles).
- * - design/opening/side.svg: the plain machine seen from the side (side-body
- *   bends into P-H, side-top into L, side-cuts fades at the impact).
- * - the letters P-H and L, from src/lib/components/Wordmark.svelte.
+ * Reads three poses of the machine, each made of the same named pieces (see
+ * the comment at the top of each file):
+ * - design/opening/front.svg    seen from the front
+ * - design/opening/turning.svg  halfway through the turn
+ * - design/opening/side.svg     seen from the side (its body and top then
+ *                               bend into the letters P-H and L)
+ * and the letters from src/lib/components/Wordmark.svelte.
  * Writes:
- * - src/lib/wordmark-intro.ts: the shapes Wordmark.svelte plays.
- * - design/opening/frames/*.svg: key frames of the opening, to review the
- *   sequence as still images (the timing lives in Wordmark.svelte; the dev
- *   server's /dev/opening page plays it with a timeline slider).
+ * - src/lib/wordmark-intro.ts: the shapes and movements Wordmark.svelte plays.
+ * - design/opening/frames/*.svg: key frames, to review the sequence as still
+ *   images (the timing lives in Wordmark.svelte; the dev server's
+ *   /dev/opening page plays it with a timeline slider).
  *
- * The morph needs the same number of points at both ends: each shape is traced
- * at evenly spaced points, given the same winding as its letter and turned so
- * that matching points sit close together, which keeps it from twisting.
+ * Morphing needs the same number of points in every pose: each outline is
+ * traced at evenly spaced points, given the same winding and turned so that
+ * matching points sit close together, which keeps it from twisting.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const POINTS = 320;
+const PIECE_POINTS = 160;
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const write = (path, text) => writeFileSync(new URL(path, root), text);
 
 // --- The drawings ---------------------------------------------------------
 
-/** The `d` of the path with this id; refuses transforms, which would be lost. */
-function pathById(file, id) {
+/** The `d` of the path with this id (or null if `optional`); refuses transforms. */
+function pathById(file, id, optional = false) {
 	const svg = read(file);
 	const tag = svg.match(new RegExp(`<path\\b[^>]*\\bid="${id}"[^>]*>`))?.[0];
-	if (!tag) throw new Error(`${file}: no <path id="${id}">`);
+	if (!tag) {
+		if (optional) return null;
+		throw new Error(`${file}: no <path id="${id}">`);
+	}
 	if (/\btransform=/.test(tag)) {
 		throw new Error(`${file}: #${id} has a transform; apply it to the path first`);
 	}
@@ -43,16 +46,22 @@ function pathById(file, id) {
 	return d.replace(/\s+/g, ' ').trim();
 }
 
-const FRONT_BODY = pathById('design/opening/front.svg', 'front-body');
-const FRONT_CUTS = pathById('design/opening/front.svg', 'front-cuts');
-const FRONT_NEEDLES = pathById('design/opening/front.svg', 'front-needles');
-const TURN_BODY = pathById('design/opening/turning.svg', 'turning-body');
-const TURN_SHADE = pathById('design/opening/turning.svg', 'turning-shade');
-const TURN_CUTS = pathById('design/opening/turning.svg', 'turning-cuts');
-const TURN_NEEDLES = pathById('design/opening/turning.svg', 'turning-needles');
-const PH_FROM = pathById('design/opening/side.svg', 'side-body');
-const L_FROM = pathById('design/opening/side.svg', 'side-top');
-const SIDE_CUTS = pathById('design/opening/side.svg', 'side-cuts');
+const FRONT = 'design/opening/front.svg';
+const TURNING = 'design/opening/turning.svg';
+const SIDE = 'design/opening/side.svg';
+
+/** Pieces of the machine, morphed front → turning → side. */
+const PIECES = ['top', 'leg-left', 'leg-right', 'tray', 'head', 'portafilter'];
+/** Details riding along, moved and stretched from one pose to the next. */
+const DETAILS = [
+	{ name: 'shade', paint: 'shade' },
+	{ name: 'slit', paint: 'hole' },
+	{ name: 'gauge', paint: 'hole' },
+	{ name: 'needle', paint: 'crema' }
+];
+
+const PH_FROM = pathById(SIDE, 'side-body');
+const L_FROM = pathById(SIDE, 'side-top');
 
 // --- Paths to points ------------------------------------------------------
 
@@ -226,24 +235,106 @@ const piece = (cls) => {
 const MACHINE = wordmark.match(/const MACHINE =\s*'([^']+)'/)?.[1];
 if (!MACHINE) throw new Error('No MACHINE path in Wordmark.svelte');
 
+// --- The turn -------------------------------------------------------------
+
+/** One outline (the first subpath) at `n` points. */
+const outline = (d, n) => resample(flatten(d)[0], n);
+
+/** A piece in its three poses, traced alike and lined up on the middle one. */
+function threePoses(front, turning, side) {
+	const mid = outline(turning, PIECE_POINTS);
+	return {
+		front: polygon([align(outline(front, PIECE_POINTS), mid)]),
+		turning: polygon([mid]),
+		side: polygon([align(outline(side, PIECE_POINTS), mid)])
+	};
+}
+
+const TURN_PIECES = PIECES.map((name) => {
+	return threePoses(
+		pathById(FRONT, `front-${name}`),
+		pathById(TURNING, `turning-${name}`),
+		pathById(SIDE, `side-turn-${name}`)
+	);
+});
+
+function bbox(d) {
+	const pts = flatten(d).flat();
+	const xs = pts.map((p) => p[0]);
+	const ys = pts.map((p) => p[1]);
+	const [x, y] = [Math.min(...xs), Math.min(...ys)];
+	return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+const outlineBox = (file, names) =>
+	names
+		.map((name) => pathById(file, name, true))
+		.filter(Boolean)
+		.map(bbox)
+		.reduce((a, b) => {
+			const x = Math.min(a.x, b.x);
+			const y = Math.min(a.y, b.y);
+			return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+		});
+const frontBox = outlineBox(
+	FRONT,
+	PIECES.map((p) => `front-${p}`)
+);
+const sideBox = outlineBox(SIDE, ['side-body', 'side-top']);
+
+/** Moves box `from` onto box `to`: x' = sx·x + tx, y' = sy·y + ty. */
+const fit = (from, to) => {
+	const sx = from.w ? to.w / from.w : 1;
+	const sy = from.h ? to.h / from.h : 1;
+	return { sx, sy, tx: to.x - sx * from.x, ty: to.y - sy * from.y };
+};
+const css = ({ sx, sy, tx, ty }) =>
+	`translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+
+// Details are drawn as in the turning pose and moved onto their place in the
+// other two. Missing from a pose, a detail folds to nothing at that pose's
+// edge where the face it sits on disappears: the front's left edge (the side
+// face opens there), the side's right edge (the front face closes there).
+const TURN_DETAILS = DETAILS.map(({ name, paint }) => {
+	const d = pathById(TURNING, `turning-${name}`);
+	const mid = bbox(d);
+	const front = pathById(FRONT, `front-${name}`, true);
+	const side = pathById(SIDE, `side-${name}`, true);
+	const toFront = fit(mid, front ? bbox(front) : { ...mid, x: frontBox.x, w: 0 });
+	const toSide = fit(mid, side ? bbox(side) : { ...mid, x: sideBox.x + sideBox.w, w: 0 });
+	return { name, paint, d, toFront, toSide };
+});
+
 const ph = morph(PH_FROM, piece('ink settle ph'));
 const l = morph(L_FROM, piece('ink settle l'));
+const SIDE_SLIT = TURN_DETAILS.find((x) => x.name === 'slit');
 
 write(
 	'src/lib/wordmark-intro.ts',
 	`// Generated by scripts/wordmark-intro.js from design/opening/: edit the
-// drawings there and rerun. The landing page's opening (Wordmark.svelte): the
-// machine from the front, and the side-view machine's body and top bending
-// into the letters.
+// drawings there and rerun. The landing page's opening (Wordmark.svelte).
 
-export const FRONT_BODY = '${FRONT_BODY}';
-export const FRONT_CUTS = '${FRONT_CUTS}';
-export const FRONT_NEEDLES = '${FRONT_NEEDLES}';
-export const TURN_BODY = '${TURN_BODY}';
-export const TURN_SHADE = '${TURN_SHADE}';
-export const TURN_CUTS = '${TURN_CUTS}';
-export const TURN_NEEDLES = '${TURN_NEEDLES}';
-export const SIDE_CUTS = '${SIDE_CUTS}';
+/** Pieces of the machine in their three poses: front, turning, side. */
+export const TURN_PIECES: { front: string; turning: string; side: string }[] = ${JSON.stringify(
+		TURN_PIECES.map((p) => ({ front: p.front, turning: p.turning, side: p.side })),
+		null,
+		'\t'
+	)};
+
+/**
+ * Details riding along, drawn as in the turning pose; \`front\` and \`side\` are
+ * CSS transforms (from the view box's origin) onto their place in those poses.
+ */
+export const TURN_DETAILS: { name: string; paint: string; d: string; front: string; side: string }[] = ${JSON.stringify(
+		TURN_DETAILS.map((x) => ({
+			name: x.name,
+			paint: x.paint,
+			d: x.d,
+			front: css(x.toFront),
+			side: css(x.toSide)
+		})),
+		null,
+		'\t'
+	)};
 
 export const PH_FROM = '${ph.from}';
 export const PH_TO = '${ph.to}';
@@ -254,27 +345,13 @@ export const L_TO = '${l.to}';
 console.log('Wrote src/lib/wordmark-intro.ts');
 
 // --- Key frames -----------------------------------------------------------
-// Still images of the main poses, dark theme. Approximate: the exact timing
-// and easing are in Wordmark.svelte.
+// Still images of the sequence, dark theme. Approximate: the exact timing and
+// easing are in Wordmark.svelte.
 
 const INK = '#F6E7D2';
 const CREMA = '#E9B97A';
 const PAGE = '#17100C';
-
-/** `a` mixed with `b` by `t` (0 to 1), for the shaded side while it turns. */
-function mix(a, b, t) {
-	const ch = (hex, i) => parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16);
-	return (
-		'#' +
-		[0, 1, 2]
-			.map((i) =>
-				Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * t)
-					.toString(16)
-					.padStart(2, '0')
-			)
-			.join('')
-	);
-}
+const SHADE = '#DBCDBA'; // color-mix(in oklab, ink 85%, page), near enough
 
 /** The morph at `t` (0 to 1), by moving each traced point along its way. */
 function between(from, to, t) {
@@ -287,17 +364,36 @@ function between(from, to, t) {
 		return v.toFixed(1);
 	});
 }
-
+const lerpFit = (m, t) => ({
+	sx: 1 + (m.sx - 1) * t,
+	sy: 1 + (m.sy - 1) * t,
+	tx: m.tx * t,
+	ty: m.ty * t
+});
+const svgMatrix = ({ sx, sy, tx, ty }) => `matrix(${sx} 0 0 ${sy} ${tx} ${ty})`;
 const path = (d, fill, extra = '', rule = 'evenodd') =>
 	`<path fill="${fill}" fill-rule="${rule}" ${extra}d="${d}"/>`;
+const PAINT = { hole: PAGE, crema: CREMA, shade: SHADE };
 
-// The turn is three drawings handed over in quick crossfades (Wordmark.svelte).
-const front = () =>
-	`${path(FRONT_BODY, INK, '', 'nonzero')}${path(FRONT_CUTS, PAGE)}${path(FRONT_NEEDLES, CREMA, '', 'nonzero')}`;
-const turning = () =>
-	`${path(TURN_BODY, INK, '', 'nonzero')}${path(TURN_SHADE, mix(INK, PAGE, 0.15))}${path(TURN_CUTS, PAGE)}${path(TURN_NEEDLES, CREMA, '', 'nonzero')}`;
-const side = (phD, lD, { cuts = true } = {}) =>
-	`${path(phD, INK)}${path(lD, INK)}${path(MACHINE, INK)}${cuts ? path(SIDE_CUTS, PAGE) : ''}`;
+/** The machine at turn `t`: 0 front, 0.5 turning, 1 side. */
+function turn(t, { slit = true } = {}) {
+	const pieces = TURN_PIECES.map((p) =>
+		path(t <= 0.5 ? between(p.front, p.turning, t * 2) : between(p.turning, p.side, t * 2 - 1), INK)
+	).join('');
+	const details = TURN_DETAILS.filter((x) => slit || x.name !== 'slit')
+		.map((x) => {
+			const m = t <= 0.5 ? lerpFit(x.toFront, 1 - t * 2) : lerpFit(x.toSide, t * 2 - 1);
+			const opacity = x.name === 'shade' && t > 0.5 ? 2 - t * 2 : 1;
+			return `<g transform="${svgMatrix(m)}" opacity="${opacity}">${path(x.d, PAINT[x.paint], '', 'nonzero')}</g>`;
+		})
+		.join('');
+	return pieces + details;
+}
+const side = (phD, lD, { slit = true } = {}) =>
+	path(phD, INK) +
+	path(lD, INK) +
+	path(MACHINE, INK) +
+	(slit ? `<g transform="${svgMatrix(SIDE_SLIT.toSide)}">${path(SIDE_SLIT.d, PAGE)}</g>` : '');
 const cup = (dx = 0, opacity = 1) =>
 	`<g opacity="${opacity}" transform="translate(${dx} 0)">${path(piece('ink cup'), INK)}</g>`;
 const streams = (clip = '') =>
@@ -323,23 +419,21 @@ const letters =
 	path(piece('ink settle ph'), INK) + path(piece('ink settle l'), INK) + path(MACHINE, INK);
 
 const FRAMES = [
-	['01-front', 'the machine, from the front', front()],
+	['01-front', 'the machine, from the front', turn(0)],
+	['02-turn-early', 'turning, a quarter of the way', turn(0.25)],
+	['03-turning', 'turning, halfway (the turning drawing)', turn(0.5)],
+	['04-turn-late', 'turning, three quarters of the way', turn(0.75)],
+	['05-side', 'the plain machine, from the side', side(PH_FROM, L_FROM)],
+	['06-cup', 'the cup slides in under the brew head', side(PH_FROM, L_FROM) + cup(60, 0.6)],
 	[
-		'02-turning',
-		'turning: the front slides right and narrows, the shaded side opens on the left',
-		turning()
-	],
-	['03-side', 'the plain machine, from the side', side(PH_FROM, L_FROM)],
-	['04-cup', 'the cup slides in under the brew head', side(PH_FROM, L_FROM) + cup(60, 0.6)],
-	[
-		'05-pour',
+		'07-pour',
 		'the streams pour',
 		side(PH_FROM, L_FROM) + cup() + streams('clip-path="url(#half)" ')
 	],
 	[
-		'06-impact',
+		'08-impact',
 		'impact: the machine bends into the letters, a few drops, S and T on their way',
-		side(between(ph.from, ph.to, 0.5), between(l.from, l.to, 0.5), { cuts: false }) +
+		side(between(ph.from, ph.to, 0.5), between(l.from, l.to, 0.5), { slit: false }) +
 			cup() +
 			streams() +
 			coffee +
@@ -348,7 +442,7 @@ const FRAMES = [
 			sliding('ink pop t', T_BASE, 70, 4, 0.4)
 	],
 	[
-		'07-pop',
+		'09-settle',
 		'S and T slide into place, tilted a little',
 		letters +
 			cup() +
@@ -358,7 +452,7 @@ const FRAMES = [
 			sliding('ink pop t', T_BASE, 27, 2, 0.85)
 	],
 	[
-		'08-final',
+		'10-final',
 		'the wordmark',
 		letters +
 			cup() +
@@ -369,7 +463,8 @@ const FRAMES = [
 	]
 ];
 
-mkdirSync(new URL('design/opening/frames/', root), { recursive: true });
+const framesDir = new URL('design/opening/frames/', root);
+mkdirSync(framesDir, { recursive: true });
 for (const [name, caption, body] of FRAMES) {
 	write(
 		`design/opening/frames/${name}.svg`,

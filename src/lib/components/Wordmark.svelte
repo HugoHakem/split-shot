@@ -6,35 +6,25 @@
 	 * page's text colour and the espresso its accent, so it follows the theme.
 	 * docs/assets/wordmark-{light,dark}.svg are fixed-colour copies for the README.
 	 *
-	 * With `intro`, it plays the landing page's opening, about 2.5 s:
+	 * With `intro`, it plays the landing page's opening, about 2.4 s:
 	 *   0.0 s  an espresso machine, seen from the front
-	 *   0.45 s it turns to the side (a flat flip): a plain machine
-	 *   0.9 s  the cup appears under it
+	 *   0.45 s it turns to the side in one movement (0.6 s): each piece of the
+	 *          machine morphs from the front drawing through the turning one to
+	 *          the side one without stopping there; the gauge, needle and slit
+	 *          ride along, and the shadow on the side face spreads as it fades
+	 *   0.9 s  the cup slides in under the brew head
 	 *   1.15 s two streams pour
 	 *   1.6 s  impact: the espresso rises and a few drops jump out; the machine's
-	 *          body and top bend into P-H and L; S and T pop up, tilted, and
-	 *          wobble upright
-	 * The shapes for the front view and the morph come from
+	 *          body and top bend into P-H and L; S and T slide in from the sides,
+	 *          tilted a little, and settle
+	 * The drawings are in design/opening/, turned into shapes and movements by
 	 * scripts/wordmark-intro.js (#lib/wordmark-intro.ts). Timing is CSS, except
-	 * the morph, which is SVG's own animation (the only way to change a shape in
-	 * every browser); it is lined up with the CSS clock once the page runs.
+	 * the morphs, which are SVG's own animation (the only way to change a shape
+	 * in every browser); they are lined up with the CSS clock once the page runs.
 	 * Skipped with reduced motion, or once `intro-seen` is on <html> (set for
 	 * the rest of the visit, or by a tap; see app.html and the landing page).
 	 */
-	import {
-		FRONT_BODY,
-		FRONT_CUTS,
-		FRONT_NEEDLES,
-		L_FROM,
-		L_TO,
-		PH_FROM,
-		PH_TO,
-		SIDE_CUTS,
-		TURN_BODY,
-		TURN_CUTS,
-		TURN_NEEDLES,
-		TURN_SHADE
-	} from '#lib/wordmark-intro.js';
+	import { L_FROM, L_TO, PH_FROM, PH_TO, TURN_DETAILS, TURN_PIECES } from '#lib/wordmark-intro.js';
 
 	interface Props {
 		class?: string;
@@ -154,19 +144,34 @@
 					/>
 				</path>
 				<path class="ink" fill-rule="evenodd" d={MACHINE} />
-				<path class="hole slit" d={SIDE_CUTS} />
 			</g>
-			<g class="turning">
-				<path class="ink" d={TURN_BODY} />
-				<path class="shade" d={TURN_SHADE} />
-				<path class="hole" d={TURN_CUTS} />
-				<path class="crema" d={TURN_NEEDLES} />
+			<!-- The turn: each piece morphs front → turning → side in one movement,
+			     eased in, and out through the middle pose without stopping. -->
+			<g class="pieces">
+				{#each TURN_PIECES as piece, i (i)}
+					<path class="ink" d={piece.front}>
+						<animate
+							attributeName="d"
+							values="{piece.front};{piece.turning};{piece.side}"
+							begin="0.45s"
+							dur="0.6s"
+							fill="freeze"
+							calcMode="spline"
+							keyTimes="0;0.5;1"
+							keySplines="0.45 0 0.8 0.6;0.2 0.4 0.55 1"
+						/>
+					</path>
+				{/each}
 			</g>
-			<g class="front">
-				<path class="ink" d={FRONT_BODY} />
-				<path class="hole" d={FRONT_CUTS} />
-				<path class="crema" d={FRONT_NEEDLES} />
-			</g>
+			<!-- Details drawn as in the turning pose, carried onto the other two. -->
+			{#each TURN_DETAILS as detail (detail.name)}
+				<path
+					class="detail {detail.paint} {detail.name}"
+					d={detail.d}
+					style:--front={detail.front}
+					style:--side={detail.side}
+				/>
+			{/each}
 		</g>
 		{#each DROPS as drop, i (i)}
 			<circle
@@ -210,38 +215,41 @@
 			overflow: visible;
 		}
 
-		/* The turn: the whole machine breathes in and out horizontally while
-		   the three drawings hand over (front → turning at 0.5 s, turning →
-		   side at 0.7 s), so the swaps read as one movement. */
+		/* The machine appears, then turns (0.45–1.05 s, the pieces' morph in the
+		   markup). At 1.05 s the side's own pieces, the same silhouette, take over. */
 		.intro .turn {
-			transform-box: view-box;
-			transform-origin: 617px 660px;
-			animation:
-				breathe 500ms var(--ease-in-out) 450ms both,
-				hide 1ms 2070ms both;
-		}
-		.intro .front {
 			transform-box: view-box;
 			animation:
 				fade-up 300ms var(--ease-out) both,
-				hide 60ms 500ms both;
+				hide 1ms 2070ms both;
 		}
-		.intro .turning {
-			animation:
-				show 60ms 500ms both,
-				hide 60ms 700ms both;
+		.intro .pieces {
+			animation: hide 1ms 1050ms both;
 		}
 		.intro .side {
 			animation:
-				show 60ms 700ms both,
+				show 1ms 1050ms both,
 				hide 1ms 2070ms both;
 		}
-		/* The side face brightens from its shade as it comes round. */
-		.intro .side .ink {
-			animation: brighten 300ms var(--ease-out) 700ms both;
+
+		/* Details ride along with the same easing as the morph: in from the
+		   front pose, through the turning pose (as drawn), out to the side one. */
+		.intro .detail {
+			transform-box: view-box;
+			transform-origin: 0 0;
+			animation: ride 600ms linear 450ms both;
 		}
-		.intro .slit {
-			animation: hide 120ms 1600ms both;
+		/* The shadow on the side face spreads and fades as it comes round. */
+		.intro .detail.shade {
+			animation:
+				ride 600ms linear 450ms both,
+				fade-late 600ms linear 450ms both;
+		}
+		/* The slit stays under the group head until the impact. */
+		.intro .detail.slit {
+			animation:
+				ride 600ms linear 450ms both,
+				hide 120ms 1600ms both;
 		}
 		.intro .settle {
 			animation: show 1ms 2070ms both;
@@ -249,7 +257,7 @@
 
 		/* The cup slides in under the brew head. */
 		.intro .cup {
-			animation: slide-in 320ms var(--ease-out) 850ms both;
+			animation: slide-in 320ms var(--ease-out) 900ms both;
 		}
 
 		/* Falling: slow at the spout, faster as it drops. */
@@ -301,9 +309,26 @@
 			transform: translateY(24px);
 		}
 	}
-	@keyframes breathe {
+	@keyframes ride {
+		0% {
+			transform: var(--front);
+			animation-timing-function: cubic-bezier(0.45, 0, 0.8, 0.6);
+		}
 		50% {
-			transform: scaleX(0.94);
+			transform: none;
+			animation-timing-function: cubic-bezier(0.2, 0.4, 0.55, 1);
+		}
+		100% {
+			transform: var(--side);
+		}
+	}
+	@keyframes fade-late {
+		50% {
+			opacity: 1;
+			animation-timing-function: var(--ease-out);
+		}
+		100% {
+			opacity: 0;
 		}
 	}
 	@keyframes show {
@@ -314,11 +339,6 @@
 	@keyframes hide {
 		to {
 			opacity: 0;
-		}
-	}
-	@keyframes brighten {
-		from {
-			fill: color-mix(in oklab, var(--c-text) 85%, var(--c-bg));
 		}
 	}
 	@keyframes slide-in {
