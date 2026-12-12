@@ -5,15 +5,15 @@
 	 * the screen and sinks into the cup (PourStream), the cup fills from the
 	 * centre outwards (a tapered cup's surface widens as it fills), the dark
 	 * espresso settles into crema. Milk is its own tap: a stream from a jug
-	 * above lays a crescent of foam, walks up an upright leaf pair by pair, drops
-	 * a heart at its tip and pulls the stem down from it (the art in art.ts, the
-	 * timeline in milk.ts, the stream in MilkStream).
+	 * above draws a latte art part by part, then pulls through it; each tap
+	 * draws the next in a shuffled rotation, kept on the device (the arts in
+	 * art.ts, the timeline in milk.ts, the stream in MilkStream).
 	 * Milk before any coffee fills the cup with steamed milk instead.
 	 * Each pour re-mounts the animated parts ({#key}) so rapid taps restart it.
 	 */
 	import MilkStream from './MilkStream.svelte';
 	import PourStream from './PourStream.svelte';
-	import { ART_TRANSFORM, PARTS, STEM } from '#lib/art.js';
+	import { artById, artTransform, deal, type Art, type Rotation } from '#lib/art.js';
 	import { MILK, pouredAt } from '#lib/milk.js';
 	import type { Point } from '#lib/pour.js';
 
@@ -25,7 +25,7 @@
 		milkPour: number;
 		/** Whether there is coffee in the cup at rest (any today). */
 		filled: boolean;
-		/** Whether the latest tap was milk: the cup shows the tulip (or milk alone). */
+		/** Whether the latest tap was milk: the cup shows latte art (or milk alone). */
 		latte: boolean;
 		label: string;
 		disabled?: boolean;
@@ -52,6 +52,9 @@
 	];
 	/** How long each row of leaves, and the heart, take to bloom. */
 	const BLOOM = 300;
+	/** A part's fill: one of the art's gradients (defined below), or a plain colour. */
+	const fill = (a: Art, paint: string) =>
+		paint.startsWith('#') ? paint : `url(#art-${a.id}-${paint})`;
 	/** Where the coffee's box sits within the saucer. */
 	const INSIDE = { x: 40, y: 46 };
 
@@ -64,11 +67,37 @@
 	// Milk with no coffee in the cup fills it with steamed milk instead of drawing.
 	let milkAlone = $state(false);
 	let lastMilkPour = 0;
+	// The art in the cup: the one poured last, then the next of the rotation on each milk tap.
+	const ROTATION_KEY = 'split-shot:latte-art';
+	let rotation = loadRotation();
+	let art = $state<Art>(artById(rotation.last)!);
 
-	// A new milk tap: start the stream (unless motion is reduced).
+	function loadRotation(): Rotation {
+		let saved: Rotation = { queue: [] };
+		try {
+			const parsed = JSON.parse(localStorage.getItem(ROTATION_KEY) ?? 'null') as Rotation | null;
+			if (Array.isArray(parsed?.queue)) saved = parsed;
+		} catch {
+			// Unreadable: start a new round.
+		}
+		// Nothing poured yet on this device: the first art is a random one.
+		return artById(saved.last) ? saved : deal(saved);
+	}
+	function nextArt(): Art {
+		rotation = deal(rotation);
+		try {
+			localStorage.setItem(ROTATION_KEY, JSON.stringify(rotation));
+		} catch {
+			// Private mode: the rotation lasts as long as the page.
+		}
+		return artById(rotation.last)!;
+	}
+
+	// A new milk tap: pick the art and start the stream (unless motion is reduced).
 	$effect.pre(() => {
 		if (milkPour === lastMilkPour) return;
 		lastMilkPour = milkPour;
+		art = nextArt();
 		still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		milkAlone = !filled;
 		milkStream = !still;
@@ -174,50 +203,59 @@
 							>
 								<defs>
 									<filter id="foam" x="-10%" y="-10%" width="120%" height="120%">
-										<feGaussianBlur stdDeviation="1.6" />
+										<feGaussianBlur stdDeviation="0.37" />
 									</filter>
-									<!-- Foam: brightest where it is thickest, warmer towards its edges. -->
-									<linearGradient id="foam-fill" x1="0" y1="1" x2="0.75" y2="0">
-										<stop offset="0" stop-color="#f6e2c6" />
-										<stop offset="0.45" stop-color="#fff3e2" />
-										<stop offset="1" stop-color="#fff8ec" />
-									</linearGradient>
-									<!-- The thin outer band thins into the crema at its ends. -->
-									<linearGradient id="band-fill" x1="0" y1="1" x2="1" y2="0">
-										<stop offset="0" stop-color="#fff3e2" />
-										<stop offset="0.6" stop-color="#f6d9b2" />
-										<stop offset="1" stop-color="#e3b27c" />
-									</linearGradient>
+									{#each Object.entries(art.paints) as [key, paint] (key)}
+										<linearGradient
+											id="art-{art.id}-{key}"
+											x1={paint.x1}
+											y1={paint.y1}
+											x2={paint.x2}
+											y2={paint.y2}
+										>
+											{#each paint.stops as [offset, colour] (offset)}
+												<stop {offset} stop-color={colour} />
+											{/each}
+										</linearGradient>
+									{/each}
 								</defs>
 								<!-- Darker crema where the milk pushed it aside, just below each shape. -->
 								<g transform="translate(1 2)">
-									<g transform={ART_TRANSFORM}>
-										{#each PARTS as part (part.id)}
+									<g transform={artTransform(art)}>
+										{#each art.parts.filter((p) => p.shade !== false) as part (part.id)}
 											<path
 												class="layer shade"
 												d={part.d}
+												style:transform-origin={part.origin}
 												style:--at="{pouredAt(part.step)}ms"
 												style:--for="{BLOOM}ms"
 											/>
 										{/each}
 									</g>
 								</g>
-								<g transform={ART_TRANSFORM} filter="url(#foam)">
-									{#each PARTS as part (part.id)}
+								<g filter="url(#foam)">
+									<g transform={artTransform(art)}>
+										{#each art.parts as part (part.id)}
+											<path
+												class="layer"
+												d={part.d}
+												fill={fill(art, part.paint)}
+												fill-opacity={part.opacity}
+												style:transform-origin={part.origin}
+												style:--at="{pouredAt(part.step)}ms"
+												style:--for="{BLOOM}ms"
+											/>
+										{/each}
+										<!-- Drawn as the jug pulls through. -->
 										<path
-											class={['layer', part.kind]}
-											d={part.d}
-											style:--at="{pouredAt(part.step)}ms"
-											style:--for="{BLOOM}ms"
+											class="stem"
+											d={art.stem.d}
+											fill={fill(art, art.stem.paint)}
+											style:transform-origin={art.stem.origin}
+											style:--at="{MILK.pull}ms"
+											style:--for="{MILK.lift - MILK.pull}ms"
 										/>
-									{/each}
-									<!-- The stem, drawn down from the heart as the jug pulls through. -->
-									<path
-										class="stem"
-										d={STEM}
-										style:--at="{MILK.pull}ms"
-										style:--for="{MILK.lift - MILK.pull}ms"
-									/>
+									</g>
 								</g>
 							</svg>
 						{/if}
@@ -228,7 +266,7 @@
 	</button>
 	{#if milkStream}
 		{#key milkPour}
-			<MilkStream offset={INSIDE} ondone={() => (milkStream = false)} />
+			<MilkStream offset={INSIDE} {art} ondone={() => (milkStream = false)} />
 		{/key}
 	{/if}
 </div>
@@ -364,20 +402,12 @@
 		transform-box: fill-box;
 		transform-origin: 50% 100%;
 	}
-	.layer.foam {
-		fill: url(#foam-fill);
-	}
-	.layer.band {
-		fill: url(#band-fill);
-	}
 	.layer.shade {
 		fill: #6b3410;
 		fill-opacity: 0.3;
 	}
 	.stem {
-		fill: #ecd0a8;
 		transform-box: fill-box;
-		transform-origin: 100% 0;
 	}
 	/* Each push blooms from where the milk lands, then settles. */
 	.pouring .layer {

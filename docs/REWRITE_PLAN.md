@@ -147,7 +147,7 @@
 
 - **Warm craft** look (§12): Crema palette (dark + light, following the system), Bricolage Grotesque for big numbers and headings, Inter for body. No serif.
 - **Pour**: on tap, a stream spirals into the cup and the crema floods and settles; a double pours longer.
-- **Milk**: its own tap and animation: a milk stream that draws an **upright leaf with a heart** (a crescent of foam, leaf pairs, the heart, then the stem pulled down from it) on the crema; the artwork is in `src/lib/art.ts`.
+- **Milk**: its own tap and animation: a milk stream that draws latte art on the crema, a different one each tap: an **upright leaf with a heart**, a **swan**, a **layered heart** (each poured part by part, then pulled through); the artwork is in `src/lib/art.ts`.
 - **Bag gauge**: level drops as units are logged.
 - SVG + CSS / Web Animations. No WebGL. ≤ ~1.2 s, interruptible on rapid taps, off under `prefers-reduced-motion`. `navigator.vibrate` where supported.
 
@@ -191,7 +191,6 @@
 - **Leftover credit on leave**: whoever runs the pot decides, with the existing pay-back tool. Unchanged.
 - **Translations**: English only for launch.
 - **Absent owner**: after 30 days without the owner opening the app, whoever runs the pot can take over (any member, if the owner ran the pot too, taking both roles). Done.
-- **More latte art**: after launch.
 - **Offline taps**: keep refusing for launch (money is never guessed).
 
 ## 12. Revision (2026-12-12): Warm craft look, and supplies
@@ -227,7 +226,7 @@ As in Spliit or Tricount, a person can be in several groups (a lab and a tea clu
 
 Phases 1–8 are done in the code; what is left needs the maintainer.
 
-- **Done since §13**: the latte art (an upright leaf with a heart, `src/lib/art.ts`), crema bubbles, the Guide (`/guide`) and developer docs (`docs/self-hosting.md`, `docs/contributing.md`, `docs/architecture.md`), PWA packaging (PNG icons, theme colours, offline notice, error page), activity list and CSV exports, the leaving balance, onboarding (welcome step with home-screen install, first-tap hint), a quick crossfade between tabs, Netlify security headers and deploy-button settings, and end-to-end tests (8 phone flows, also in CI).
+- **Done since §13**: the latte art (an upright leaf with a heart, a swan and a layered heart, `src/lib/art.ts`), crema bubbles, the Guide (`/guide`) and developer docs (`docs/self-hosting.md`, `docs/contributing.md`, `docs/architecture.md`), PWA packaging (PNG icons, theme colours, offline notice, error page), activity list and CSV exports, the leaving balance, onboarding (welcome step with home-screen install, first-tap hint), a quick crossfade between tabs, Netlify security headers and deploy-button settings, and end-to-end tests (8 phone flows, also in CI).
 - **Brand round (2026-12-12)**: the reworked app icon (cup from above, crema in two halves; one dark tile everywhere, a separate maskable PNG); the wordmark on the landing (with an opening: machine and cup, the pour, then the letters grow from the cup), the Guide, the screens before the app and the README (light/dark per GitHub theme); a light/dark toggle that follows the phone unless overridden; slogan "Shared coffee, fairly split." and "group" rather than "lab" in the copy.
 - **The opening (2026-12-12)**: front view → a continuous turn (each piece morphs through the drawn turning pose, light following the faces) → cup slides in → pour → the machine bends into P-H and L while S and T pop out from the centre. Drawings in `design/opening/` (front, turning, side), built by `scripts/wordmark-intro.js`; `/dev/opening` (dev server) scrubs the timeline. Considered good enough for launch; further polish deferred.
 - **Decided**: the wordmark, icon and latte art are the project's, under the repo's MIT licence. Hosting stays on Netlify (Vercel's free plan is non-commercial only; Cloudflare Pages is the fallback). Developer docs: a Starlight site in `docs-site/` (Crema theme, wordmark, light/dark switch, configuration reference and upgrading page), published to GitHub Pages from `main`. Node 24 LTS project-wide.

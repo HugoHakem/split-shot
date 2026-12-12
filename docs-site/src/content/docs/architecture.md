@@ -39,5 +39,5 @@ One readable setup file, `supabase/migrations/0001_init.sql`, in sections: table
 `src/lib/components/Cup.svelte` draws the cup from above with CSS and SVG.
 
 - **Coffee**: `PourStream.svelte` draws the stream along a path (`pour.ts`); the cup fills from the centre and the crema rises through the espresso. Crema bubbles form after a pour.
-- **Milk**: `MilkStream.svelte` draws the jug's stream; the timeline is in `milk.ts`. The latte art (`art.ts`) is a set of SVG shapes in pouring order, which bloom one after another where the stream lands, then the stem is drawn down from the heart.
+- **Milk**: `MilkStream.svelte` draws the jug's stream; the timeline is in `milk.ts`. Each latte art in `art.ts` (an upright leaf, a swan, a layered heart) is a set of SVG shapes in pouring order, with its own gradients, which bloom one after another where the stream lands; then the pull-through draws its last stroke. Each milk tap pours a different one.
 - **Reduced motion**: every animation has a still version.

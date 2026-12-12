@@ -1,11 +1,11 @@
 /**
- * The milk pour that draws the latte art (art.ts), as one timeline (ms from
- * the tap). The stream wiggles as it lays the crescent of foam at the base,
- * then walks up the leaf, pair by pair (a → c), drops the heart at the tip (c),
- * pulls the stem down from it (pull → lift), and lifts away.
+ * The milk pour that draws a latte art (art.ts), as one timeline (ms from the
+ * tap). The stream wiggles as it lays the first foam, then moves on part by
+ * part (a → c), drops the last one, usually a heart (c), pulls through
+ * (pull → lift), and lifts away.
  * Cup.svelte times the drawing on these, MilkStream.svelte the stream.
  */
-import { PARTS, STEM_ENDS, toBox } from './art.js';
+import { toBox, type Art } from './art.js';
 
 export const MILK = {
 	/** The stream falls into the cup. */
@@ -34,33 +34,29 @@ export function pouredAt(step: number | 'heart'): number {
 }
 
 /** Where the stream lands over time, in the coffee's box: each part as it is poured. */
-const PATH: [number, Point][] = (() => {
-	const parts = PARTS.map((p): [number, Point] => [pouredAt(p.step), toBox(p.centre)]);
-	const [heartEnd, baseEnd] = STEM_ENDS.map(toBox);
-	return [
-		[0, parts[0][1]],
-		...parts,
-		[MILK.pull - 20, heartEnd],
-		[MILK.lift, baseEnd],
-		[MILK.end, baseEnd]
-	];
-})();
+export function milkPath(art: Art): [number, Point][] {
+	const parts = art.parts
+		.map((p): [number, Point] => [pouredAt(p.step), toBox(art, p.centre)])
+		.sort(([a], [b]) => a - b);
+	const [start, end] = art.pull.map((p) => toBox(art, p));
+	return [[0, parts[0][1]], ...parts, [MILK.pull - 20, start], [MILK.lift, end], [MILK.end, end]];
+}
 
 const smooth = (x: number) => x * x * (3 - 2 * x);
 
-export function milkLanding(t: number): Point {
-	let at = PATH[PATH.length - 1][1];
-	for (let i = 1; i < PATH.length; i++) {
-		const [t1, p1] = PATH[i];
+export function milkLanding(path: [number, Point][], t: number): Point {
+	let at = path[path.length - 1][1];
+	for (let i = 1; i < path.length; i++) {
+		const [t1, p1] = path[i];
 		if (t <= t1) {
-			const [t0, p0] = PATH[i - 1];
+			const [t0, p0] = path[i - 1];
 			const k = smooth(Math.min(1, Math.max(0, (t - t0) / (t1 - t0))));
 			at = { x: p0.x + (p1.x - p0.x) * k, y: p0.y + (p1.y - p0.y) * k };
 			break;
 		}
 	}
-	// The pour's wiggle: wide at the base, narrowing up the leaf; still for the
-	// heart and the pull-through.
+	// The pour's wiggle: wide at first, narrowing as it goes; still for the last
+	// part and the pull-through.
 	const wiggle = t < MILK.c ? (6 - (4 * t) / MILK.c) * Math.sin(t / 26) : 0;
 	return { x: at.x + wiggle, y: at.y };
 }

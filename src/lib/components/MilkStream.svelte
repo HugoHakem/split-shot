@@ -5,15 +5,19 @@
 	 * the milk lands (milkLanding), thins for the pull-through, then lifts away.
 	 */
 	import { onMount } from 'svelte';
-	import { MILK, milkLanding, quad, type Point } from '#lib/milk.js';
+	import type { Art } from '#lib/art.js';
+	import { MILK, milkLanding, milkPath, quad, type Point } from '#lib/milk.js';
 
 	interface Props {
 		/** Top-left of the coffee's 168 px box within the saucer. */
 		offset: Point;
+		/** The art being poured: the stream follows its parts. */
+		art: Art;
 		ondone: () => void;
 	}
 
-	let { offset, ondone }: Props = $props();
+	let { offset, art, ondone }: Props = $props();
+	const path = $derived(milkPath(art));
 
 	let d = $state('');
 	let width = $state(6);
@@ -24,7 +28,7 @@
 	const ease = (x: number) => 1 - (1 - x) ** 3;
 
 	function draw(t: number) {
-		const land = milkLanding(t);
+		const land = milkLanding(path, t);
 		const head = { x: land.x + offset.x, y: land.y + offset.y };
 		const top = { x: head.x + 34, y: TOP };
 		const bend = { x: head.x + 30, y: head.y - 70 };
