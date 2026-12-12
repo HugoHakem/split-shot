@@ -721,7 +721,7 @@ export type Database = {
 				Returns: string;
 			};
 			ping: { Args: Record<PropertyKey, never>; Returns: boolean };
-			rate_bean_bag: { Args: { p_bag: string; p_rating: number }; Returns: undefined };
+			rate_bean_bag: { Args: { p_bag: string; p_rating?: number }; Returns: undefined };
 			reclaim_member: { Args: { p_invite_code: string; p_participant: string }; Returns: string };
 			refresh_invite_code: { Args: Record<PropertyKey, never>; Returns: string };
 			remove_bean_note: { Args: { p_bag: string; p_note: string }; Returns: undefined };

@@ -1308,7 +1308,8 @@ begin
 end;
 $$;
 
-create function public.rate_bean_bag(p_bag uuid, p_rating integer)
+-- Rate a bag of beans, 1 to 5; without a rating, take yours back.
+create function public.rate_bean_bag(p_bag uuid, p_rating integer default null)
 returns void
 language plpgsql security definer set search_path = ''
 as $$
@@ -1318,6 +1319,10 @@ begin
   if not exists (select 1 from public.supplies
                  where id = p_bag and group_id = v_me.group_id and kind = 'beans' and voided_at is null) then
     raise exception 'Bag not found.' using errcode = 'P0002';
+  end if;
+  if p_rating is null then
+    delete from public.bean_votes where supply_id = p_bag and participant_id = v_me.id;
+    return;
   end if;
   insert into public.bean_votes (supply_id, participant_id, rating)
   values (p_bag, v_me.id, p_rating)

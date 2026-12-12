@@ -5,7 +5,8 @@
 		/** The group's average, shown when the caller has not rated. */
 		average?: number | null;
 		label: string;
-		onrate?: (rating: number) => void;
+		/** A new rating, or null when the caller taps their own rating again (to take it back). */
+		onrate?: (rating: number | null) => void;
 	}
 
 	let { value, average = null, label, onrate }: Props = $props();
@@ -18,10 +19,10 @@
 		<button
 			type="button"
 			class="-mx-0.5 flex size-11 press items-center justify-center disabled:cursor-default"
-			aria-label={`${star} out of 5`}
+			aria-label={value === star ? `${star} out of 5 (tap again to remove)` : `${star} out of 5`}
 			aria-pressed={value === star}
 			disabled={!onrate}
-			onclick={() => onrate?.(star)}
+			onclick={() => onrate?.(value === star ? null : star)}
 		>
 			<svg
 				width="22"

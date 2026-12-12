@@ -2,7 +2,7 @@
 -- Bag: £12.00, 250 g at 8 g per shot → 31 expected shots → ~38.71p per shot.
 
 begin;
-select plan(28);
+select plan(29);
 
 create temp table ids (name text primary key, id uuid);
 grant all on ids to authenticated;
@@ -44,6 +44,10 @@ select is((select units_logged from public.get_supplies()), 2::bigint, 'and from
 select public.rate_bean_bag((select id from ids where name = 'bag'), 4);
 select results_eq($$ select avg_rating, rating_count, my_rating from public.get_supplies() $$,
   $$ values (4.0::numeric, 1::bigint, 4::smallint) $$, 'ratings');
+select public.rate_bean_bag((select id from ids where name = 'bag'));
+select results_eq($$ select avg_rating, rating_count, my_rating from public.get_supplies() $$,
+  $$ values (null::numeric, 0::bigint, null::smallint) $$, 'a rating taken back');
+select public.rate_bean_bag((select id from ids where name = 'bag'), 4);
 
 -- Tasting notes: five per bag at most, those printed on it first; picking one is
 -- agreeing with it. Tidied to lower case.
