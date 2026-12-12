@@ -164,7 +164,8 @@ const slides = [
 
 	.tour-caption {
 		max-width: 17rem;
-		min-height: 3em;
+		/* Room for the longest caption (three lines), so switching screens moves nothing. */
+		min-height: 4.5em;
 		margin: 0;
 		color: var(--sl-color-gray-3);
 		font-size: var(--sl-text-sm);

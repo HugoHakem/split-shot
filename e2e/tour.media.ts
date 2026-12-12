@@ -372,6 +372,37 @@ test('record the app tour', async ({ browser }) => {
 	await scrollTo(page, 1500, 1300);
 	await scrollTo(page, 99999, 1800);
 
+	// The ending: a stream of coffee falls from the top, the screen floods with
+	// coffee from the bottom up, and it settles to dark before the loop restarts.
+	// (The coffee colours are the cup illustration's.)
+	await page.evaluate(() => {
+		const layer = (css: string) => {
+			const el = document.createElement('div');
+			el.style.cssText = `position: fixed; pointer-events: none; ${css}`;
+			document.body.append(el);
+			return el;
+		};
+		const flood = layer(`inset: 0; z-index: 9998;
+			background: radial-gradient(circle at 50% 100%, #c7864a 0%, #9a5a28 30%, #6b3714 60%, #2e1306 100%);
+			clip-path: circle(0% at 50% 100%);
+			transition: clip-path 1100ms cubic-bezier(0.4, 0, 0.2, 1)`);
+		const stream = layer(`top: 0; left: calc(50% - 10px); width: 20px; height: 0; z-index: 9999;
+			border-radius: 0 0 10px 10px;
+			background: linear-gradient(90deg, #4a230c, #9a5a28 45%, #5a2a0e);
+			transition: height 520ms cubic-bezier(0.55, 0, 1, 0.45), opacity 400ms ease`);
+		const dark = layer(`inset: 0; z-index: 10000; background: #160903; opacity: 0;
+			transition: opacity 800ms ease`);
+		requestAnimationFrame(() => {
+			stream.style.height = '100%';
+			setTimeout(() => (flood.style.clipPath = 'circle(150% at 50% 100%)'), 420);
+			setTimeout(() => {
+				stream.style.opacity = '0';
+				dark.style.opacity = '1';
+			}, 1450);
+		});
+	});
+	await page.waitForTimeout(3000);
+
 	await cdp.send('Page.stopScreencast');
 	await tour.close();
 	if (frames.length < 10) throw new Error('Too few frames captured.');
