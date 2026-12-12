@@ -54,9 +54,6 @@ importers:
       globals:
         specifier: ^17.14.0
         version: 17.15.0
-      magicast:
-        specifier: ^0.5.5
-        version: 0.5.5
       prettier:
         specifier: ^3.10.1
         version: 3.10.2
