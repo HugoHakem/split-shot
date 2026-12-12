@@ -63,11 +63,13 @@ h1#_top,
 	--sl-card-bg: var(--sl-color-accent-low);
 }
 
-/* The home hero has no side image: centre it on every screen. */
+/* The home hero: Starlight's, with the app tour beside it (components/Hero.astro).
+   Centred on narrow screens; on wide ones the words sit left of the phone. */
 .hero {
 	grid-template-columns: 1fr;
 	justify-items: center;
 	text-align: center;
+	padding-block: 2rem 0;
 }
 .hero .stack,
 .hero .copy {
@@ -78,6 +80,19 @@ h1#_top,
 }
 .hero .actions {
 	justify-content: center;
+}
+@media (min-width: 50rem) {
+	.hero {
+		justify-items: start;
+		text-align: start;
+	}
+	.hero .stack,
+	.hero .copy {
+		align-items: flex-start;
+	}
+	.hero .actions {
+		justify-content: flex-start;
+	}
 }
 
 /* Search centred in the header, between the wordmark and the links (the

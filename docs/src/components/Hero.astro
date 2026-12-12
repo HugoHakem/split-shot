@@ -1,0 +1,31 @@
+---
+/**
+ * The home page's hero: Starlight's own (the wordmark, tagline and buttons),
+ * with the app tour beside it on wide screens and below it on narrow ones.
+ * Only the home page has a hero, so the tour shows nowhere else.
+ */
+import Default from '@astrojs/starlight/components/Hero.astro';
+import Tour from './Tour.astro';
+---
+
+<div class="hero-row">
+	<Default />
+	<Tour />
+</div>
+
+<style>
+	.hero-row {
+		display: grid;
+		justify-items: center;
+		gap: 1.5rem;
+		padding-bottom: 2rem;
+	}
+	@media (min-width: 50rem) {
+		.hero-row {
+			grid-template-columns: minmax(0, 1fr) auto;
+			align-items: center;
+			gap: 3rem;
+			padding-block: 1rem 3rem;
+		}
+	}
+</style>

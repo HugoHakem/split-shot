@@ -19,8 +19,11 @@ export default defineConfig({
 			},
 			favicon: '/favicon.svg',
 			social: [{ icon: 'github', label: 'GitHub', href: repo }],
-			// Adds "Open the app" in front of the GitHub link.
-			components: { SocialIcons: './src/components/SocialIcons.astro' },
+			// "Open the app" in front of the GitHub link; the home hero gets the app tour.
+			components: {
+				SocialIcons: './src/components/SocialIcons.astro',
+				Hero: './src/components/Hero.astro'
+			},
 			editLink: { baseUrl: `${repo}/edit/main/docs/` },
 			lastUpdated: true,
 			customCss: [
