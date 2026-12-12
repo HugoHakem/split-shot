@@ -1,7 +1,7 @@
 -- Groups: creation rules, joining, ownership, leaving, deletion and restore.
 
 begin;
-select plan(16);
+select plan(17);
 
 create temp table ids (name text primary key, id uuid);
 grant all on ids to authenticated;
@@ -48,6 +48,8 @@ select throws_ok($$ select public.join_group((select invite_code from invite), '
 -- The owner must hand over before leaving while others remain.
 select tests.login((select id from ids where name = 'owner'));
 select throws_ok($$ select public.leave_group() $$, '42501', null, 'owner cannot walk away from members');
+select throws_ok($$ select public.transfer_ownership((select id from public.participants where user_id = auth.uid())) $$,
+  '22023', null, 'handing ownership to yourself is refused (the group would have no owner)');
 select lives_ok($$ select public.transfer_ownership((select id from public.participants where display_name = 'Guest')) $$,
   'ownership handed to Guest');
 select lives_ok($$ select public.leave_group() $$, 'former owner leaves');

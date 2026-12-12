@@ -177,6 +177,7 @@ create table public.logs (
 );
 create index logs_group_idx on public.logs (group_id, logged_at desc);
 create index logs_supply_idx on public.logs (supply_id) where voided_at is null;
+create index logs_participant_idx on public.logs (participant_id, logged_at desc) where voided_at is null;
 
 -- Ratings and tasting notes, for beans.
 create table public.bean_votes (
@@ -303,7 +304,7 @@ $$;
 
 create function internal.assert_owner(p_me public.participants)
 returns void
-language plpgsql immutable
+language plpgsql immutable set search_path = ''
 as $$
 begin
   if p_me.role <> 'owner' then
@@ -322,12 +323,12 @@ $$;
 
 create function internal.new_invite_code()
 returns text
-language sql volatile
+language sql volatile set search_path = ''
 as $$ select substr(replace(gen_random_uuid()::text, '-', ''), 1, 10) $$;
 
 create function internal.clean_name(p_name text, p_max integer)
 returns text
-language plpgsql immutable
+language plpgsql immutable set search_path = ''
 as $$
 declare
   v text := btrim(coalesce(p_name, ''));
@@ -391,7 +392,7 @@ $$;
 -- portions from milk (volume / millilitres per portion).
 create function internal.expected_units(p_supply public.supplies, p_group public.groups)
 returns integer
-language sql immutable
+language sql immutable set search_path = ''
 as $$
   select greatest(1, floor(p_supply.size::numeric
     / case p_supply.kind when 'beans' then p_group.grams_per_unit else p_group.ml_per_portion end))::integer
@@ -400,7 +401,7 @@ $$;
 -- Estimated cost of one unit from an open supply: price / expected units.
 create function internal.estimated_unit_cents(p_supply public.supplies, p_group public.groups)
 returns numeric
-language sql immutable
+language sql immutable set search_path = ''
 as $$ select p_supply.price_cents::numeric / internal.expected_units(p_supply, p_group) $$;
 
 -- Each participant's running estimate on open supplies (units not yet frozen).
@@ -600,15 +601,22 @@ begin
 end;
 $$;
 
+-- Whether an account has a confirmed email (it can sign in from any phone).
+create function internal.has_email(p_user uuid)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$ select exists (select 1 from auth.users u where u.id = p_user and u.email_confirmed_at is not null) $$;
+
 -- Members of the group behind an invite code, for "I'm already in this group".
 -- The invite link is the key to the group (as in Spliit or Tricount), so whoever
--- holds it may see the names. The owner and treasurer cannot be reclaimed this way.
+-- holds it may see the names. The owner, the treasurer and anyone who added an
+-- email cannot be reclaimed this way: they sign in with their email instead.
 create function public.get_invite_members(p_invite_code text)
 returns table (participant_id uuid, display_name text, reclaimable boolean)
 language sql stable security definer set search_path = ''
 as $$
   select p.id, p.display_name,
-         p.role <> 'owner' and p.id is distinct from g.treasurer_id
+         p.role <> 'owner' and p.id is distinct from g.treasurer_id and not internal.has_email(p.user_id)
   from public.groups g
   join public.participants p on p.group_id = g.id
   where g.invite_code = btrim(p_invite_code) and g.deleted_at is null
@@ -619,7 +627,9 @@ $$;
 
 -- New phone: take over your own name in the group. Trust-based, like picking
 -- "who are you" in Spliit; the move is recorded in the activity history and the
--- old phone loses access. Owner and treasurer must sign in with their email instead.
+-- old phone loses access. Only for members with no email: the owner, the
+-- treasurer and anyone who added an email sign in with it instead, so the
+-- invite link alone can never take their place.
 create function public.reclaim_member(p_invite_code text, p_participant uuid)
 returns uuid
 language plpgsql security definer set search_path = ''
@@ -648,9 +658,8 @@ begin
   if v_member.id is null then
     raise exception 'Member not found.' using errcode = 'P0002';
   end if;
-  if v_member.role = 'owner' or v_member.id = v_group.treasurer_id then
-    raise exception 'The owner and whoever runs the pot sign in with their email instead.'
-      using errcode = '42501';
+  if v_member.role = 'owner' or v_member.id = v_group.treasurer_id or internal.has_email(v_member.user_id) then
+    raise exception 'This member signs in with their email instead.' using errcode = '42501';
   end if;
   update public.participants set user_id = auth.uid() where id = v_member.id;
   perform internal.audit(v_group.id, v_member.id, 'member.new_device', v_member.id);
@@ -757,6 +766,9 @@ declare
   v_me public.participants := internal.me();
 begin
   perform internal.assert_owner(v_me);
+  if p_participant = v_me.id then
+    raise exception 'You already own this group.' using errcode = '22023';
+  end if;
   update public.participants set role = 'owner'
   where id = p_participant and group_id = v_me.group_id and kind = 'member' and left_at is null;
   if not found then
@@ -995,6 +1007,10 @@ declare
 begin
   if p_amount_cents is null or p_amount_cents <= 0 or p_amount_cents > 100000 then
     raise exception 'Top-ups must be between 0.01 and 1000.' using errcode = '22023';
+  end if;
+  if (select count(*) from public.entries
+      where paid_by = v_me.id and kind = 'top_up' and status = 'pending') >= 3 then
+    raise exception 'You have three top-ups waiting: wait for the treasurer, or cancel one.' using errcode = '22023';
   end if;
   select case when pot_method = 'paypal' and paypal_handle is not null then 'paypal' else 'other' end
   into v_method from public.groups where id = v_me.group_id;
@@ -1298,15 +1314,19 @@ $$;
 -- must choose (the app asks).
 create function internal.pick_supply(p_group uuid, p_kind text, p_supply uuid)
 returns uuid
-language plpgsql stable security definer set search_path = ''
+language plpgsql volatile security definer set search_path = ''
 as $$
 declare
   v_ids uuid[];
 begin
-  select coalesce(array_agg(s.id order by s.opened_at desc), '{}') into v_ids
-  from public.supplies s
-  where s.group_id = p_group and s.kind = p_kind and s.finished_at is null and s.voided_at is null
-    and (p_supply is null or s.id = p_supply);
+  -- Locked (shared) until the log is written, so finishing the supply at the same
+  -- moment waits for the log and counts it in the split.
+  select coalesce(array_agg(o.id order by o.opened_at desc), '{}') into v_ids
+  from (select s.id, s.opened_at
+        from public.supplies s
+        where s.group_id = p_group and s.kind = p_kind and s.finished_at is null and s.voided_at is null
+          and (p_supply is null or s.id = p_supply)
+        for share) o;
   if cardinality(v_ids) = 1 then
     return v_ids[1];
   end if;
@@ -1378,10 +1398,12 @@ begin
   select timezone into v_tz from public.groups where id = v_me.group_id;
   select l.id into v_log
   from public.logs l
-  left join public.supplies s on s.id = l.supply_id
+  join public.supplies s on s.id = l.supply_id
   where l.participant_id = v_me.id and l.voided_at is null and s.finished_at is null
     and (l.logged_at at time zone v_tz)::date = (now() at time zone v_tz)::date
-  order by l.logged_at desc limit 1;
+  order by l.logged_at desc limit 1
+  -- Like logging: a finish at the same moment waits, then this sees it finished.
+  for update of l for share of s;
   if v_log is null then
     raise exception 'Nothing from today to undo.' using errcode = 'P0002';
   end if;

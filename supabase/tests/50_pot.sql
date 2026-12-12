@@ -1,7 +1,7 @@
 -- The pot screen: payment settings, top-ups and handing over the pot.
 
 begin;
-select plan(7);
+select plan(9);
 
 create temp table ids (name text primary key, id uuid);
 grant all on ids to authenticated;
@@ -35,6 +35,12 @@ select tests.login((select id from ids where name = 'bob'));
 select public.request_top_up(1000, null);
 select is((select method from public.entries where kind = 'top_up' and amount_cents = 1000), 'paypal',
   'with a PayPal username a top-up is labelled PayPal');
+
+-- Three top-ups waiting is the most: a fourth waits until one is decided or cancelled.
+select public.request_top_up(200, null);
+select throws_ok($$ select public.request_top_up(300, null) $$, '22023', null, 'a fourth pending top-up is refused');
+select public.cancel_top_up((select id from public.entries where kind = 'top_up' and amount_cents = 200));
+select lives_ok($$ select public.request_top_up(300, null) $$, 'after cancelling one, another can be requested');
 
 -- Alice hands the pot to Bob: her PayPal must not stay on the pot.
 select tests.login((select id from ids where name = 'alice'));

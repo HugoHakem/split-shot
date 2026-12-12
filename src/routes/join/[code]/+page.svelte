@@ -207,7 +207,7 @@
 				<p class="text-sm leading-relaxed text-muted">
 					This phone takes over your name and history; your old phone is signed out of the group.
 					{#if members.some((m) => !m.reclaimable)}
-						Running the group or the pot?
+						Added an email, or running the group or the pot?
 						<a href={resolve('/signin')} class={ui.link}>Sign in with email</a>.
 					{/if}
 				</p>

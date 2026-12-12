@@ -332,7 +332,7 @@
 					<p class="text-sm leading-relaxed text-muted">
 						{group.isOwner || group.me?.id === group.group?.treasurer_id
 							? 'Recommended for you: the owner and whoever runs the pot get back in on a new phone with their email.'
-							: 'Not needed: on a new phone, open the invite link and pick your name. Add one if you prefer to sign in with email.'}
+							: 'Not needed: on a new phone, open the invite link and pick your name. Add one to sign in with email, so the invite link alone can never take your place.'}
 					</p>
 					<input
 						class={ui.input}

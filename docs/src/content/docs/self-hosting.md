@@ -19,9 +19,13 @@ Any group can run its own copy of Split Shot: a static website plus a Supabase p
 In the Supabase dashboard, under **Authentication**:
 
 - **Sign In / Providers**: turn on **Allow anonymous sign-ins**. People join through an invite link and pick a name; no account is needed.
-- **Email**: keep the email provider on and **Confirm email** on. Email is optional in the app, used by the owner and whoever runs the pot to sign back in on a new phone.
+- **Email**: keep the email provider on and **Confirm email** on. Email is optional in the app, used by the owner, whoever runs the pot and any member who adds one to sign back in on a new phone (the invite link alone cannot take their place).
+- **Email → Email OTP Expiration**: 600 seconds (10 minutes) is plenty for a 6-digit code.
+- **Sign In / Providers**: leave **Allow manual linking** off; the app does not use it.
 - **URL Configuration**: set the **Site URL** to your app's address (for example `https://coffee.example.org`), and add it to **Redirect URLs** as `https://coffee.example.org/**`.
 - **Emails → Templates**: replace **Magic link** and **Change email address** with the templates in [`supabase/templates/`](https://github.com/HugoHakem/split-shot/blob/main/supabase/templates). They send a 6-digit code instead of a link: a link would open in the browser, not in the app installed on the phone's home screen.
+
+Under **Integrations → Data API**, the app needs only the `public` schema; you can turn off GraphQL, which it does not use. If fake groups ever appear, turn on CAPTCHA protection under **Authentication → Attack Protection**.
 
 For real use, set up your own email provider under **Emails → SMTP settings**: Supabase's built-in sender is meant for testing and allows only a few emails an hour.
 

@@ -58,7 +58,8 @@
 			</p>
 			<p>
 				<strong>New phone?</strong> Open the invite link again and pick your name from the list. If you
-				added an email to your profile, you can also sign in with a 6-digit code sent to it.
+				added an email to your profile, sign in with a 6-digit code sent to it instead: the invite link
+				alone can no longer take your place.
 			</p>
 		</section>
 
