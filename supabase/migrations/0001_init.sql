@@ -178,20 +178,13 @@ create table public.logs (
 create index logs_group_idx on public.logs (group_id, logged_at desc);
 create index logs_supply_idx on public.logs (supply_id) where voided_at is null;
 
--- Ratings and tasting notes, for beans.
+-- Ratings, for beans.
 create table public.bean_votes (
   supply_id uuid not null references public.supplies (id) on delete cascade,
   participant_id uuid not null references public.participants (id),
   rating smallint not null check (rating between 1 and 5),
   updated_at timestamptz not null default now(),
   primary key (supply_id, participant_id)
-);
-
-create table public.bean_notes (
-  supply_id uuid not null references public.supplies (id) on delete cascade,
-  participant_id uuid not null references public.participants (id),
-  note text not null check (char_length(btrim(note)) between 1 and 30),
-  primary key (supply_id, participant_id, note)
 );
 
 create table public.audit_events (
@@ -501,7 +494,6 @@ alter table public.entry_shares enable row level security;
 alter table public.supplies enable row level security;
 alter table public.logs enable row level security;
 alter table public.bean_votes enable row level security;
-alter table public.bean_notes enable row level security;
 alter table public.audit_events enable row level security;
 
 create policy groups_read on public.groups for select to authenticated
@@ -517,8 +509,6 @@ create policy supplies_read on public.supplies for select to authenticated
 create policy logs_read on public.logs for select to authenticated
   using (group_id = (select public.my_group_id()));
 create policy bean_votes_read on public.bean_votes for select to authenticated
-  using (exists (select 1 from public.supplies s where s.id = supply_id and s.group_id = (select public.my_group_id())));
-create policy bean_notes_read on public.bean_notes for select to authenticated
   using (exists (select 1 from public.supplies s where s.id = supply_id and s.group_id = (select public.my_group_id())));
 create policy audit_events_read on public.audit_events for select to authenticated
   using (group_id = (select public.my_group_id()));
@@ -1218,27 +1208,6 @@ begin
   insert into public.bean_votes (supply_id, participant_id, rating)
   values (p_bag, v_me.id, p_rating)
   on conflict (supply_id, participant_id) do update set rating = excluded.rating, updated_at = now();
-end;
-$$;
-
-create function public.toggle_bean_note(p_bag uuid, p_note text)
-returns boolean
-language plpgsql security definer set search_path = ''
-as $$
-declare
-  v_me public.participants := internal.me();
-  v_note text := internal.clean_name(p_note, 30);
-begin
-  if not exists (select 1 from public.supplies
-                 where id = p_bag and group_id = v_me.group_id and kind = 'beans' and voided_at is null) then
-    raise exception 'Bag not found.' using errcode = 'P0002';
-  end if;
-  delete from public.bean_notes where supply_id = p_bag and participant_id = v_me.id and note = v_note;
-  if found then
-    return false;
-  end if;
-  insert into public.bean_notes (supply_id, participant_id, note) values (p_bag, v_me.id, v_note);
-  return true;
 end;
 $$;
 
