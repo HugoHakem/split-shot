@@ -5,15 +5,6 @@
 
 	const REPO = 'https://github.com/HugoHakem/coffee-tracker';
 
-	const SECTIONS = [
-		{ id: 'start', title: 'Getting started' },
-		{ id: 'cup', title: 'Logging coffee' },
-		{ id: 'shelf', title: 'The shelf' },
-		{ id: 'pot', title: 'The pot' },
-		{ id: 'roles', title: 'Who does what' },
-		{ id: 'privacy', title: 'Your data' },
-		{ id: 'code', title: 'Open source' }
-	];
 </script>
 
 <svelte:head>
@@ -52,16 +43,6 @@
 			what each person actually drank.
 		</p>
 
-		<nav aria-label="On this page" class="mt-6 flex flex-wrap gap-2">
-			{#each SECTIONS as section (section.id)}
-				<a
-					href="#{section.id}"
-					class="flex min-h-11 press items-center pill bg-surface px-4 text-sm font-medium text-text no-underline"
-				>
-					{section.title}
-				</a>
-			{/each}
-		</nav>
 
 		<section id="start">
 			<h2>Getting started</h2>

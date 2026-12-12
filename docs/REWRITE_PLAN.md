@@ -160,6 +160,7 @@
   2. Enable anonymous sign-ins (and email, if wanted) in Supabase Auth settings; add the site URL to redirect URLs.
   3. "Deploy to Netlify" button; set `PUBLIC_SUPABASE_URL`, `PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `GROUP_CREATION` (+ allowlist).
   4. Note: free Supabase projects pause after ~1 week of inactivity (restorable, no data loss); document an optional weekly keep-alive GitHub Action.
+- **Two kinds of docs.** The app's own `/docs` page is for members: how logging, the shelf and the pot work, plus a link to the repo. Docs for self-hosters and contributors (deploy your own, configuration, architecture, data model, contributing) are written as Markdown in the repo and published as a proper docs site at launch (phase 9), e.g. Read the Docs.
 - **`.env.example`** listing every variable with a comment.
 - **Build-time config**: a static SPA bakes env vars in at build time; self-hosters change them in Netlify and redeploy. Server-enforced settings (`GROUP_CREATION`) also live in the database (a `settings` table set during setup), since the client can't be trusted to enforce them.
 
