@@ -3,70 +3,120 @@ import { group } from './group.svelte.js';
 import { supabase } from './supabase.js';
 
 type Fn = Database['public']['Functions'];
-export type Bag = Fn['get_bags']['Returns'][number];
-export type Shot = Fn['get_my_day']['Returns'][number];
+export type Supply = Fn['get_supplies']['Returns'][number];
+export type Log = Fn['get_my_day']['Returns'][number];
 export type Balance = Fn['get_balances']['Returns'][number];
+export type SupplyKind = 'beans' | 'milk';
 
-/** Bags, your shots today and your balance: what the Cup and Bags screens show. */
+const CHOICE_KEY = 'split-shot:supply';
+
+/** The supply picked on this device for each kind, when several are open. */
+function readChoice(): Partial<Record<SupplyKind, string>> {
+	try {
+		return JSON.parse(localStorage.getItem(CHOICE_KEY) ?? '{}') as Partial<
+			Record<SupplyKind, string>
+		>;
+	} catch {
+		return {};
+	}
+}
+
+/** Supplies (beans and milk), your logs today and your balance: what Cup and Shelf show. */
 class CoffeeState {
-	bags = $state<Bag[]>([]);
-	today = $state<Shot[]>([]);
+	supplies = $state<Supply[]>([]);
+	today = $state<Log[]>([]);
 	balance = $state<Balance | null>(null);
 	loaded = $state(false);
+	choice = $state<Partial<Record<SupplyKind, string>>>(readChoice());
 
-	/** The bag new shots are logged from (the most recently opened one, as in the database). */
-	get openBag(): Bag | null {
-		return this.bags.find((b) => !b.finished_at) ?? null;
+	open(kind: SupplyKind): Supply[] {
+		return this.supplies.filter((s) => s.kind === kind && !s.finished_at);
 	}
 
-	get openBags(): Bag[] {
-		return this.bags.filter((b) => !b.finished_at);
+	finished(kind: SupplyKind): Supply[] {
+		return this.supplies.filter((s) => s.kind === kind && s.finished_at);
 	}
 
-	get finishedBags(): Bag[] {
-		return this.bags.filter((b) => b.finished_at);
+	/**
+	 * The supply new logs of a kind come from: the only one open, or the one
+	 * picked on this device (the newest until something is picked).
+	 */
+	current(kind: SupplyKind): Supply | null {
+		const open = this.open(kind);
+		return open.find((s) => s.id === this.choice[kind]) ?? open[0] ?? null;
+	}
+
+	choose(kind: SupplyKind, id: string): void {
+		this.choice = { ...this.choice, [kind]: id };
+		localStorage.setItem(CHOICE_KEY, JSON.stringify(this.choice));
+	}
+
+	get coffees(): Log[] {
+		return this.today.filter((l) => l.kind === 'coffee');
+	}
+
+	get milks(): Log[] {
+		return this.today.filter((l) => l.kind === 'milk');
 	}
 
 	async load(): Promise<void> {
-		const [bags, today, balances] = await Promise.all([
-			supabase.rpc('get_bags'),
+		const [supplies, today, balances] = await Promise.all([
+			supabase.rpc('get_supplies'),
 			supabase.rpc('get_my_day'),
 			supabase.rpc('get_balances')
 		]);
-		if (bags.error) throw bags.error;
+		if (supplies.error) throw supplies.error;
 		if (today.error) throw today.error;
 		if (balances.error) throw balances.error;
-		this.bags = bags.data;
+		this.supplies = supplies.data;
 		this.today = today.data;
 		this.balance = balances.data.find((b) => b.participant_id === group.me?.id) ?? null;
 		this.loaded = true;
 	}
 
-	/** Log a shot. The count goes up at once; it is rolled back if the server refuses. */
-	async log(units: 1 | 2, milk: boolean): Promise<void> {
-		const pending: Shot = {
+	/** Add a log at once; roll it back if the server refuses. */
+	private async optimistic(
+		kind: 'coffee' | 'milk',
+		units: number,
+		call: () => PromiseLike<{ error: Error | null }>
+	) {
+		const pending: Log = {
 			id: `pending-${crypto.randomUUID()}`,
+			kind,
 			units,
-			milk,
 			logged_at: new Date().toISOString()
 		};
 		this.today = [pending, ...this.today];
-		const { error } = await supabase.rpc('log_coffee', { p_units: units, p_milk: milk });
+		const { error } = await call();
 		if (error) {
-			this.today = this.today.filter((s) => s.id !== pending.id);
+			this.today = this.today.filter((l) => l.id !== pending.id);
 			throw error;
 		}
 		await this.load();
 	}
 
+	/** Log a coffee from the current bag. */
+	log(units: 1 | 2): Promise<void> {
+		const bag = this.current('beans');
+		return this.optimistic('coffee', units, () =>
+			supabase.rpc('log_coffee', { p_units: units, p_bag: bag?.id })
+		);
+	}
+
+	/** Log a portion of milk, from the current milk if any is open. */
+	logMilk(): Promise<void> {
+		const milk = this.current('milk');
+		return this.optimistic('milk', 1, () => supabase.rpc('log_milk', { p_supply: milk?.id }));
+	}
+
 	async undo(): Promise<void> {
-		const { error } = await supabase.rpc('undo_last_coffee');
+		const { error } = await supabase.rpc('undo_last_log');
 		if (error) throw error;
 		await this.load();
 	}
 
 	clear(): void {
-		this.bags = [];
+		this.supplies = [];
 		this.today = [];
 		this.balance = null;
 		this.loaded = false;

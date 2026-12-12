@@ -20,8 +20,8 @@
 --   4. Row-level security (read access)
 --   5. Group functions
 --   6. Pot and payment functions
---   7. Bag functions
---   8. Coffee functions
+--   7. Supply functions (beans and milk)
+--   8. Logging (coffee and milk)
 --   9. Read functions (balances, pot, invite preview)
 --  10. Scheduled cleanup jobs
 
@@ -59,6 +59,8 @@ create table public.groups (
   currency text not null default 'GBP' check (currency ~ '^[A-Z]{3}$'),
   -- Grams of coffee in a single shot; used to estimate a bag's yield.
   grams_per_unit numeric(4, 1) not null default 8 check (grams_per_unit between 4 and 30),
+  -- Millilitres of milk in one portion; used to estimate a carton's yield.
+  ml_per_portion smallint not null default 150 check (ml_per_portion between 20 and 500),
   -- Calendar day boundaries (same-day undo, monthly league).
   timezone text not null default 'Europe/London',
   -- How members top up the pot.
@@ -94,14 +96,14 @@ alter table public.groups
   references public.participants (id) on delete set null;
 
 -- Money. kind:
---   bag     the purchase of a bag of beans (paid by the pot or a member);
---           split by shot units when the bag is finished
+--   supply  the purchase of a bag of beans or of milk (paid by the pot or a
+--           member); split by units when it is finished
 --   top_up  a member puts money in the pot (pending until the treasurer confirms)
 --   refund  the pot pays a member back
 create table public.entries (
   id uuid primary key default gen_random_uuid(),
   group_id uuid not null references public.groups (id) on delete cascade,
-  kind text not null check (kind in ('bag', 'top_up', 'refund')),
+  kind text not null check (kind in ('supply', 'top_up', 'refund')),
   paid_by uuid not null references public.participants (id),
   amount_cents integer not null check (amount_cents > 0 and amount_cents <= 1000000),
   method text check (method in ('paypal', 'other')),
@@ -129,49 +131,58 @@ create table public.entry_shares (
   check ((shares is null) <> (fixed_cents is null))
 );
 
-create table public.bean_bags (
+-- What the group consumes and pays for: bags of beans and milk. size is in
+-- grams (beans) or millilitres (milk). Several of a kind can be open at once.
+create table public.supplies (
   id uuid primary key default gen_random_uuid(),
   group_id uuid not null references public.groups (id) on delete cascade,
+  kind text not null check (kind in ('beans', 'milk')),
   entry_id uuid not null unique references public.entries (id),
   name text not null check (char_length(btrim(name)) between 1 and 80),
   roaster text check (char_length(roaster) <= 80),
   origin text check (char_length(origin) <= 80),
-  weight_grams integer not null check (weight_grams between 50 and 5000),
+  size integer not null check (size between 50 and 10000),
   price_cents integer not null check (price_cents > 0),
   opened_at timestamptz not null default now(),
   finished_at timestamptz,
   finished_by uuid references public.participants (id),
   voided_at timestamptz,
-  voided_by uuid references public.participants (id)
+  voided_by uuid references public.participants (id),
+  check (kind = 'beans' or (roaster is null and origin is null))
 );
-create index bean_bags_group_idx on public.bean_bags (group_id, opened_at desc);
+create index supplies_group_idx on public.supplies (group_id, opened_at desc);
 
-create table public.coffee_logs (
+-- One row per tap. A coffee is 1 or 2 shot units from a bag of beans; milk is
+-- one portion, from a milk supply or from none (a group that doesn't buy milk
+-- together still sees who takes it).
+create table public.logs (
   id uuid primary key default gen_random_uuid(),
   group_id uuid not null references public.groups (id) on delete cascade,
   participant_id uuid not null references public.participants (id),
-  bean_bag_id uuid not null references public.bean_bags (id),
-  units smallint not null check (units in (1, 2)),
-  milk boolean not null default false,
+  kind text not null check (kind in ('coffee', 'milk')),
+  supply_id uuid references public.supplies (id),
+  units smallint not null,
   logged_at timestamptz not null default now(),
-  voided_at timestamptz
+  voided_at timestamptz,
+  check ((kind = 'coffee' and supply_id is not null and units in (1, 2)) or (kind = 'milk' and units = 1))
 );
-create index coffee_logs_group_idx on public.coffee_logs (group_id, logged_at desc);
-create index coffee_logs_bag_idx on public.coffee_logs (bean_bag_id) where voided_at is null;
+create index logs_group_idx on public.logs (group_id, logged_at desc);
+create index logs_supply_idx on public.logs (supply_id) where voided_at is null;
 
+-- Ratings and tasting notes, for beans.
 create table public.bean_votes (
-  bean_bag_id uuid not null references public.bean_bags (id) on delete cascade,
+  supply_id uuid not null references public.supplies (id) on delete cascade,
   participant_id uuid not null references public.participants (id),
   rating smallint not null check (rating between 1 and 5),
   updated_at timestamptz not null default now(),
-  primary key (bean_bag_id, participant_id)
+  primary key (supply_id, participant_id)
 );
 
 create table public.bean_notes (
-  bean_bag_id uuid not null references public.bean_bags (id) on delete cascade,
+  supply_id uuid not null references public.supplies (id) on delete cascade,
   participant_id uuid not null references public.participants (id),
   note text not null check (char_length(btrim(note)) between 1 and 30),
-  primary key (bean_bag_id, participant_id, note)
+  primary key (supply_id, participant_id, note)
 );
 
 create table public.audit_events (
@@ -280,8 +291,8 @@ $$;
 -- How much of each entry each participant consumed, in cents.
 -- Fixed amounts are taken first; the rest is split by shares with the
 -- largest-remainder method, so every entry's allocations add up exactly.
--- A bag only has share rows once it is finished (leavers' fixed rows excepted),
--- so an open bag's cost is not yet allocated.
+-- A supply only has share rows once it is finished (leavers' fixed rows
+-- excepted), so an open supply's cost is not yet allocated.
 create function internal.allocations(p_group uuid)
 returns table (entry_id uuid, participant_id uuid, cents bigint)
 language sql stable security definer set search_path = ''
@@ -325,47 +336,57 @@ as $$
   select entry_id, participant_id, cents from fixed
 $$;
 
--- Estimated cost of one unit from an open bag: price / expected units.
-create function internal.estimated_unit_cents(p_bag public.bean_bags, p_grams_per_unit numeric)
+-- Units a supply should give: shots from beans (weight / grams per single shot),
+-- portions from milk (volume / millilitres per portion).
+create function internal.expected_units(p_supply public.supplies, p_group public.groups)
+returns integer
+language sql immutable
+as $$
+  select greatest(1, floor(p_supply.size::numeric
+    / case p_supply.kind when 'beans' then p_group.grams_per_unit else p_group.ml_per_portion end))::integer
+$$;
+
+-- Estimated cost of one unit from an open supply: price / expected units.
+create function internal.estimated_unit_cents(p_supply public.supplies, p_group public.groups)
 returns numeric
 language sql immutable
-as $$ select p_bag.price_cents / greatest(1, floor(p_bag.weight_grams / p_grams_per_unit)) $$;
+as $$ select p_supply.price_cents::numeric / internal.expected_units(p_supply, p_group) $$;
 
--- Each participant's running estimate on open bags (units not yet frozen).
+-- Each participant's running estimate on open supplies (units not yet frozen).
 create function internal.open_estimates(p_group uuid)
 returns table (participant_id uuid, units bigint, cents bigint)
 language sql stable security definer set search_path = ''
 as $$
   select l.participant_id,
          sum(l.units)::bigint,
-         round(sum(l.units * internal.estimated_unit_cents(b, g.grams_per_unit)))::bigint
-  from public.coffee_logs l
-  join public.bean_bags b on b.id = l.bean_bag_id
-  join public.groups g on g.id = b.group_id
+         round(sum(l.units * internal.estimated_unit_cents(s, g)))::bigint
+  from public.logs l
+  join public.supplies s on s.id = l.supply_id
+  join public.groups g on g.id = s.group_id
   where l.group_id = p_group and l.voided_at is null
-    and b.finished_at is null and b.voided_at is null
+    and s.finished_at is null and s.voided_at is null
     and not exists (
-      select 1 from public.entry_shares s
-      where s.entry_id = b.entry_id and s.participant_id = l.participant_id and s.fixed_cents is not null
+      select 1 from public.entry_shares es
+      where es.entry_id = s.entry_id and es.participant_id = l.participant_id and es.fixed_cents is not null
     )
   group by l.participant_id
 $$;
 
--- Freeze a participant's share of every open bag at its current estimate
+-- Freeze a participant's share of every open supply at its current estimate
 -- (used when they leave the group mid-bag).
 create function internal.freeze_open_shares(p_participant uuid)
 returns void
 language sql security definer set search_path = ''
 as $$
   insert into public.entry_shares (entry_id, participant_id, fixed_cents)
-  select b.entry_id, l.participant_id,
-         round(sum(l.units * internal.estimated_unit_cents(b, g.grams_per_unit)))::integer
-  from public.coffee_logs l
-  join public.bean_bags b on b.id = l.bean_bag_id
-  join public.groups g on g.id = b.group_id
+  select s.entry_id, l.participant_id,
+         round(sum(l.units * internal.estimated_unit_cents(s, g)))::integer
+  from public.logs l
+  join public.supplies s on s.id = l.supply_id
+  join public.groups g on g.id = s.group_id
   where l.participant_id = p_participant and l.voided_at is null
-    and b.finished_at is null and b.voided_at is null
-  group by b.entry_id, l.participant_id
+    and s.finished_at is null and s.voided_at is null
+  group by s.entry_id, l.participant_id
   on conflict (entry_id, participant_id) do nothing
 $$;
 
@@ -414,8 +435,8 @@ alter table public.groups enable row level security;
 alter table public.participants enable row level security;
 alter table public.entries enable row level security;
 alter table public.entry_shares enable row level security;
-alter table public.bean_bags enable row level security;
-alter table public.coffee_logs enable row level security;
+alter table public.supplies enable row level security;
+alter table public.logs enable row level security;
 alter table public.bean_votes enable row level security;
 alter table public.bean_notes enable row level security;
 alter table public.audit_events enable row level security;
@@ -428,14 +449,14 @@ create policy entries_read on public.entries for select to authenticated
   using (group_id = (select public.my_group_id()));
 create policy entry_shares_read on public.entry_shares for select to authenticated
   using (exists (select 1 from public.entries e where e.id = entry_id and e.group_id = (select public.my_group_id())));
-create policy bean_bags_read on public.bean_bags for select to authenticated
+create policy supplies_read on public.supplies for select to authenticated
   using (group_id = (select public.my_group_id()));
-create policy coffee_logs_read on public.coffee_logs for select to authenticated
+create policy logs_read on public.logs for select to authenticated
   using (group_id = (select public.my_group_id()));
 create policy bean_votes_read on public.bean_votes for select to authenticated
-  using (exists (select 1 from public.bean_bags b where b.id = bean_bag_id and b.group_id = (select public.my_group_id())));
+  using (exists (select 1 from public.supplies s where s.id = supply_id and s.group_id = (select public.my_group_id())));
 create policy bean_notes_read on public.bean_notes for select to authenticated
-  using (exists (select 1 from public.bean_bags b where b.id = bean_bag_id and b.group_id = (select public.my_group_id())));
+  using (exists (select 1 from public.supplies s where s.id = supply_id and s.group_id = (select public.my_group_id())));
 create policy audit_events_read on public.audit_events for select to authenticated
   using (group_id = (select public.my_group_id()));
 
@@ -882,12 +903,13 @@ end;
 $$;
 
 -- ───────────────────────────────────────────────────────────────────────────
--- 7. Bag functions
+-- 7. Supply functions (beans and milk)
 -- ───────────────────────────────────────────────────────────────────────────
 
--- Paid from the pot (treasurer only) or by the member who bought it.
-create function public.add_bean_bag(
-  p_name text, p_weight_grams integer, p_price_cents integer,
+-- A bag of beans or some milk, paid from the pot (treasurer only) or by the
+-- member who bought it. size: grams (beans) or millilitres (milk).
+create function public.add_supply(
+  p_kind text, p_name text, p_size integer, p_price_cents integer,
   p_paid_from_pot boolean default true, p_roaster text default null, p_origin text default null
 )
 returns uuid
@@ -897,8 +919,11 @@ declare
   v_me public.participants := internal.me();
   v_payer uuid;
   v_entry uuid;
-  v_bag uuid;
+  v_supply uuid;
 begin
+  if p_kind is null or p_kind not in ('beans', 'milk') then
+    raise exception 'Pick beans or milk.' using errcode = '22023';
+  end if;
   if p_paid_from_pot then
     perform internal.assert_treasurer(v_me);
     v_payer := internal.pot_of(v_me.group_id);
@@ -906,103 +931,105 @@ begin
     v_payer := v_me.id;
   end if;
   if p_price_cents is null or p_price_cents <= 0 or p_price_cents > 100000 then
-    raise exception 'Enter the price of the bag.' using errcode = '22023';
+    raise exception 'Enter the price.' using errcode = '22023';
   end if;
   insert into public.entries (group_id, kind, paid_by, amount_cents, created_by)
-  values (v_me.group_id, 'bag', v_payer, p_price_cents, v_me.id)
+  values (v_me.group_id, 'supply', v_payer, p_price_cents, v_me.id)
   returning id into v_entry;
-  insert into public.bean_bags (group_id, entry_id, name, roaster, origin, weight_grams, price_cents)
-  values (v_me.group_id, v_entry, internal.clean_name(p_name, 80),
-          nullif(btrim(p_roaster), ''), nullif(btrim(p_origin), ''), p_weight_grams, p_price_cents)
-  returning id into v_bag;
-  perform internal.audit(v_me.group_id, v_me.id, 'bag.add', v_bag,
-    jsonb_build_object('cents', p_price_cents, 'from_pot', p_paid_from_pot));
-  return v_bag;
+  insert into public.supplies (group_id, kind, entry_id, name, roaster, origin, size, price_cents)
+  values (v_me.group_id, p_kind, v_entry, internal.clean_name(p_name, 80),
+          case when p_kind = 'beans' then nullif(btrim(p_roaster), '') end,
+          case when p_kind = 'beans' then nullif(btrim(p_origin), '') end,
+          p_size, p_price_cents)
+  returning id into v_supply;
+  perform internal.audit(v_me.group_id, v_me.id, 'supply.add', v_supply,
+    jsonb_build_object('kind', p_kind, 'cents', p_price_cents, 'from_pot', p_paid_from_pot));
+  return v_supply;
 end;
 $$;
 
--- Split the bag by units actually logged. Leavers keep their frozen estimate.
-create function public.finish_bean_bag(p_bag uuid)
+-- Split the cost by units actually logged. Leavers keep their frozen estimate.
+create function public.finish_supply(p_supply uuid)
 returns void
 language plpgsql security definer set search_path = ''
 as $$
 declare
   v_me public.participants := internal.me();
-  v_bag public.bean_bags;
+  v_supply public.supplies;
 begin
-  select * into v_bag from public.bean_bags
-  where id = p_bag and group_id = v_me.group_id and voided_at is null and finished_at is null
+  select * into v_supply from public.supplies
+  where id = p_supply and group_id = v_me.group_id and voided_at is null and finished_at is null
   for update;
-  if v_bag.id is null then
-    raise exception 'This bag is not open.' using errcode = 'P0002';
+  if v_supply.id is null then
+    raise exception 'This is not open.' using errcode = 'P0002';
   end if;
 
   insert into public.entry_shares (entry_id, participant_id, shares)
-  select v_bag.entry_id, l.participant_id, sum(l.units)
-  from public.coffee_logs l
-  where l.bean_bag_id = v_bag.id and l.voided_at is null
+  select v_supply.entry_id, l.participant_id, sum(l.units)
+  from public.logs l
+  where l.supply_id = v_supply.id and l.voided_at is null
     and not exists (select 1 from public.entry_shares s
-                    where s.entry_id = v_bag.entry_id and s.participant_id = l.participant_id)
+                    where s.entry_id = v_supply.entry_id and s.participant_id = l.participant_id)
   group by l.participant_id;
 
-  -- Nobody (else) drank from it: whoever paid absorbs the rest.
-  if not exists (select 1 from public.entry_shares where entry_id = v_bag.entry_id and shares is not null) then
+  -- Nobody (else) used it: whoever paid absorbs the rest.
+  if not exists (select 1 from public.entry_shares where entry_id = v_supply.entry_id and shares is not null) then
     insert into public.entry_shares (entry_id, participant_id, shares)
-    select v_bag.entry_id, e.paid_by, 1 from public.entries e where e.id = v_bag.entry_id
+    select v_supply.entry_id, e.paid_by, 1 from public.entries e where e.id = v_supply.entry_id
     on conflict do nothing;
   end if;
 
-  update public.bean_bags set finished_at = now(), finished_by = v_me.id where id = v_bag.id;
-  perform internal.audit(v_me.group_id, v_me.id, 'bag.finish', v_bag.id);
+  update public.supplies set finished_at = now(), finished_by = v_me.id where id = v_supply.id;
+  perform internal.audit(v_me.group_id, v_me.id, 'supply.finish', v_supply.id);
 end;
 $$;
 
 -- Undo "finished" (e.g. marked by mistake). Leavers' frozen shares stay.
-create function public.reopen_bean_bag(p_bag uuid)
+create function public.reopen_supply(p_supply uuid)
 returns void
 language plpgsql security definer set search_path = ''
 as $$
 declare
   v_me public.participants := internal.me();
-  v_bag public.bean_bags;
+  v_supply public.supplies;
 begin
   perform internal.assert_treasurer(v_me);
-  select * into v_bag from public.bean_bags
-  where id = p_bag and group_id = v_me.group_id and voided_at is null and finished_at is not null
+  select * into v_supply from public.supplies
+  where id = p_supply and group_id = v_me.group_id and voided_at is null and finished_at is not null
   for update;
-  if v_bag.id is null then
-    raise exception 'This bag is not finished.' using errcode = 'P0002';
+  if v_supply.id is null then
+    raise exception 'This is not finished.' using errcode = 'P0002';
   end if;
-  delete from public.entry_shares where entry_id = v_bag.entry_id and shares is not null;
-  update public.bean_bags set finished_at = null, finished_by = null where id = v_bag.id;
-  perform internal.audit(v_me.group_id, v_me.id, 'bag.reopen', v_bag.id);
+  delete from public.entry_shares where entry_id = v_supply.entry_id and shares is not null;
+  update public.supplies set finished_at = null, finished_by = null where id = v_supply.id;
+  perform internal.audit(v_me.group_id, v_me.id, 'supply.reopen', v_supply.id);
 end;
 $$;
 
--- Remove a bag added by mistake. Only possible before anyone logged from it.
-create function public.void_bean_bag(p_bag uuid)
+-- Remove a supply added by mistake. Only possible before anyone logged from it.
+create function public.void_supply(p_supply uuid)
 returns void
 language plpgsql security definer set search_path = ''
 as $$
 declare
   v_me public.participants := internal.me();
-  v_bag public.bean_bags;
+  v_supply public.supplies;
 begin
-  select * into v_bag from public.bean_bags
-  where id = p_bag and group_id = v_me.group_id and voided_at is null for update;
-  if v_bag.id is null then
-    raise exception 'Bag not found.' using errcode = 'P0002';
+  select * into v_supply from public.supplies
+  where id = p_supply and group_id = v_me.group_id and voided_at is null for update;
+  if v_supply.id is null then
+    raise exception 'Not found.' using errcode = 'P0002';
   end if;
-  if not exists (select 1 from public.entries e where e.id = v_bag.entry_id and e.paid_by = v_me.id) then
+  if not exists (select 1 from public.entries e where e.id = v_supply.entry_id and e.paid_by = v_me.id) then
     perform internal.assert_treasurer(v_me);
   end if;
-  if exists (select 1 from public.coffee_logs where bean_bag_id = v_bag.id and voided_at is null) then
-    raise exception 'Shots were already logged from this bag; finish it instead.' using errcode = '42501';
+  if exists (select 1 from public.logs where supply_id = v_supply.id and voided_at is null) then
+    raise exception 'Someone already used it; finish it instead.' using errcode = '42501';
   end if;
-  update public.bean_bags set voided_at = now(), voided_by = v_me.id where id = v_bag.id;
-  update public.entries set reversed_at = now(), reversed_by = v_me.id, reversal_note = 'Bag removed'
-  where id = v_bag.entry_id;
-  perform internal.audit(v_me.group_id, v_me.id, 'bag.void', v_bag.id);
+  update public.supplies set voided_at = now(), voided_by = v_me.id where id = v_supply.id;
+  update public.entries set reversed_at = now(), reversed_by = v_me.id, reversal_note = 'Removed'
+  where id = v_supply.entry_id;
+  perform internal.audit(v_me.group_id, v_me.id, 'supply.void', v_supply.id);
 end;
 $$;
 
@@ -1013,12 +1040,13 @@ as $$
 declare
   v_me public.participants := internal.me();
 begin
-  if not exists (select 1 from public.bean_bags where id = p_bag and group_id = v_me.group_id and voided_at is null) then
+  if not exists (select 1 from public.supplies
+                 where id = p_bag and group_id = v_me.group_id and kind = 'beans' and voided_at is null) then
     raise exception 'Bag not found.' using errcode = 'P0002';
   end if;
-  insert into public.bean_votes (bean_bag_id, participant_id, rating)
+  insert into public.bean_votes (supply_id, participant_id, rating)
   values (p_bag, v_me.id, p_rating)
-  on conflict (bean_bag_id, participant_id) do update set rating = excluded.rating, updated_at = now();
+  on conflict (supply_id, participant_id) do update set rating = excluded.rating, updated_at = now();
 end;
 $$;
 
@@ -1030,24 +1058,52 @@ declare
   v_me public.participants := internal.me();
   v_note text := internal.clean_name(p_note, 30);
 begin
-  if not exists (select 1 from public.bean_bags where id = p_bag and group_id = v_me.group_id and voided_at is null) then
+  if not exists (select 1 from public.supplies
+                 where id = p_bag and group_id = v_me.group_id and kind = 'beans' and voided_at is null) then
     raise exception 'Bag not found.' using errcode = 'P0002';
   end if;
-  delete from public.bean_notes where bean_bag_id = p_bag and participant_id = v_me.id and note = v_note;
+  delete from public.bean_notes where supply_id = p_bag and participant_id = v_me.id and note = v_note;
   if found then
     return false;
   end if;
-  insert into public.bean_notes (bean_bag_id, participant_id, note) values (p_bag, v_me.id, v_note);
+  insert into public.bean_notes (supply_id, participant_id, note) values (p_bag, v_me.id, v_note);
   return true;
 end;
 $$;
 
 -- ───────────────────────────────────────────────────────────────────────────
--- 8. Coffee functions
+-- 8. Logging (coffee and milk)
 -- ───────────────────────────────────────────────────────────────────────────
 
--- Log a shot. Without a bag, use the most recently opened open bag.
-create function public.log_coffee(p_units integer, p_milk boolean default false, p_bag uuid default null)
+-- The open supply of a kind to log from: the one asked for, else the only one
+-- open. Null when none is open. Several open and none asked for: the caller
+-- must choose (the app asks).
+create function internal.pick_supply(p_group uuid, p_kind text, p_supply uuid)
+returns uuid
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_ids uuid[];
+begin
+  select coalesce(array_agg(s.id order by s.opened_at desc), '{}') into v_ids
+  from public.supplies s
+  where s.group_id = p_group and s.kind = p_kind and s.finished_at is null and s.voided_at is null
+    and (p_supply is null or s.id = p_supply);
+  if cardinality(v_ids) = 1 then
+    return v_ids[1];
+  end if;
+  if p_supply is not null then
+    raise exception 'That one is no longer open.' using errcode = 'P0002';
+  end if;
+  if cardinality(v_ids) > 1 then
+    raise exception 'Several are open: pick one.' using errcode = '22023';
+  end if;
+  return null;
+end;
+$$;
+
+-- Log a coffee from a bag of beans (the given one, or the only one open).
+create function public.log_coffee(p_units integer, p_bag uuid default null)
 returns uuid
 language plpgsql security definer set search_path = ''
 as $$
@@ -1056,25 +1112,39 @@ declare
   v_bag uuid;
   v_log uuid;
 begin
-  if p_units not in (1, 2) then
+  if p_units is null or p_units not in (1, 2) then
     raise exception 'A shot is single (1) or double (2).' using errcode = '22023';
   end if;
-  select id into v_bag from public.bean_bags
-  where group_id = v_me.group_id and finished_at is null and voided_at is null
-    and (p_bag is null or id = p_bag)
-  order by opened_at desc limit 1;
+  v_bag := internal.pick_supply(v_me.group_id, 'beans', p_bag);
   if v_bag is null then
     raise exception 'There is no open bag to log from.' using errcode = 'P0002';
   end if;
-  insert into public.coffee_logs (group_id, participant_id, bean_bag_id, units, milk)
-  values (v_me.group_id, v_me.id, v_bag, p_units, coalesce(p_milk, false))
+  insert into public.logs (group_id, participant_id, kind, supply_id, units)
+  values (v_me.group_id, v_me.id, 'coffee', v_bag, p_units)
   returning id into v_log;
   return v_log;
 end;
 $$;
 
--- Undo the caller's latest shot, if it was logged today (group time zone).
-create function public.undo_last_coffee()
+-- Log a portion of milk, from the given milk, the only one open, or none.
+create function public.log_milk(p_supply uuid default null)
+returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_log uuid;
+begin
+  insert into public.logs (group_id, participant_id, kind, supply_id, units)
+  values (v_me.group_id, v_me.id, 'milk', internal.pick_supply(v_me.group_id, 'milk', p_supply), 1)
+  returning id into v_log;
+  return v_log;
+end;
+$$;
+
+-- Undo the caller's latest log (coffee or milk), if it was today (group time
+-- zone) and its supply is still open.
+create function public.undo_last_log()
 returns uuid
 language plpgsql security definer set search_path = ''
 as $$
@@ -1085,16 +1155,16 @@ declare
 begin
   select timezone into v_tz from public.groups where id = v_me.group_id;
   select l.id into v_log
-  from public.coffee_logs l
-  join public.bean_bags b on b.id = l.bean_bag_id
-  where l.participant_id = v_me.id and l.voided_at is null and b.finished_at is null
+  from public.logs l
+  left join public.supplies s on s.id = l.supply_id
+  where l.participant_id = v_me.id and l.voided_at is null and s.finished_at is null
     and (l.logged_at at time zone v_tz)::date = (now() at time zone v_tz)::date
   order by l.logged_at desc limit 1;
   if v_log is null then
-    raise exception 'No shot from today to undo.' using errcode = 'P0002';
+    raise exception 'Nothing from today to undo.' using errcode = 'P0002';
   end if;
-  update public.coffee_logs set voided_at = now() where id = v_log;
-  perform internal.audit(v_me.group_id, v_me.id, 'coffee.undo', v_log);
+  update public.logs set voided_at = now() where id = v_log;
+  perform internal.audit(v_me.group_id, v_me.id, 'log.undo', v_log);
   return v_log;
 end;
 $$;
@@ -1133,17 +1203,17 @@ begin
 end;
 $$;
 
--- Every (non-removed) bag of the caller's group with its consumption so far.
---   expected_units  shots the bag should give (weight / grams per single shot)
---   units_logged    shots logged from it (doubles count 2)
+-- Every (non-removed) supply of the caller's group with its use so far.
+--   expected_units  units it should give (shots for beans, portions for milk)
+--   units_logged    units logged from it (a double counts 2)
 --   my_units        the caller's share of those
---   my_coffees      the caller's coffees from it (a double is one coffee)
---   unit_cents      final cost per shot once finished, estimate while open
-create function public.get_bags()
+--   my_logs         the caller's taps on it (a double is one coffee)
+--   unit_cents      final cost per unit once finished, estimate while open
+create function public.get_supplies()
 returns table (
-  id uuid, name text, roaster text, origin text, weight_grams integer, price_cents integer,
+  id uuid, kind text, name text, roaster text, origin text, size integer, price_cents integer,
   opened_at timestamptz, finished_at timestamptz, from_pot boolean, paid_by_name text,
-  paid_by_me boolean, expected_units integer, units_logged bigint, my_units bigint, my_coffees bigint,
+  paid_by_me boolean, expected_units integer, units_logged bigint, my_units bigint, my_logs bigint,
   unit_cents numeric, avg_rating numeric, rating_count bigint, my_rating smallint
 )
 language plpgsql stable security definer set search_path = ''
@@ -1152,37 +1222,37 @@ declare
   v_me public.participants := internal.me();
 begin
   return query
-  select b.id, b.name, b.roaster, b.origin, b.weight_grams, b.price_cents,
-         b.opened_at, b.finished_at, payer.kind = 'pot', payer.display_name,
+  select s.id, s.kind, s.name, s.roaster, s.origin, s.size, s.price_cents,
+         s.opened_at, s.finished_at, payer.kind = 'pot', payer.display_name,
          payer.id = v_me.id,
-         greatest(1, floor(b.weight_grams / g.grams_per_unit))::integer,
-         coalesce(l.units, 0), coalesce(l.mine, 0), coalesce(l.my_coffees, 0),
-         round(case when b.finished_at is not null and coalesce(l.units, 0) > 0
-                    then b.price_cents::numeric / l.units
-                    else internal.estimated_unit_cents(b, g.grams_per_unit) end, 2),
+         internal.expected_units(s, g),
+         coalesce(l.units, 0), coalesce(l.mine, 0), coalesce(l.my_logs, 0),
+         round(case when s.finished_at is not null and coalesce(l.units, 0) > 0
+                    then s.price_cents::numeric / l.units
+                    else internal.estimated_unit_cents(s, g) end, 2),
          round(v.avg, 1), coalesce(v.n, 0), mv.rating
-  from public.bean_bags b
-  join public.groups g on g.id = b.group_id
-  join public.entries e on e.id = b.entry_id
+  from public.supplies s
+  join public.groups g on g.id = s.group_id
+  join public.entries e on e.id = s.entry_id
   join public.participants payer on payer.id = e.paid_by
   left join lateral (
     select sum(cl.units) as units,
            sum(cl.units) filter (where cl.participant_id = v_me.id) as mine,
-           count(*) filter (where cl.participant_id = v_me.id) as my_coffees
-    from public.coffee_logs cl where cl.bean_bag_id = b.id and cl.voided_at is null
+           count(*) filter (where cl.participant_id = v_me.id) as my_logs
+    from public.logs cl where cl.supply_id = s.id and cl.voided_at is null
   ) l on true
   left join lateral (
-    select avg(bv.rating) as avg, count(*) as n from public.bean_votes bv where bv.bean_bag_id = b.id
+    select avg(bv.rating) as avg, count(*) as n from public.bean_votes bv where bv.supply_id = s.id
   ) v on true
-  left join public.bean_votes mv on mv.bean_bag_id = b.id and mv.participant_id = v_me.id
-  where b.group_id = v_me.group_id and b.voided_at is null
-  order by b.finished_at is not null, coalesce(b.finished_at, b.opened_at) desc;
+  left join public.bean_votes mv on mv.supply_id = s.id and mv.participant_id = v_me.id
+  where s.group_id = v_me.group_id and s.voided_at is null
+  order by s.finished_at is not null, s.kind, coalesce(s.finished_at, s.opened_at) desc;
 end;
 $$;
 
--- The caller's shots today (group time zone), newest first.
+-- The caller's logs today (group time zone), newest first.
 create function public.get_my_day()
-returns table (id uuid, units smallint, milk boolean, logged_at timestamptz)
+returns table (id uuid, kind text, units smallint, logged_at timestamptz)
 language plpgsql stable security definer set search_path = ''
 as $$
 declare
@@ -1191,8 +1261,8 @@ declare
 begin
   select timezone into v_tz from public.groups where groups.id = v_me.group_id;
   return query
-  select l.id, l.units, l.milk, l.logged_at
-  from public.coffee_logs l
+  select l.id, l.kind, l.units, l.logged_at
+  from public.logs l
   where l.participant_id = v_me.id and l.voided_at is null
     and (l.logged_at at time zone v_tz)::date = (now() at time zone v_tz)::date
   order by l.logged_at desc;
@@ -1244,20 +1314,23 @@ begin
   select b.p_from, b.p_to into v_from, v_to from internal.league_bounds(v_me.group_id, p_period) b;
   return query
   select p.id, p.display_name, p.left_at is null, p.id = v_me.id,
-         count(l.id), coalesce(sum(l.units), 0)::bigint, count(l.id) filter (where l.milk)
+         count(l.id) filter (where l.kind = 'coffee'),
+         coalesce(sum(l.units) filter (where l.kind = 'coffee'), 0)::bigint,
+         count(l.id) filter (where l.kind = 'milk')
   from public.participants p
-  left join public.coffee_logs l
+  left join public.logs l
     on l.participant_id = p.id and l.voided_at is null
    and l.logged_at >= v_from and l.logged_at < v_to
   where p.group_id = v_me.group_id and p.kind = 'member'
   group by p.id
-  having p.left_at is null or count(l.id) > 0
-  order by count(l.id) desc, coalesce(sum(l.units), 0) desc, p.display_name;
+  having p.left_at is null or count(l.id) filter (where l.kind = 'coffee') > 0
+  order by count(l.id) filter (where l.kind = 'coffee') desc,
+           coalesce(sum(l.units) filter (where l.kind = 'coffee'), 0) desc, p.display_name;
 end;
 $$;
 
 -- The period's awards, one row each when someone earned it:
---   generous    most money put in: confirmed top-ups and bags bought themselves (value: cents)
+--   generous    most money put in: confirmed top-ups and supplies bought themselves (value: cents)
 --   taste       picked the best-rated bag in use in the period, at least 2 ratings;
 --               whoever added the bag, from the pot or not (value: average, detail: bag)
 --   early_bird  most days with the group's first coffee (value: days)
@@ -1278,8 +1351,8 @@ begin
   select 'generous'::text, p.id, p.display_name, sum(e.amount_cents)::numeric, null::text
   from public.entries e
   join public.participants p on p.id = e.paid_by and p.kind = 'member'
-  left join public.bean_bags bb on bb.entry_id = e.id
-  where e.group_id = v_me.group_id and e.kind in ('top_up', 'bag')
+  left join public.supplies bb on bb.entry_id = e.id
+  where e.group_id = v_me.group_id and e.kind in ('top_up', 'supply')
     and e.status = 'confirmed' and e.reversed_at is null and bb.voided_at is null
     and e.created_at >= v_from and e.created_at < v_to
   group by p.id
@@ -1288,11 +1361,11 @@ begin
 
   return query
   select 'taste'::text, p.id, p.display_name, round(avg(v.rating), 1), bb.name
-  from public.bean_bags bb
+  from public.supplies bb
   join public.entries e on e.id = bb.entry_id
   join public.participants p on p.id = e.created_by
-  join public.bean_votes v on v.bean_bag_id = bb.id
-  where bb.group_id = v_me.group_id and bb.voided_at is null
+  join public.bean_votes v on v.supply_id = bb.id
+  where bb.group_id = v_me.group_id and bb.kind = 'beans' and bb.voided_at is null
     and bb.opened_at < v_to and (bb.finished_at is null or bb.finished_at >= v_from)
   group by bb.id, p.id
   having count(v.*) >= 2
@@ -1303,8 +1376,8 @@ begin
   select 'early_bird'::text, p.id, p.display_name, count(*)::numeric, null::text
   from (
     select distinct on ((l.logged_at at time zone v_tz)::date) l.participant_id
-    from public.coffee_logs l
-    where l.group_id = v_me.group_id and l.voided_at is null
+    from public.logs l
+    where l.group_id = v_me.group_id and l.kind = 'coffee' and l.voided_at is null
       and l.logged_at >= v_from and l.logged_at < v_to
     order by (l.logged_at at time zone v_tz)::date, l.logged_at
   ) firsts
@@ -1338,8 +1411,8 @@ begin
               where e.group_id = v_group and e.kind = 'top_up' and e.status = 'pending'), 0)::bigint,
     (select count(*) from public.entries e
      where e.group_id = v_group and e.kind = 'top_up' and e.status = 'pending'),
-    (select b.price_cents from public.bean_bags b
-     where b.group_id = v_group and b.voided_at is null order by b.opened_at desc limit 1);
+    (select s.price_cents from public.supplies s
+     where s.group_id = v_group and s.kind = 'beans' and s.voided_at is null order by s.opened_at desc limit 1);
 end;
 $$;
 
@@ -1351,8 +1424,9 @@ as $$
   select g.name,
          (select count(*) from public.participants p where p.group_id = g.id and p.kind = 'member' and p.left_at is null),
          (select p.display_name from public.participants p where p.id = g.treasurer_id),
-         (select b.name from public.bean_bags b where b.group_id = g.id and b.finished_at is null and b.voided_at is null
-          order by b.opened_at desc limit 1)
+         (select s.name from public.supplies s
+          where s.group_id = g.id and s.kind = 'beans' and s.finished_at is null and s.voided_at is null
+          order by s.opened_at desc limit 1)
   from public.groups g
   where g.invite_code = btrim(p_invite_code) and g.deleted_at is null and auth.uid() is not null
 $$;
@@ -1385,8 +1459,8 @@ begin
   select coalesce(array_agg(id), '{}') into v_groups
   from public.groups where deleted_at < now() - interval '30 days';
   -- Children first: they reference participants, which reference the group.
-  delete from public.coffee_logs where group_id = any (v_groups);
-  delete from public.bean_bags where group_id = any (v_groups);
+  delete from public.logs where group_id = any (v_groups);
+  delete from public.supplies where group_id = any (v_groups);
   delete from public.entries where group_id = any (v_groups);
   delete from public.audit_events where group_id = any (v_groups);
   update public.groups set treasurer_id = null where id = any (v_groups);

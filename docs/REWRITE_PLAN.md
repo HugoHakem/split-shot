@@ -68,10 +68,14 @@
 
 ### 4.4 Coffee logs
 
+> Superseded by §12: `logs` with `kind (coffee|milk)` and `supply_id`.
+
 - `coffee_logs`: `group_id`, `participant_id`, `bean_bag_id`, `units smallint check (units in (1,2))`, `milk boolean`, `logged_at`, `voided_at`.
 - Same-day undo voids the latest log.
 
 ### 4.5 Bags
+
+> Superseded by §12: `supplies` with `kind (beans|milk)`; ratings and notes stay for beans.
 
 - `bean_bags`: name, roaster, origin, `weight_grams`, `price_cents`, `opened_at`, `finished_at`, `voided_at`, `entry_id` (the money entry that paid for it).
 - Ratings and tasting notes: `bean_votes` (rating 1–5) + `bean_notes` (chips).

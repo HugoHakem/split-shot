@@ -50,19 +50,20 @@ select lives_ok($$ select public.decide_top_up((select id from ids where name = 
 select is((select cash_cents from public.get_pot_status()), 2000::bigint, 'the pot holds £20');
 
 -- Alice buys a bag with pot money.
-insert into ids select 'bag', public.add_bean_bag('Gichathaini', 250, 1850, true, 'Square Mile', 'Kenya');
+insert into ids select 'bag', public.add_supply('beans', 'Gichathaini', 250, 1850, true, 'Square Mile', 'Kenya');
 select is((select cash_cents from public.get_pot_status()), 150::bigint, 'buying the bag spends £18.50 of the pot');
 
--- Shots: Bob two doubles, Carol one double, Alice one single (with milk).
+-- Shots: Bob two doubles, Carol one double, Alice one single with milk.
 select tests.login((select id from ids where name = 'bob'));
 select public.log_coffee(2);
 select public.log_coffee(2);
-select throws_ok($$ select public.add_bean_bag('Mine', 250, 1000, true) $$, '42501', null,
+select throws_ok($$ select public.add_supply('beans', 'Mine', 250, 1000, true) $$, '42501', null,
   'only the treasurer can spend pot money');
 select tests.login((select id from ids where name = 'carol'));
 select public.log_coffee(2);
 select tests.login((select id from ids where name = 'alice'));
-select public.log_coffee(1, true);
+select public.log_coffee(1);
+select public.log_milk(); -- no milk bought together: logged, at no cost
 
 select tests.login((select id from ids where name = 'bob'));
 select results_eq(
@@ -82,7 +83,7 @@ select results_eq(
   'Carol is charged her frozen £1.19 at once');
 
 -- The bag is finished: the rest (£18.50 − £1.19 = £17.31) is split 4:1 between Bob and Alice.
-select lives_ok($$ select public.finish_bean_bag((select id from ids where name = 'bag')) $$, 'bag finished');
+select lives_ok($$ select public.finish_supply((select id from ids where name = 'bag')) $$, 'bag finished');
 select results_eq(
   $$ select display_name, consumed_cents, balance_cents from public.get_balances() order by display_name $$,
   $$ values ('Alice'::text, 346::bigint, -346::bigint),
@@ -105,7 +106,7 @@ select is((select balance_cents from public.get_balances() where display_name = 
 
 -- Same-day undo voids the latest shot; it no longer counts once undone.
 select tests.login((select id from ids where name = 'bob'));
-select throws_ok($$ select public.undo_last_coffee() $$, 'P0002', null, 'no undo on a finished bag');
+select throws_ok($$ select public.undo_last_log() $$, 'P0002', null, 'no undo on a finished bag');
 
 -- Someone outside the group sees nothing.
 select tests.logout();

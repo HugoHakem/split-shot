@@ -14,8 +14,8 @@
 			]
 		},
 		{
-			href: resolve('/(app)/bags'),
-			label: 'Bags',
+			href: resolve('/(app)/shelf'),
+			label: 'Shelf',
 			paths: ['M7 3h10l1 4v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V7z', 'M6 7h12', 'M10 12c2-1 3 2 4 1']
 		},
 		{

@@ -1,18 +1,45 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { coffee } from '#lib/coffee.svelte.js';
+	import { page } from '$app/state';
+	import Segmented from '#lib/components/Segmented.svelte';
+	import { coffee, type SupplyKind } from '#lib/coffee.svelte.js';
 	import { errorMessage, parseMoney } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
 	import { supabase } from '#lib/supabase.js';
 	import { ui } from '#lib/ui.js';
 
-	const WEIGHTS = [250, 500, 1000];
+	const KINDS = [
+		{ value: 'beans', label: 'Beans' },
+		{ value: 'milk', label: 'Milk' }
+	] as const;
+	const SIZES: Record<SupplyKind, { value: number; label: string }[]> = {
+		beans: [
+			{ value: 250, label: '250 g' },
+			{ value: 500, label: '500 g' },
+			{ value: 1000, label: '1 kg' }
+		],
+		milk: [
+			{ value: 1000, label: '1 L' },
+			{ value: 2000, label: '2 L' },
+			{ value: 4000, label: '4 L' }
+		]
+	};
+
+	const initialKind: SupplyKind = page.url.searchParams.get('kind') === 'milk' ? 'milk' : 'beans';
+	let kind = $state<SupplyKind>(initialKind);
 
 	let name = $state('');
 	let roaster = $state('');
 	let origin = $state('');
-	let weight = $state(250);
+	let size = $state(SIZES[initialKind][0].value);
+	const presets = $derived(SIZES[kind]);
+	const isPreset = $derived(presets.some((p) => p.value === size));
+
+	function pickKind(k: SupplyKind) {
+		kind = k;
+		size = SIZES[k][0].value;
+	}
 	let price = $state('');
 	// Pot money by default for whoever runs the pot; everyone else records a bag they paid for.
 	let fromPot = $state(group.isTreasurer);
@@ -27,7 +54,11 @@
 			.formatToParts(0)
 			.find((p) => p.type === 'currency')?.value ?? ''
 	);
-	const shots = $derived(Math.floor(weight / Number(group.group?.grams_per_unit ?? 8)));
+	const yieldText = $derived(
+		kind === 'beans'
+			? `About ${Math.floor(size / Number(group.group?.grams_per_unit ?? 8))} single shots.`
+			: `About ${Math.floor(size / (group.group?.ml_per_portion ?? 150))} milky coffees.`
+	);
 
 	async function save(event: SubmitEvent) {
 		event.preventDefault();
@@ -39,17 +70,18 @@
 		busy = true;
 		error = null;
 		try {
-			const { error: rpcError } = await supabase.rpc('add_bean_bag', {
+			const { error: rpcError } = await supabase.rpc('add_supply', {
+				p_kind: kind,
 				p_name: name,
-				p_weight_grams: weight,
+				p_size: size,
 				p_price_cents: cents,
 				p_paid_from_pot: fromPot,
-				p_roaster: roaster || undefined,
-				p_origin: origin || undefined
+				p_roaster: (kind === 'beans' && roaster) || undefined,
+				p_origin: (kind === 'beans' && origin) || undefined
 			});
 			if (rpcError) throw rpcError;
 			await coffee.load();
-			await goto(resolve('/(app)/bags'), { replace: true });
+			await goto(resolve('/(app)/shelf'), { replace: true });
 		} catch (e) {
 			error = errorMessage(e);
 		} finally {
@@ -58,13 +90,13 @@
 	}
 </script>
 
-<svelte:head><title>Add a bag · Split Shot</title></svelte:head>
+<svelte:head><title>Add to the shelf · Split Shot</title></svelte:head>
 
 <form class="flex flex-1 flex-col gap-5 py-6" onsubmit={save}>
 	<div class="flex items-center gap-2">
 		<a
-			href={resolve('/(app)/bags')}
-			class="-ml-2 flex size-11 items-center justify-center rounded-full text-muted"
+			href={resolve('/(app)/shelf')}
+			class="-ml-2 flex size-11 press items-center justify-center rounded-full text-muted"
 		>
 			<svg
 				width="22"
@@ -79,10 +111,19 @@
 			>
 				<path d="M15 18l-6-6 6-6" />
 			</svg>
-			<span class="sr-only">Back to bags</span>
+			<span class="sr-only">Back to the shelf</span>
 		</a>
-		<h1 class="font-display text-[34px] leading-none font-bold tracking-[-0.03em]">Add a bag</h1>
+		<h1 class="font-display text-[34px] leading-none font-bold tracking-[-0.03em]">
+			{kind === 'beans' ? 'Add a bag' : 'Add milk'}
+		</h1>
 	</div>
+
+	<Segmented
+		label="What"
+		options={KINDS}
+		value={kind}
+		onchange={(v) => pickKind(v as SupplyKind)}
+	/>
 
 	<label class="flex flex-col gap-2">
 		<span class={ui.label}>Name</span>
@@ -92,70 +133,69 @@
 			bind:value={name}
 			required
 			maxlength="80"
-			placeholder="Gichathaini"
+			placeholder={kind === 'beans' ? 'Gichathaini' : 'Oat, whole, semi…'}
 			autocomplete="off"
 		/>
 	</label>
 
-	<div class="grid grid-cols-2 gap-3">
-		<label class="flex flex-col gap-2">
-			<span class={ui.label}>Roaster</span>
-			<input
-				class={ui.input}
-				name="roaster"
-				bind:value={roaster}
-				maxlength="80"
-				placeholder="Optional"
-			/>
-		</label>
-		<label class="flex flex-col gap-2">
-			<span class={ui.label}>Origin</span>
-			<input
-				class={ui.input}
-				name="origin"
-				bind:value={origin}
-				maxlength="80"
-				placeholder="Optional"
-			/>
-		</label>
-	</div>
-
-	<fieldset class="flex flex-col gap-2">
-		<legend class={[ui.label, 'mb-2']}>Weight</legend>
-		<div class="flex gap-2">
-			{#each WEIGHTS as w (w)}
-				<button
-					type="button"
-					aria-pressed={weight === w}
-					onclick={() => (weight = w)}
-					class={[
-						'min-h-11 flex-1 pill border text-sm font-semibold',
-						weight === w ? 'border-accent bg-accent text-on-accent' : 'border-line text-muted'
-					]}
-				>
-					{w >= 1000 ? `${w / 1000} kg` : `${w} g`}
-				</button>
-			{/each}
-			<label class="flex-1">
-				<span class="sr-only">Other weight in grams</span>
+	{#if kind === 'beans'}
+		<div class="grid grid-cols-2 gap-3">
+			<label class="flex flex-col gap-2">
+				<span class={ui.label}>Roaster</span>
 				<input
-					class="min-h-11 w-full pill border border-line bg-surface px-3 text-center text-sm text-text focus:border-accent focus:outline-none"
-					name="weight"
-					type="number"
-					min="50"
-					max="5000"
-					step="1"
-					inputmode="numeric"
-					placeholder="… g"
-					value={WEIGHTS.includes(weight) ? '' : weight}
-					oninput={(e) => {
-						const v = Number(e.currentTarget.value);
-						if (v >= 50) weight = v;
-					}}
+					class={ui.input}
+					name="roaster"
+					bind:value={roaster}
+					maxlength="80"
+					placeholder="Optional"
+				/>
+			</label>
+			<label class="flex flex-col gap-2">
+				<span class={ui.label}>Origin</span>
+				<input
+					class={ui.input}
+					name="origin"
+					bind:value={origin}
+					maxlength="80"
+					placeholder="Optional"
 				/>
 			</label>
 		</div>
-		<p class="text-sm text-muted">About {shots} single shots.</p>
+	{/if}
+
+	<fieldset class="flex flex-col gap-2">
+		<legend class={[ui.label, 'mb-2']}>{kind === 'beans' ? 'Weight' : 'Volume'}</legend>
+		<Segmented
+			label={kind === 'beans' ? 'Weight' : 'Volume'}
+			options={presets}
+			value={isPreset ? size : null}
+			onchange={(v) => (size = Number(v))}
+		>
+			<label>
+				<span class="sr-only">
+					{kind === 'beans' ? 'Other weight in grams' : 'Other volume in ml'}
+				</span>
+				<input
+					class={[
+						'min-h-11 w-full pill bg-transparent px-2 text-center text-sm text-text placeholder:text-muted focus:bg-raised focus:outline-none',
+						!isPreset && 'bg-raised font-semibold'
+					]}
+					name="size"
+					type="number"
+					min="50"
+					max="10000"
+					step="1"
+					inputmode="numeric"
+					placeholder={kind === 'beans' ? '… g' : '… ml'}
+					value={isPreset ? '' : size}
+					oninput={(e) => {
+						const v = Number(e.currentTarget.value);
+						if (v >= 50) size = v;
+					}}
+				/>
+			</label>
+		</Segmented>
+		<p class="text-sm text-muted">{yieldText}</p>
 	</fieldset>
 
 	<label class="flex flex-col gap-2">
@@ -170,7 +210,7 @@
 				bind:value={price}
 				required
 				inputmode="decimal"
-				placeholder="18.50"
+				placeholder={kind === 'beans' ? '18.50' : '1.80'}
 				autocomplete="off"
 			/>
 		</div>
@@ -225,6 +265,6 @@
 	{#if error}<p class={ui.error} role="alert">{error}</p>{/if}
 
 	<button type="submit" class={[ui.primary, 'mt-auto']} disabled={busy}>
-		{busy ? 'Adding…' : 'Add bag'}
+		{busy ? 'Adding…' : kind === 'beans' ? 'Add bag' : 'Add milk'}
 	</button>
 </form>

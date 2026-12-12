@@ -13,43 +13,59 @@
 	] as const;
 
 	let units = $state<1 | 2>(2);
-	let milk = $state(false);
 	let pour = $state(0);
+	let milkPour = $state(0);
 	let error = $state<string | null>(null);
 	let undoing = $state(false);
 
 	const currency = $derived(group.group?.currency ?? 'GBP');
-	const bag = $derived(coffee.openBag);
+	const bag = $derived(coffee.current('beans'));
+	const milk = $derived(coffee.current('milk'));
+	const openBags = $derived(coffee.open('beans'));
+	const openMilks = $derived(coffee.open('milk'));
+	const asOptions = (list: typeof openBags) => list.map((s) => ({ value: s.id, label: s.name }));
 
 	// One tap = one coffee; a double uses twice the beans, so it costs twice a single.
-	const doubles = $derived(coffee.today.filter((s) => s.units === 2).length);
-	const singles = $derived(coffee.today.length - doubles);
+	const count = $derived(coffee.coffees.length);
+	const doubles = $derived(coffee.coffees.filter((l) => l.units === 2).length);
+	const singles = $derived(count - doubles);
+	const milks = $derived(coffee.milks.length);
 	const summary = $derived(
 		[
-			coffee.today.length === 1 ? 'coffee' : 'coffees',
+			count === 1 ? 'coffee' : 'coffees',
 			doubles && `${doubles} double${doubles > 1 ? 's' : ''}`,
-			singles && `${singles} single${singles > 1 ? 's' : ''}`
+			singles && `${singles} single${singles > 1 ? 's' : ''}`,
+			milks && `${milks} milk${milks > 1 ? 's' : ''}`
 		]
 			.filter(Boolean)
 			.join(' · ')
 	);
+	const latest = $derived(coffee.today[0]);
 
 	const credit = $derived(coffee.balance?.credit_cents ?? 0);
 	const shotsLeft = $derived(bag ? Math.max(0, bag.expected_units - bag.units_logged) : 0);
+	const portionsLeft = $derived(milk ? Math.max(0, milk.expected_units - milk.units_logged) : 0);
 
-	const label = $derived(
-		`Log a ${units === 1 ? 'single' : 'double'}${milk ? ' with milk' : ' shot'}`
-	);
+	const label = $derived(`Log a ${units === 1 ? 'single' : 'double'}`);
 
-	async function logShot() {
+	async function act(run: () => Promise<void>) {
 		error = null;
-		pour += 1;
 		navigator.vibrate?.(12);
 		try {
-			await coffee.log(units, milk);
+			await run();
 		} catch (e) {
 			error = errorMessage(e);
 		}
+	}
+
+	function logShot() {
+		pour += 1;
+		void act(() => coffee.log(units));
+	}
+
+	function logMilk() {
+		milkPour += 1;
+		void act(() => coffee.logMilk());
 	}
 
 	async function undo() {
@@ -73,7 +89,7 @@
 		<span
 			class="mt-1 font-display text-[88px] leading-[0.95] font-bold tracking-[-0.05em] tabular-nums"
 		>
-			{coffee.today.length}
+			{count}
 		</span>
 		<span class="mt-2 text-sm text-muted">{summary}</span>
 		{#if coffee.balance}
@@ -95,8 +111,9 @@
 		<Cup
 			{pour}
 			{units}
-			{milk}
-			filled={coffee.today.length > 0}
+			{milkPour}
+			filled={count > 0}
+			latte={latest?.kind === 'milk'}
 			{label}
 			disabled={!bag}
 			onpour={logShot}
@@ -114,14 +131,9 @@
 		</div>
 		<button
 			type="button"
-			aria-pressed={milk}
-			onclick={() => (milk = !milk)}
-			class={[
-				'flex min-h-13 press items-center gap-1.5 pill border px-4 text-sm transition-colors',
-				milk
-					? 'border-raised bg-raised font-semibold text-text'
-					: 'border-line font-medium text-muted'
-			]}
+			onclick={logMilk}
+			aria-label={milk ? `Add milk (${milk.name})` : 'Add milk'}
+			class="flex min-h-13 press items-center gap-1.5 pill border border-line px-4 text-sm font-medium text-text"
 		>
 			<svg
 				width="16"
@@ -142,28 +154,58 @@
 		</button>
 	</div>
 
-	<div class="mt-5 flex flex-col items-center gap-1 text-center">
+	<div class="mt-5 flex w-full flex-col items-center gap-3 text-center">
 		{#if error}<p class={ui.error} role="alert">{error}</p>{/if}
-		{#if bag}
-			<a href={resolve('/(app)/bags')} class="text-sm text-muted no-underline">
-				<span class="font-medium text-text">{bag.name}</span>
-				· ~{shotsLeft} shot{shotsLeft === 1 ? '' : 's'} left
-			</a>
-		{:else if coffee.loaded}
-			<p class="text-sm text-muted">
-				No open bag of beans.
-				<a href={resolve('/(app)/bags/new')} class={ui.link}>Add one</a>
-			</p>
+
+		{#if openBags.length > 1 && bag}
+			<div class="w-full">
+				<Segmented
+					label="Beans"
+					options={asOptions(openBags)}
+					value={bag.id}
+					onchange={(id) => coffee.choose('beans', String(id))}
+				/>
+			</div>
 		{/if}
-		{#if coffee.today.length > 0}
-			<button
-				type="button"
-				class={[ui.link, 'text-sm font-medium text-muted']}
-				onclick={undo}
-				disabled={undoing}
-			>
-				Undo last coffee
-			</button>
+		{#if openMilks.length > 1 && milk}
+			<div class="w-full">
+				<Segmented
+					label="Milk"
+					options={asOptions(openMilks)}
+					value={milk.id}
+					onchange={(id) => coffee.choose('milk', String(id))}
+				/>
+			</div>
 		{/if}
+
+		<div class="flex flex-col items-center gap-0.5">
+			{#if bag}
+				<a href={resolve('/(app)/shelf')} class="text-sm text-muted no-underline">
+					<span class="font-medium text-text">{bag.name}</span>
+					· ~{shotsLeft} shot{shotsLeft === 1 ? '' : 's'} left
+				</a>
+			{:else if coffee.loaded}
+				<p class="text-sm text-muted">
+					No open bag of beans.
+					<a href={resolve('/(app)/shelf/new')} class={ui.link}>Add one</a>
+				</p>
+			{/if}
+			{#if milk}
+				<a href={resolve('/(app)/shelf')} class="text-sm text-muted no-underline">
+					<span class="font-medium text-text">{milk.name}</span>
+					· ~{portionsLeft} milk{portionsLeft === 1 ? '' : 's'} left
+				</a>
+			{/if}
+			{#if latest}
+				<button
+					type="button"
+					class={[ui.link, 'text-sm font-medium text-muted']}
+					onclick={undo}
+					disabled={undoing}
+				>
+					Undo last {latest.kind === 'milk' ? 'milk' : 'coffee'}
+				</button>
+			{/if}
+		</div>
 	</div>
 </div>

@@ -14,47 +14,47 @@ select tests.login((select id from ids where name = 'alice'));
 select public.create_group('Lab', 'Alice');
 create temp table invite as select invite_code from public.groups;
 grant all on invite to authenticated;
-insert into ids select 'bag', public.add_bean_bag('Kenya AA', 250, 1200, true);
+insert into ids select 'bag', public.add_supply('beans', 'Kenya AA', 250, 1200, true);
 
 select tests.login((select id from ids where name = 'bob'));
 select public.join_group((select invite_code from invite), 'Bob');
 
 select throws_ok($$ select public.log_coffee(3) $$, '22023', null, 'a shot is single or double');
-select public.log_coffee(2, true);
+select public.log_coffee(2);
 select public.log_coffee(1);
 -- Everything in a test shares one timestamp; make the double a minute older.
 select tests.logout();
-update public.coffee_logs set logged_at = logged_at - interval '1 minute' where units = 2;
+update public.logs set logged_at = logged_at - interval '1 minute' where units = 2;
 select tests.login((select id from ids where name = 'bob'));
 
 select results_eq(
-  $$ select expected_units, units_logged, my_units, my_coffees, unit_cents, from_pot, paid_by_me from public.get_bags() $$,
+  $$ select expected_units, units_logged, my_units, my_logs, unit_cents, from_pot, paid_by_me from public.get_supplies() $$,
   $$ values (31, 3::bigint, 3::bigint, 2::bigint, 38.71::numeric, true, false) $$,
   'open bag: expected shots, shots so far, estimated cost per shot');
 
-select results_eq($$ select units, milk from public.get_my_day() $$,
-  $$ values (1::smallint, false), (2::smallint, true) $$, 'today: newest first');
+select results_eq($$ select kind, units from public.get_my_day() $$,
+  $$ values ('coffee'::text, 1::smallint), ('coffee', 2::smallint) $$, 'today: newest first');
 
 -- Undo the latest shot.
-select lives_ok($$ select public.undo_last_coffee() $$, 'undo the last shot');
+select lives_ok($$ select public.undo_last_log() $$, 'undo the last shot');
 select is((select count(*) from public.get_my_day()), 1::bigint, 'the undone shot is gone from today');
-select is((select units_logged from public.get_bags()), 2::bigint, 'and from the bag');
+select is((select units_logged from public.get_supplies()), 2::bigint, 'and from the bag');
 
 -- Rate it.
 select public.rate_bean_bag((select id from ids where name = 'bag'), 4);
-select results_eq($$ select avg_rating, rating_count, my_rating from public.get_bags() $$,
+select results_eq($$ select avg_rating, rating_count, my_rating from public.get_supplies() $$,
   $$ values (4.0::numeric, 1::bigint, 4::smallint) $$, 'ratings');
 
 -- Bob bought a bag himself.
-select public.add_bean_bag('My own', 250, 1000, false);
-select is((select paid_by_me from public.get_bags() where name = 'My own'), true, 'a member can add a bag they paid for');
+select public.add_supply('beans', 'My own', 250, 1000, false);
+select is((select paid_by_me from public.get_supplies() where name = 'My own'), true, 'a member can add a bag they paid for');
 
 -- Finish the pot bag: the final cost per shot is the price over the shots actually logged.
 select tests.login((select id from ids where name = 'alice'));
-select public.finish_bean_bag((select id from ids where name = 'bag'));
-select is((select unit_cents from public.get_bags() where name = 'Kenya AA'), 600.00::numeric,
+select public.finish_supply((select id from ids where name = 'bag'));
+select is((select unit_cents from public.get_supplies() where name = 'Kenya AA'), 600.00::numeric,
   'finished: £12 over 2 shots = £6 per shot');
-select is((select name from public.get_bags() limit 1), 'My own', 'open bags are listed first');
+select is((select name from public.get_supplies() limit 1), 'My own', 'open bags are listed first');
 
 select * from finish();
 rollback;

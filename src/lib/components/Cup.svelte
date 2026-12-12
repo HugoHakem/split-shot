@@ -4,25 +4,33 @@
 	 * Tapping it pours: a stream of coffee curls in from the top-left corner of
 	 * the screen and sinks into the cup (PourStream), the cup fills from the
 	 * centre outwards (a tapered cup's surface widens as it fills), the dark
-	 * espresso settles into crema, and with milk a latte-art heart is drawn.
+	 * espresso settles into crema. Milk is its own tap: a stream from a jug
+	 * above pushes three layers into the crema and pulls through them, drawing a
+	 * tulip (MilkStream, and the timeline in milk.ts). Milk before any coffee
+	 * fills the cup with steamed milk instead.
 	 * Each pour re-mounts the animated parts ({#key}) so rapid taps restart it.
 	 */
+	import MilkStream from './MilkStream.svelte';
 	import PourStream from './PourStream.svelte';
+	import { MILK, TULIP_TRANSFORM } from '#lib/milk.js';
 	import type { Point } from '#lib/pour.js';
 
 	interface Props {
 		/** Increments on every pour; changing it replays the animation. */
 		pour: number;
 		units: 1 | 2;
-		milk: boolean;
+		/** Increments on every milk tap; changing it replays the milk pour. */
+		milkPour: number;
 		/** Whether there is coffee in the cup at rest (any today). */
 		filled: boolean;
+		/** Whether the latest tap was milk: the cup shows the tulip (or milk alone). */
+		latte: boolean;
 		label: string;
 		disabled?: boolean;
 		onpour: () => void;
 	}
 
-	let { pour, units, milk, filled, label, disabled = false, onpour }: Props = $props();
+	let { pour, units, milkPour, filled, latte, label, disabled = false, onpour }: Props = $props();
 
 	/** Splash drops: where they fly to from the centre (px) and their size. */
 	const SPLASH: [number, number, number][] = [
@@ -34,16 +42,49 @@
 		[-50, -2, 5],
 		[4, -54, 5]
 	];
-	const HEART =
-		'M84 126 C 46 100, 42 58, 66 54 C 77 52, 84 61, 84 70 C 84 61, 91 52, 102 54 C 126 58, 122 100, 84 126 Z';
+	/**
+	 * The tulip, in the coffee's 168 px box: two crescents and a small heart on
+	 * top, each pushed into the one before, then a stem pulled through them all.
+	 */
+	const TULIP = [
+		{
+			d: 'M38 82 C 38 118, 62 136, 84 136 C 106 136, 130 118, 130 82 C 121 106, 104 117, 84 117 C 64 117, 47 106, 38 82 Z',
+			at: MILK.a,
+			for: MILK.b - MILK.a + 120
+		},
+		{
+			d: 'M50 68 C 50 97, 66 110, 84 110 C 102 110, 118 97, 118 68 C 111 86, 99 95, 84 95 C 69 95, 57 86, 50 68 Z',
+			at: MILK.b,
+			for: MILK.c - MILK.b + 100
+		},
+		{
+			d: 'M84 88 C 63 76, 58 52, 70 46 C 77 43, 84 48, 84 55 C 84 48, 91 43, 98 46 C 110 52, 105 76, 84 88 Z',
+			at: MILK.c,
+			for: MILK.pull - MILK.c + 60
+		}
+	];
+	const STEM = 'M84 40 L84 132';
+	/** Where the coffee's box sits within the saucer. */
+	const INSIDE = { x: 32, y: 46 };
 
-	// The look of the coffee follows the last pour, not the current toggle.
-	let lastMilk = $state(false);
 	let lastUnits = $state<1 | 2>(2);
 	let wasFilled = $state(false);
 	// No stream with reduced motion; the cup then fills at once.
 	let still = $state(false);
 	let stream = $state<{ to: Point } | null>(null);
+	let milkStream = $state(false);
+	// Milk with no coffee in the cup fills it with steamed milk instead of drawing.
+	let milkAlone = $state(false);
+	let lastMilkPour = 0;
+
+	// A new milk tap: start the stream (unless motion is reduced).
+	$effect.pre(() => {
+		if (milkPour === lastMilkPour) return;
+		lastMilkPour = milkPour;
+		still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		milkAlone = !filled;
+		milkStream = !still;
+	});
 	let coffee = $state<HTMLElement>();
 
 	// A double pours longer.
@@ -54,7 +95,6 @@
 	);
 
 	function tap() {
-		lastMilk = milk;
 		lastUnits = units;
 		wasFilled = filled;
 		const rect = coffee?.getBoundingClientRect();
@@ -84,6 +124,17 @@
 			<PourStream to={stream.to} duration={timing.stream} ondone={() => (stream = null)} />
 		{/if}
 	{/key}
+	{#key milkPour}
+		{#if milkPour > 0}
+			<span
+				aria-hidden="true"
+				class="float pointer-events-none absolute inset-x-0 -top-2 flex items-baseline justify-center gap-1.5 text-accent-text"
+			>
+				<span class="font-display text-[28px] font-bold">+</span>
+				<span class="text-sm font-semibold">milk</span>
+			</span>
+		{/if}
+	{/key}
 	<button
 		type="button"
 		onclick={tap}
@@ -103,11 +154,7 @@
 						<!-- The previous coffee makes way for the new one. -->
 						<span class="coffee filled drain absolute inset-0 rounded-full"></span>
 					{/if}
-					<span
-						class={['coffee absolute inset-0 rounded-full', lastMilk && 'latte']}
-						class:filled
-						class:poured={pour > 0}
-					>
+					<span class="coffee absolute inset-0 rounded-full" class:filled class:poured={pour > 0}>
 						<span class="swirl absolute -inset-1/4"></span>
 						<span class="bubble top-[50px] left-[58px] size-[9px]"></span>
 						<span class="bubble top-[92px] left-[104px] size-[6px]"></span>
@@ -127,26 +174,58 @@
 								style:height="{size}px"
 							></span>
 						{/each}
-						{#if lastMilk}
-							<svg viewBox="0 0 168 168" class="absolute inset-0 size-full" aria-hidden="true">
-								<path class="heartfill" d={HEART} fill="#FBF3E6" />
-								<path
-									class="heart"
-									pathLength="1000"
-									d={HEART}
-									fill="none"
-									stroke="#FBF3E6"
-									stroke-width="5"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-								/>
-							</svg>
-						{/if}
 					{/if}
 				{/key}
+				{#if latte}
+					{#key milkPour}
+						{@const animated = milkPour > 0 && !still}
+						{#if milkAlone || !filled}
+							<span
+								class={['milky absolute inset-0 rounded-full', animated && 'pouring']}
+								style:--at="{MILK.a}ms"
+							></span>
+						{:else}
+							<svg
+								viewBox="0 0 168 168"
+								class={['tulip absolute inset-0 size-full', animated && 'pouring']}
+								aria-hidden="true"
+							>
+								<defs>
+									<filter id="foam" x="-10%" y="-10%" width="120%" height="120%">
+										<feGaussianBlur stdDeviation="0.7" />
+									</filter>
+								</defs>
+								<g transform={TULIP_TRANSFORM}>
+									<g filter="url(#foam)">
+										{#each TULIP as layer (layer.d)}
+											<path
+												class="layer"
+												d={layer.d}
+												style:--at="{layer.at}ms"
+												style:--for="{layer.for}ms"
+											/>
+										{/each}
+									</g>
+									<path
+										class="stem"
+										d={STEM}
+										pathLength="100"
+										style:--at="{MILK.pull}ms"
+										style:--for="{MILK.lift - MILK.pull}ms"
+									/>
+								</g>
+							</svg>
+						{/if}
+					{/key}
+				{/if}
 			</span>
 		</span>
 	</button>
+	{#if milkStream}
+		{#key milkPour}
+			<MilkStream offset={INSIDE} ondone={() => (milkStream = false)} />
+		{/key}
+	{/if}
 </div>
 
 <style>
@@ -189,16 +268,6 @@
 		transition:
 			transform 200ms var(--ease-out),
 			opacity 200ms var(--ease-out);
-	}
-	.coffee.latte {
-		background: radial-gradient(
-			circle at 46% 44%,
-			#f1ddbf 0%,
-			#d9b288 22%,
-			#c08e5e 50%,
-			#9c6a3e 78%,
-			#7a4c26 100%
-		);
 	}
 	.coffee.filled {
 		opacity: 1;
@@ -264,17 +333,41 @@
 		);
 	}
 
-	.heart,
-	.heartfill {
+	/* Latte art: milk foam on the crema. */
+	.layer {
+		fill: #fbf3e6;
+		transform-box: fill-box;
+		transform-origin: 50% 100%;
+	}
+	.stem {
+		fill: none;
+		stroke: #fbf3e6;
+		stroke-width: 2.6;
+		stroke-linecap: round;
+		stroke-dasharray: 100;
+		stroke-dashoffset: 0;
+	}
+	/* Each push blooms from where the milk lands, then settles. */
+	.pouring .layer {
 		opacity: 0;
+		animation: bloom var(--for) cubic-bezier(0.2, 0.8, 0.3, 1) var(--at) forwards;
 	}
-	.heart {
-		stroke-dasharray: 1000;
-		stroke-dashoffset: 1000;
-		animation: heart 0.8s ease-in-out calc(var(--land) + var(--fill)) forwards;
+	.pouring .stem {
+		stroke-dashoffset: 100;
+		animation: draw var(--for) var(--ease-in-out) var(--at) forwards;
 	}
-	.heartfill {
-		animation: appear 0.5s ease-out calc(var(--land) + var(--fill) + 0.6s) forwards;
+	.milky {
+		background: radial-gradient(
+			circle at 46% 42%,
+			#fffaf1 0%,
+			#f6ead6 45%,
+			#e8d4b4 85%,
+			#d9bf98 100%
+		);
+		box-shadow: inset 0 0 18px rgb(120 80 40 / 0.25);
+	}
+	.milky.pouring {
+		animation: fill 900ms cubic-bezier(0.25, 0.7, 0.35, 1) var(--at) backwards;
 	}
 
 	.float {
@@ -326,19 +419,22 @@
 			transform: rotate(360deg);
 		}
 	}
-	@keyframes heart {
+	@keyframes bloom {
 		0% {
+			opacity: 0;
+			transform: scale(0.3, 0.2);
+		}
+		25% {
 			opacity: 1;
-			stroke-dashoffset: 1000;
 		}
 		100% {
 			opacity: 1;
-			stroke-dashoffset: 0;
+			transform: none;
 		}
 	}
-	@keyframes appear {
+	@keyframes draw {
 		to {
-			opacity: 0.92;
+			stroke-dashoffset: 0;
 		}
 	}
 	@keyframes float {
@@ -369,14 +465,12 @@
 		.fresh {
 			display: none;
 		}
-		.heart {
+		.pouring .layer,
+		.pouring .stem,
+		.milky.pouring {
 			animation: none;
 			opacity: 1;
 			stroke-dashoffset: 0;
-		}
-		.heartfill {
-			animation: none;
-			opacity: 0.92;
 		}
 	}
 </style>

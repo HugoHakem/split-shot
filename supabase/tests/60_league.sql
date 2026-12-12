@@ -15,11 +15,11 @@ select tests.login((select id from ids where name = 'alice'));
 select public.create_group('Lab', 'Alice');
 create temp table invite as select invite_code from public.groups;
 grant all on invite to authenticated;
-insert into ids select 'pot_bag', public.add_bean_bag('Pot bag', 250, 1200, true);
+insert into ids select 'pot_bag', public.add_supply('beans', 'Pot bag', 250, 1200, true);
 
 select tests.login((select id from ids where name = 'bob'));
 select public.join_group((select invite_code from invite), 'Bob');
-insert into ids select 'bob_bag', public.add_bean_bag('Bob bag', 250, 1000, false);
+insert into ids select 'bob_bag', public.add_supply('beans', 'Bob bag', 250, 1000, false);
 select public.request_top_up(500);
 
 select tests.login((select id from ids where name = 'carol'));
@@ -47,18 +47,21 @@ select public.rate_bean_bag((select id from ids where name = 'bob_bag'), 5);
 -- Coffees at set times, M = the start of this month in the group's timezone.
 select tests.logout();
 create temp table m as select date_trunc('month', now() at time zone 'Europe/London') as start;
-insert into public.coffee_logs (group_id, participant_id, bean_bag_id, units, milk, logged_at)
-select g.id, p.id, (select id from ids where name = 'pot_bag'), x.units, x.milk,
+insert into public.logs (group_id, participant_id, kind, supply_id, units, logged_at)
+select g.id, p.id, x.kind,
+       case x.kind when 'coffee' then (select id from ids where name = 'pot_bag') end, x.units,
        ((select start from m) + x.at) at time zone 'Europe/London'
 from public.groups g
 join (values
-  ('Bob', 2, false, interval '1 day 9 hours'),
-  ('Bob', 1, false, interval '2 days 10 hours'),
-  ('Bob', 1, false, interval '-10 days'),          -- last month
-  ('Carol', 1, true, interval '1 day 8 hours'),     -- first of day 2
-  ('Carol', 1, false, interval '2 days 11 hours'),
-  ('Carol', 1, false, interval '3 days 8 hours')    -- first of day 4
-) as x(name, units, milk, at) on true
+  ('Bob', 'coffee', 2, interval '1 day 9 hours'),
+  ('Bob', 'coffee', 1, interval '2 days 10 hours'),
+  ('Bob', 'coffee', 1, interval '-10 days'),         -- last month
+  ('Bob', 'milk', 1, interval '1 day 7 hours'),      -- milk alone is not a first coffee
+  ('Carol', 'coffee', 1, interval '1 day 8 hours'),  -- first of day 2
+  ('Carol', 'milk', 1, interval '1 day 8 hours'),
+  ('Carol', 'coffee', 1, interval '2 days 11 hours'),
+  ('Carol', 'coffee', 1, interval '3 days 8 hours')  -- first of day 4
+) as x(name, kind, units, at) on true
 join public.participants p on p.display_name = x.name and p.group_id = g.id;
 
 select tests.login((select id from ids where name = 'bob'));
@@ -69,7 +72,7 @@ select results_eq(
   'this month: most coffees first, then shots; the leaver with none is not listed');
 select results_eq($$ select display_name from public.get_league() where is_me $$, $$ values ('Bob'::text) $$,
   'marks the caller');
-select is((select milk from public.get_league() where display_name = 'Carol'), 1::bigint, 'counts milky ones');
+select is((select milk from public.get_league() where display_name = 'Carol'), 1::bigint, 'counts milk on its own');
 select results_eq(
   $$ select display_name, coffees from public.get_league('last_month') $$,
   $$ values ('Bob'::text, 1::bigint), ('Alice', 0), ('Carol', 0) $$, 'last month');

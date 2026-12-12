@@ -57,7 +57,7 @@ select lives_ok($$ select public.leave_group() $$, 'former owner leaves');
 select tests.login((select id from ids where name = 'guest'));
 select public.leave_group();
 select tests.logout();
-select isnt((select deleted_at from public.groups), null, 'an empty group is scheduled for deletion');
+select isnt((select deleted_at from public.groups where name = 'Lab 3'), null, 'an empty group is scheduled for deletion');
 select tests.login((select id from ids where name = 'guest'));
 select throws_ok($$ select public.restore_group() $$, 'P0002', null, 'a member who left cannot restore it');
 

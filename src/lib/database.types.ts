@@ -69,207 +69,73 @@ export type Database = {
 					}
 				];
 			};
-			bean_bags: {
-				Row: {
-					entry_id: string;
-					finished_at: string | null;
-					finished_by: string | null;
-					group_id: string;
-					id: string;
-					name: string;
-					opened_at: string;
-					origin: string | null;
-					price_cents: number;
-					roaster: string | null;
-					voided_at: string | null;
-					voided_by: string | null;
-					weight_grams: number;
-				};
-				ComputedFields: never;
-				Insert: {
-					entry_id: string;
-					finished_at?: string | null;
-					finished_by?: string | null;
-					group_id: string;
-					id?: string;
-					name: string;
-					opened_at?: string;
-					origin?: string | null;
-					price_cents: number;
-					roaster?: string | null;
-					voided_at?: string | null;
-					voided_by?: string | null;
-					weight_grams: number;
-				};
-				Update: {
-					entry_id?: string;
-					finished_at?: string | null;
-					finished_by?: string | null;
-					group_id?: string;
-					id?: string;
-					name?: string;
-					opened_at?: string;
-					origin?: string | null;
-					price_cents?: number;
-					roaster?: string | null;
-					voided_at?: string | null;
-					voided_by?: string | null;
-					weight_grams?: number;
-				};
-				Relationships: [
-					{
-						foreignKeyName: 'bean_bags_entry_id_fkey';
-						columns: ['entry_id'];
-						isOneToOne: true;
-						referencedRelation: 'entries';
-						referencedColumns: ['id'];
-					},
-					{
-						foreignKeyName: 'bean_bags_finished_by_fkey';
-						columns: ['finished_by'];
-						isOneToOne: false;
-						referencedRelation: 'participants';
-						referencedColumns: ['id'];
-					},
-					{
-						foreignKeyName: 'bean_bags_group_id_fkey';
-						columns: ['group_id'];
-						isOneToOne: false;
-						referencedRelation: 'groups';
-						referencedColumns: ['id'];
-					},
-					{
-						foreignKeyName: 'bean_bags_voided_by_fkey';
-						columns: ['voided_by'];
-						isOneToOne: false;
-						referencedRelation: 'participants';
-						referencedColumns: ['id'];
-					}
-				];
-			};
 			bean_notes: {
 				Row: {
-					bean_bag_id: string;
 					note: string;
 					participant_id: string;
+					supply_id: string;
 				};
 				ComputedFields: never;
 				Insert: {
-					bean_bag_id: string;
 					note: string;
 					participant_id: string;
+					supply_id: string;
 				};
 				Update: {
-					bean_bag_id?: string;
 					note?: string;
 					participant_id?: string;
+					supply_id?: string;
 				};
 				Relationships: [
-					{
-						foreignKeyName: 'bean_notes_bean_bag_id_fkey';
-						columns: ['bean_bag_id'];
-						isOneToOne: false;
-						referencedRelation: 'bean_bags';
-						referencedColumns: ['id'];
-					},
 					{
 						foreignKeyName: 'bean_notes_participant_id_fkey';
 						columns: ['participant_id'];
 						isOneToOne: false;
 						referencedRelation: 'participants';
 						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'bean_notes_supply_id_fkey';
+						columns: ['supply_id'];
+						isOneToOne: false;
+						referencedRelation: 'supplies';
+						referencedColumns: ['id'];
 					}
 				];
 			};
 			bean_votes: {
 				Row: {
-					bean_bag_id: string;
 					participant_id: string;
 					rating: number;
+					supply_id: string;
 					updated_at: string;
 				};
 				ComputedFields: never;
 				Insert: {
-					bean_bag_id: string;
 					participant_id: string;
 					rating: number;
+					supply_id: string;
 					updated_at?: string;
 				};
 				Update: {
-					bean_bag_id?: string;
 					participant_id?: string;
 					rating?: number;
+					supply_id?: string;
 					updated_at?: string;
 				};
 				Relationships: [
-					{
-						foreignKeyName: 'bean_votes_bean_bag_id_fkey';
-						columns: ['bean_bag_id'];
-						isOneToOne: false;
-						referencedRelation: 'bean_bags';
-						referencedColumns: ['id'];
-					},
 					{
 						foreignKeyName: 'bean_votes_participant_id_fkey';
 						columns: ['participant_id'];
 						isOneToOne: false;
 						referencedRelation: 'participants';
 						referencedColumns: ['id'];
-					}
-				];
-			};
-			coffee_logs: {
-				Row: {
-					bean_bag_id: string;
-					group_id: string;
-					id: string;
-					logged_at: string;
-					milk: boolean;
-					participant_id: string;
-					units: number;
-					voided_at: string | null;
-				};
-				ComputedFields: never;
-				Insert: {
-					bean_bag_id: string;
-					group_id: string;
-					id?: string;
-					logged_at?: string;
-					milk?: boolean;
-					participant_id: string;
-					units: number;
-					voided_at?: string | null;
-				};
-				Update: {
-					bean_bag_id?: string;
-					group_id?: string;
-					id?: string;
-					logged_at?: string;
-					milk?: boolean;
-					participant_id?: string;
-					units?: number;
-					voided_at?: string | null;
-				};
-				Relationships: [
-					{
-						foreignKeyName: 'coffee_logs_bean_bag_id_fkey';
-						columns: ['bean_bag_id'];
-						isOneToOne: false;
-						referencedRelation: 'bean_bags';
-						referencedColumns: ['id'];
 					},
 					{
-						foreignKeyName: 'coffee_logs_group_id_fkey';
-						columns: ['group_id'];
+						foreignKeyName: 'bean_votes_supply_id_fkey';
+						columns: ['supply_id'];
 						isOneToOne: false;
-						referencedRelation: 'groups';
-						referencedColumns: ['id'];
-					},
-					{
-						foreignKeyName: 'coffee_logs_participant_id_fkey';
-						columns: ['participant_id'];
-						isOneToOne: false;
-						referencedRelation: 'participants';
+						referencedRelation: 'supplies';
 						referencedColumns: ['id'];
 					}
 				];
@@ -410,6 +276,7 @@ export type Database = {
 					grams_per_unit: number;
 					id: string;
 					invite_code: string;
+					ml_per_portion: number;
 					name: string;
 					paypal_handle: string | null;
 					pot_instructions: string | null;
@@ -425,6 +292,7 @@ export type Database = {
 					grams_per_unit?: number;
 					id?: string;
 					invite_code: string;
+					ml_per_portion?: number;
 					name: string;
 					paypal_handle?: string | null;
 					pot_instructions?: string | null;
@@ -439,6 +307,7 @@ export type Database = {
 					grams_per_unit?: number;
 					id?: string;
 					invite_code?: string;
+					ml_per_portion?: number;
 					name?: string;
 					paypal_handle?: string | null;
 					pot_instructions?: string | null;
@@ -452,6 +321,62 @@ export type Database = {
 						columns: ['treasurer_id'];
 						isOneToOne: false;
 						referencedRelation: 'participants';
+						referencedColumns: ['id'];
+					}
+				];
+			};
+			logs: {
+				Row: {
+					group_id: string;
+					id: string;
+					kind: string;
+					logged_at: string;
+					participant_id: string;
+					supply_id: string | null;
+					units: number;
+					voided_at: string | null;
+				};
+				ComputedFields: never;
+				Insert: {
+					group_id: string;
+					id?: string;
+					kind: string;
+					logged_at?: string;
+					participant_id: string;
+					supply_id?: string | null;
+					units: number;
+					voided_at?: string | null;
+				};
+				Update: {
+					group_id?: string;
+					id?: string;
+					kind?: string;
+					logged_at?: string;
+					participant_id?: string;
+					supply_id?: string | null;
+					units?: number;
+					voided_at?: string | null;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'logs_group_id_fkey';
+						columns: ['group_id'];
+						isOneToOne: false;
+						referencedRelation: 'groups';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'logs_participant_id_fkey';
+						columns: ['participant_id'];
+						isOneToOne: false;
+						referencedRelation: 'participants';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'logs_supply_id_fkey';
+						columns: ['supply_id'];
+						isOneToOne: false;
+						referencedRelation: 'supplies';
 						referencedColumns: ['id'];
 					}
 				];
@@ -517,19 +442,101 @@ export type Database = {
 				};
 				Relationships: [];
 			};
+			supplies: {
+				Row: {
+					entry_id: string;
+					finished_at: string | null;
+					finished_by: string | null;
+					group_id: string;
+					id: string;
+					kind: string;
+					name: string;
+					opened_at: string;
+					origin: string | null;
+					price_cents: number;
+					roaster: string | null;
+					size: number;
+					voided_at: string | null;
+					voided_by: string | null;
+				};
+				ComputedFields: never;
+				Insert: {
+					entry_id: string;
+					finished_at?: string | null;
+					finished_by?: string | null;
+					group_id: string;
+					id?: string;
+					kind: string;
+					name: string;
+					opened_at?: string;
+					origin?: string | null;
+					price_cents: number;
+					roaster?: string | null;
+					size: number;
+					voided_at?: string | null;
+					voided_by?: string | null;
+				};
+				Update: {
+					entry_id?: string;
+					finished_at?: string | null;
+					finished_by?: string | null;
+					group_id?: string;
+					id?: string;
+					kind?: string;
+					name?: string;
+					opened_at?: string;
+					origin?: string | null;
+					price_cents?: number;
+					roaster?: string | null;
+					size?: number;
+					voided_at?: string | null;
+					voided_by?: string | null;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'supplies_entry_id_fkey';
+						columns: ['entry_id'];
+						isOneToOne: true;
+						referencedRelation: 'entries';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'supplies_finished_by_fkey';
+						columns: ['finished_by'];
+						isOneToOne: false;
+						referencedRelation: 'participants';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'supplies_group_id_fkey';
+						columns: ['group_id'];
+						isOneToOne: false;
+						referencedRelation: 'groups';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'supplies_voided_by_fkey';
+						columns: ['voided_by'];
+						isOneToOne: false;
+						referencedRelation: 'participants';
+						referencedColumns: ['id'];
+					}
+				];
+			};
 		};
 		Views: {
 			[_ in never]: never;
 		};
 		Functions: {
-			add_bean_bag: {
+			add_supply: {
 				Args: {
+					p_kind: string;
 					p_name: string;
 					p_origin?: string;
 					p_paid_from_pot?: boolean;
 					p_price_cents: number;
 					p_roaster?: string;
-					p_weight_grams: number;
+					p_size: number;
 				};
 				Returns: string;
 			};
@@ -537,31 +544,7 @@ export type Database = {
 			create_group: { Args: { p_display_name: string; p_name: string }; Returns: string };
 			decide_top_up: { Args: { p_confirm: boolean; p_entry: string }; Returns: undefined };
 			delete_group: { Args: Record<PropertyKey, never>; Returns: undefined };
-			finish_bean_bag: { Args: { p_bag: string }; Returns: undefined };
-			get_bags: {
-				Args: Record<PropertyKey, never>;
-				Returns: {
-					avg_rating: number;
-					expected_units: number;
-					finished_at: string;
-					from_pot: boolean;
-					id: string;
-					my_coffees: number;
-					my_rating: number;
-					my_units: number;
-					name: string;
-					opened_at: string;
-					origin: string;
-					paid_by_me: boolean;
-					paid_by_name: string;
-					price_cents: number;
-					rating_count: number;
-					roaster: string;
-					unit_cents: number;
-					units_logged: number;
-					weight_grams: number;
-				}[];
-			};
+			finish_supply: { Args: { p_supply: string }; Returns: undefined };
 			get_balances: {
 				Args: Record<PropertyKey, never>;
 				Returns: {
@@ -620,8 +603,8 @@ export type Database = {
 				Args: Record<PropertyKey, never>;
 				Returns: {
 					id: string;
+					kind: string;
 					logged_at: string;
-					milk: boolean;
 					units: number;
 				}[];
 			};
@@ -634,9 +617,35 @@ export type Database = {
 					pending_count: number;
 				}[];
 			};
+			get_supplies: {
+				Args: Record<PropertyKey, never>;
+				Returns: {
+					avg_rating: number;
+					expected_units: number;
+					finished_at: string;
+					from_pot: boolean;
+					id: string;
+					kind: string;
+					my_logs: number;
+					my_rating: number;
+					my_units: number;
+					name: string;
+					opened_at: string;
+					origin: string;
+					paid_by_me: boolean;
+					paid_by_name: string;
+					price_cents: number;
+					rating_count: number;
+					roaster: string;
+					size: number;
+					unit_cents: number;
+					units_logged: number;
+				}[];
+			};
 			join_group: { Args: { p_display_name: string; p_invite_code: string }; Returns: string };
 			leave_group: { Args: Record<PropertyKey, never>; Returns: undefined };
-			log_coffee: { Args: { p_bag?: string; p_milk?: boolean; p_units: number }; Returns: string };
+			log_coffee: { Args: { p_bag?: string; p_units: number }; Returns: string };
+			log_milk: { Args: { p_supply?: string }; Returns: string };
 			my_group_id: { Args: Record<PropertyKey, never>; Returns: string };
 			pay_back_member: {
 				Args: { p_amount_cents: number; p_note?: string; p_participant: string };
@@ -648,7 +657,7 @@ export type Database = {
 			refresh_invite_code: { Args: Record<PropertyKey, never>; Returns: string };
 			remove_member: { Args: { p_participant: string }; Returns: undefined };
 			rename_group: { Args: { p_name: string }; Returns: undefined };
-			reopen_bean_bag: { Args: { p_bag: string }; Returns: undefined };
+			reopen_supply: { Args: { p_supply: string }; Returns: undefined };
 			request_top_up: { Args: { p_amount_cents: number; p_note?: string }; Returns: string };
 			restore_group: { Args: Record<PropertyKey, never>; Returns: string };
 			reverse_entry: { Args: { p_entry: string; p_note?: string }; Returns: undefined };
@@ -656,12 +665,12 @@ export type Database = {
 			set_treasurer: { Args: { p_participant: string }; Returns: undefined };
 			toggle_bean_note: { Args: { p_bag: string; p_note: string }; Returns: boolean };
 			transfer_ownership: { Args: { p_participant: string }; Returns: undefined };
-			undo_last_coffee: { Args: Record<PropertyKey, never>; Returns: string };
+			undo_last_log: { Args: Record<PropertyKey, never>; Returns: string };
 			update_pot_settings: {
 				Args: { p_instructions: string; p_method: string; p_paypal_handle: string };
 				Returns: undefined;
 			};
-			void_bean_bag: { Args: { p_bag: string }; Returns: undefined };
+			void_supply: { Args: { p_supply: string }; Returns: undefined };
 		};
 		Enums: {
 			[_ in never]: never;
