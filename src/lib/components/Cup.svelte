@@ -172,7 +172,7 @@
 							>
 								<defs>
 									<filter id="foam" x="-10%" y="-10%" width="120%" height="120%">
-										<feGaussianBlur stdDeviation="0.6" />
+										<feGaussianBlur stdDeviation="0.45" />
 									</filter>
 									<!-- The pull-through cuts the milk, so the crema itself shows down the middle. -->
 									<mask id="pull" maskUnits="userSpaceOnUse" x="0" y="0" width="168" height="168">
@@ -374,6 +374,8 @@
 	/* Latte art: milk foam on the crema. */
 	.layer {
 		fill: #fbf3e6;
+		/* A tail is its outer and inner contour: only the outline is milk. */
+		fill-rule: evenodd;
 		transform-box: fill-box;
 		transform-origin: 50% 100%;
 	}

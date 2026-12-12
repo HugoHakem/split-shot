@@ -23,15 +23,15 @@ export interface Point {
 	y: number;
 }
 
-/** One row of the rosetta: a pair of leaves meeting at the middle line. */
+/** One row of the rosetta: a whale's tail outlined in milk, coffee inside. */
 export interface Leaf {
 	d: string;
-	/** Where the row meets the middle line (y), and when it is laid (ms). */
+	/** Where the tail's lowest point sits on the middle line (y), and when it is laid (ms). */
 	y: number;
 	at: number;
 }
 
-const ROWS = 8;
+const ROWS = 6;
 const STEP = (MILK.c - MILK.a) / ROWS;
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -39,45 +39,85 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 export const spineX = (y: number) => 84 + 1.4 * Math.sin(((y - 50) * Math.PI) / 48);
 
 /**
- * One leaf, like half a whale's tail: a band of foam `th` thick that leaves
- * the middle line at (x, y), dips, then sweeps out and up along an S-curve to a
- * pointed tip that curls back in. Thin crema shows between it and the next row.
- * `side` is 1 for the right leaf, -1 for its mirror.
+ * A whale's tail seen from behind, as one closed contour: from its lowest point
+ * (x, y) on the middle line, the lower edge sweeps out and up to each fluke's
+ * tip, and the upper edge comes back down into the notch, n above the lowest
+ * point. `lift` raises the lower edge and `drop` lowers the upper edge, which
+ * gives the inner contour of the outline; the tips stay put, so the outline
+ * comes to a point there.
  */
-function leaf(x: number, y: number, w: number, h: number, th: number, side: 1 | -1): string {
-	const X = (dx: number) => r1(x + side * dx);
-	const Y = (dy: number) => r1(y - dy);
+function tail(x: number, y: number, w: number, h: number, n: number, lift = 0, drop = 0): string {
+	const P = (dx: number, dy: number) => `${r1(x + dx)} ${r1(y - dy)}`;
+	const lower: [number, number][] = [
+		[w * 0.22, h * 0.2 + lift],
+		[w * 1.12 - lift * 0.4, h * 0.22 + lift * 0.5]
+	];
+	const upper: [number, number][] = [
+		[w * 0.9 - drop * 0.4, h * 0.72 - drop * 0.6],
+		[w * 0.3, n + h * 0.22 - drop]
+	];
+	const tip: [number, number] = [w, h];
+	const notch: [number, number] = [0, n - drop];
+	const m = ([dx, dy]: [number, number]): [number, number] => [-dx, dy];
+	const C = (c1: [number, number], c2: [number, number], end: [number, number]) =>
+		`C${P(...c1)} ${P(...c2)} ${P(...end)}`;
 	return [
-		`M${X(0)} ${Y(-th * 0.3)}`,
-		`C${X(w * 0.42)} ${Y(h * 0.12 - th * 0.75)} ${X(w * 1.1 + th * 0.2)} ${Y(h * 0.42 - th * 0.5)} ${X(w * 0.94)} ${Y(h)}`,
-		`C${X(w * 0.92 - th * 0.9)} ${Y(h * 0.5 + th * 0.4)} ${X(w * 0.36)} ${Y(h * 0.16 + th * 0.5)} ${X(0)} ${Y(th * 0.5)}Z`
+		`M${P(0, lift)}`,
+		C(lower[0], lower[1], tip),
+		C(upper[0], upper[1], notch),
+		C(m(upper[1]), m(upper[0]), m(tip)),
+		C(m(lower[1]), m(lower[0]), [0, lift]),
+		'Z'
 	].join(' ');
 }
 
 /**
- * The rows, in the coffee's own 168 × 168 box, widest first: each a V of two
- * leaves, the tips of the lower rows rising beside the rows above. The left
- * leaf sits a touch lower than the right, so the middle line zigzags slightly.
+ * The rows, in the coffee's own 168 × 168 box, widest first, each tail nesting
+ * in the notch of the one below. Each is drawn as its outer and inner contours
+ * in one path (filled even-odd), so only the outline is milk and the coffee
+ * shows inside, as in a real rosetta. The outline is thickest along the bottom
+ * and runs to a point at each fluke.
  */
-export const ROSETTA: Leaf[] = (() => {
+const LAYOUT = (() => {
 	const rows: Leaf[] = [];
-	let y = 139;
+	let y = 141;
+	let notch = 0;
 	for (let i = 0; i < ROWS; i++) {
 		const k = i / (ROWS - 1);
-		const w = 50 - 34 * k;
-		const h = w * 0.92 + 3;
-		const th = 5.6 - 2.2 * k;
+		const w = 48 - 28 * k;
+		const h = w * 0.72 + 4;
+		const n = h * 0.55;
+		const t = 3.9 - 1.6 * k;
 		const x = spineX(y);
-		const d = `${leaf(x, y, w, h, th, 1)} ${leaf(x, y + 1.8, w * 0.97, h, th, -1)}`;
+		const d = `${tail(x, y, w, h, n)} ${tail(x, y, w, h, n, t, t * 0.6)}`;
 		rows.push({ d, y, at: MILK.a + i * STEP });
-		y -= 12 - 5 * k;
+		notch = y - n;
+		y -= n + 1.2;
 	}
-	return rows;
+	return { rows, notch };
 })();
+export const ROSETTA: Leaf[] = LAYOUT.rows;
 
-/** The small heart dropped at the top, its point settling into the top row; the pull-through starts from it. */
-export const HEART =
-	'M84 70 C 71 62, 66 49, 74 45 C 79.5 42.5, 84 46, 84 51 C 84 46, 88.5 42.5, 94 45 C 102 49, 97 62, 84 70 Z';
+/** The heart's point: just inside the top tail's notch. */
+const POINT = r1(LAYOUT.notch + 2.5);
+/** A heart with its point at (84, point), `size` 1 being 36 × 27.5. */
+function heart(point: number, size: number): string {
+	const P = (dx: number, dy: number) => `${r1(84 + dx * size)} ${r1(point - dy * size)}`;
+	return [
+		`M${P(0, 0)}`,
+		`C${P(-13, 8)} ${P(-18, 21)} ${P(-10, 25)}`,
+		`C${P(-4.5, 27.5)} ${P(0, 24)} ${P(0, 19)}`,
+		`C${P(0, 24)} ${P(4.5, 27.5)} ${P(10, 25)}`,
+		`C${P(18, 21)} ${P(13, 8)} ${P(0, 0)}Z`
+	].join(' ');
+}
+
+/**
+ * The heart dropped at the top, its point settling into the top tail; the
+ * pull-through starts from it. Like the tails it is a milk outline with coffee
+ * inside: a small heart of crema within the milk one (filled even-odd).
+ */
+export const HEART = `${heart(POINT, 1)} ${heart(POINT - 6.5, 0.5)}`;
 
 /**
  * The pull-through, as the shape it cuts through the milk (filled, so the crema
@@ -86,7 +126,7 @@ export const HEART =
  * It drifts a little off-axis, and wavers slightly where it crosses each row.
  */
 export const CUT = (() => {
-	const [top, bottom] = [61, 145];
+	const [top, bottom] = [POINT - 6, 146];
 	const left: string[] = [];
 	const right: string[] = [];
 	for (let y = top; y <= bottom; y += 1.5) {
@@ -101,13 +141,13 @@ export const CUT = (() => {
 
 /** Where the stream lands over time (ms → y), in the coffee's box. */
 const PATH: [number, number][] = [
-	[0, 142],
-	...ROSETTA.map((leaf): [number, number] => [leaf.at, leaf.y]),
-	[MILK.c, 56],
-	[MILK.pull - 20, 58],
-	[MILK.pull + 20, 60],
-	[MILK.lift, 142],
-	[MILK.end, 142]
+	[0, 144],
+	...ROSETTA.map((leaf): [number, number] => [leaf.at, leaf.y - 6]),
+	[MILK.c, POINT - 12],
+	[MILK.pull - 20, POINT - 8],
+	[MILK.pull + 20, POINT - 5],
+	[MILK.lift, 144],
+	[MILK.end, 144]
 ];
 
 const smooth = (x: number) => x * x * (3 - 2 * x);
