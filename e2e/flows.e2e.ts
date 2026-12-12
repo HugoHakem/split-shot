@@ -100,6 +100,46 @@ test('one person, two groups, switched from the group name', async ({ page }) =>
 	await expect(page.getByRole('button', { name: 'E2E First: switch group' })).toBeVisible();
 });
 
+test('top up the pot, and the person running it confirms', async ({ page }) => {
+	await startGroup(page, 'E2E Pot', 'Gil');
+	await page.getByRole('link', { name: 'Pot' }).click();
+	await page.getByRole('button', { name: '£10', exact: true }).click();
+	await page.getByRole('button', { name: /I paid £10\b/ }).click();
+
+	// Whoever starts a group runs its pot, so Gil confirms their own top-up.
+	await expect(page.getByRole('heading', { name: 'To confirm · 1' })).toBeVisible();
+	await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'To confirm · 0' })).toBeVisible();
+	await expect(page.getByText('Your credit')).toBeVisible();
+});
+
+test('finish a bag: its cost is split by what was drunk', async ({ page }) => {
+	await startGroup(page, 'E2E Finish', 'Hal');
+	await addSupply(page, 'Single origin', '20.00');
+	await page.getByRole('link', { name: 'Cup' }).click();
+	await page.getByRole('button', { name: 'Log a double' }).click();
+	await expect(page.getByText('1 double')).toBeVisible();
+
+	await page.getByRole('link', { name: 'Shelf' }).click();
+	await page.getByRole('button', { name: 'Bag is empty' }).click();
+	await page.getByRole('button', { name: 'Finish it' }).click();
+	await expect(page.getByRole('heading', { name: 'Finished' })).toBeVisible();
+
+	// Hal drank all of it, so Hal owes the whole bag.
+	await page.getByRole('link', { name: 'Pot' }).click();
+	await expect(page.getByText(/£20(\.00)?\b/).first()).toBeVisible();
+});
+
+test('leave a group', async ({ page }) => {
+	await startGroup(page, 'E2E Leave', 'Ivy');
+	await page.getByRole('link', { name: 'Profile and group' }).click();
+	await page.getByRole('button', { name: 'Leave E2E Leave' }).click();
+	await expect(page.getByText(/all square|You run the pot/)).toBeVisible();
+	await page.getByRole('button', { name: 'Leave', exact: true }).click();
+	await expect(page).toHaveURL(/\/$/);
+	await expect(page.getByRole('link', { name: 'Start a group' })).toBeVisible();
+});
+
 test('the guide and a wrong address', async ({ page }) => {
 	await page.goto('/guide');
 	await expect(page.getByRole('heading', { name: 'How it works' })).toBeVisible();
