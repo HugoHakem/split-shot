@@ -130,11 +130,10 @@
 			</p>
 			<a href={DEV_DOCS} class={[ui.secondary, 'mt-2 no-underline']}>Developer docs</a>
 			<p class="text-center text-sm">
-				Useful to your lab?
+				Useful to your lab? Consider
 				<a href={REPO} class="font-medium text-accent-text underline underline-offset-4">
-					A star on GitHub
-				</a>
-				helps.
+					giving it a star
+				</a>.
 			</p>
 		</section>
 	</main>
