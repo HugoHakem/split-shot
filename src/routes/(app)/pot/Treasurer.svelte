@@ -11,7 +11,7 @@
 	import { coffee } from '#lib/coffee.svelte.js';
 	import { errorMessage, formatMoney, parseMoney, paypalHandleFrom } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
-	import { pot, type Entry } from '#lib/pot.svelte.js';
+	import { paymentTo, pot, type Entry } from '#lib/pot.svelte.js';
 	import { supabase } from '#lib/supabase.js';
 	import { ui } from '#lib/ui.js';
 
@@ -103,9 +103,11 @@
 		}
 	}
 
-	// ── Pay someone back ──
+	// ── Pay someone back: it waits until they confirm it arrived ──
 	let paying = $state<string | null>(null);
 	let payAmount = $state('');
+	/** The pay-back waiting for this person, if any (one at a time). */
+	const waitingFor = (id: string) => pot.payBacks.find((e) => paymentTo(e) === id);
 
 	function startPayBack(participantId: string, credit: number) {
 		paying = participantId;
@@ -128,6 +130,14 @@
 			paying = null;
 		}
 	}
+
+	/** What the pot can still pay out: its cash, less the pay-backs on their way. */
+	const available = $derived(
+		(pot.status?.cash_cents ?? 0) - pot.payBacks.reduce((n, e) => n + e.amount_cents, 0)
+	);
+	const tooMuch = $derived((parseMoney(payAmount) ?? 0) > available);
+
+	const cancelPayBack = (e: Entry) => act(() => supabase.rpc('cancel_pay_back', { p_entry: e.id }));
 
 	// ── Payment method ──
 	let method = $state<'paypal' | 'other'>(group.group?.pot_method === 'other' ? 'other' : 'paypal');
@@ -153,16 +163,22 @@
 
 	// ── Retire the pot ──
 	let retiring = $state(false);
+	const cash = $derived(pot.status?.cash_cents ?? 0);
+	const openPotBag = $derived(coffee.supplies.some((s) => s.from_pot && !s.finished_at));
+	/** Give the money back: the pay-backs that empty the pot, and those on their way. */
+	const givingBack = $derived(cash > 0 && !openPotBag);
 	/** What still stands in the way of retiring the pot (as the database checks). */
 	const retireBlockers = $derived(
 		[
-			pot.status && pot.status.cash_cents !== 0
-				? `It holds ${money(Math.abs(pot.status.cash_cents))}: spend it on a bag, or pay it back.`
+			pot.payBacks.length > 0
+				? `Pay-backs are on their way: each counts once ${pot.payBacks.length === 1 ? nameOf(paymentTo(pot.payBacks[0])) : 'they'} confirm${pot.payBacks.length === 1 ? 's' : ''} it arrived.`
 				: null,
+			cash > 0 && !pot.payBacks.length
+				? `It holds ${money(cash)}: give it back, or spend it on a bag.`
+				: null,
+			cash < 0 ? `It's ${money(-cash)} short: someone owes it a top-up.` : null,
 			pot.pending.length > 0 ? 'Top-ups are waiting: confirm or turn them down.' : null,
-			coffee.supplies.some((s) => s.from_pot && !s.finished_at)
-				? 'A bag bought from the pot is still open: finish it first.'
-				: null
+			openPotBag ? 'A bag bought from the pot is still open: finish it first.' : null
 		].filter((r): r is string => r !== null)
 	);
 	const retire = () => act(() => supabase.rpc('retire_pot'));
@@ -178,6 +194,93 @@
 		if (await act(() => supabase.rpc('set_treasurer', { p_participant: id }))) successor = '';
 	}
 </script>
+
+{#snippet payBackForm(name: string)}
+	<form class="flex items-center gap-2 pb-2" onsubmit={payBack} transition:slide={fold()}>
+		<label class="flex-1">
+			<span class="sr-only">Amount paid back to {name}</span>
+			<input class={ui.input} name="payback" inputmode="decimal" bind:value={payAmount} />
+		</label>
+		<button
+			type="button"
+			class="min-h-13 squircle border border-line px-3 text-sm font-semibold"
+			onclick={() => (paying = null)}
+		>
+			Cancel
+		</button>
+		<button
+			type="submit"
+			class="min-h-13 squircle bg-accent px-4 text-sm font-semibold text-on-accent"
+			disabled={busy || tooMuch}
+		>
+			Paid
+		</button>
+	</form>
+	{#if tooMuch}
+		<p class="pb-2 text-sm leading-relaxed text-warn" transition:slide={fold()}>
+			The pot holds {money(Math.max(available, 0))}. To pay more, top it up yourself first (and
+			confirm it): you're owed what you put in.
+		</p>
+	{/if}
+{/snippet}
+
+<!-- Giving the pot's money back before retiring it: who gets what, then each confirms. -->
+{#snippet giveBackList()}
+	<div class="flex flex-col gap-2 squircle-box bg-surface2 p-4">
+		<h3 class="text-sm font-semibold">Give it back</h3>
+		{#if givingBack && pot.giveBack.length > 0}
+			<p class="text-sm leading-relaxed text-muted">
+				To those it owes, from the finished bags. Pay them, then record it: each confirms it
+				arrived.
+			</p>
+		{/if}
+		<ul class="flex flex-col">
+			{#if givingBack}
+				{#each pot.giveBack as t (t.to)}
+					<li class="flex flex-col border-b border-line last:border-0" transition:slide={fold()}>
+						<div class="flex min-h-12 items-center gap-3">
+							<span class="min-w-0 flex-1">
+								<span class="font-semibold">{nameOf(t.to)}</span>
+								<span class="tabular-nums">{money(t.cents)}</span>
+							</span>
+							{#if paying !== t.to}
+								<button
+									type="button"
+									class="min-h-11 pill bg-accent px-4 text-sm font-semibold text-on-accent"
+									onclick={() => startPayBack(t.to, t.cents)}
+								>
+									Pay back
+								</button>
+							{/if}
+						</div>
+						{#if paying === t.to && tab === 'settings'}
+							{@render payBackForm(nameOf(t.to))}
+						{/if}
+					</li>
+				{/each}
+			{/if}
+			{#each pot.payBacks as e (e.id)}
+				<li
+					class="flex min-h-12 items-center gap-3 border-b border-line text-sm text-muted last:border-0"
+					transition:slide={fold()}
+				>
+					<span class="min-w-0 flex-1">
+						<span class="text-base font-semibold text-text">{money(e.amount_cents)}</span>
+						to {nameOf(paymentTo(e))} · waiting for {nameOf(paymentTo(e))}
+					</span>
+					<button
+						type="button"
+						class={[ui.link, 'text-sm text-muted']}
+						disabled={busy}
+						onclick={() => cancelPayBack(e)}
+					>
+						Cancel
+					</button>
+				</li>
+			{/each}
+		</ul>
+	</div>
+{/snippet}
 
 <div class="flex flex-col gap-6 border-t border-line pt-6">
 	{#if error}<p class={ui.error} role="alert">{error}</p>{/if}
@@ -414,7 +517,11 @@
 												? `−${money(-member.credit_cents)}`
 												: money(member.credit_cents)}
 										</span>
-										{#if member.credit_cents > 0 && paying !== member.participant_id}
+										{#if waitingFor(member.participant_id)}
+											<span class="text-sm text-muted">
+												{money(waitingFor(member.participant_id)?.amount_cents ?? 0)} on its way
+											</span>
+										{:else if member.credit_cents > 0 && paying !== member.participant_id}
 											<button
 												type="button"
 												class={[ui.link, 'text-sm']}
@@ -424,39 +531,15 @@
 											</button>
 										{/if}
 									</div>
-									{#if paying === member.participant_id}
-										<form class="flex items-center gap-2 pb-2" onsubmit={payBack}>
-											<label class="flex-1">
-												<span class="sr-only">Amount paid back to {member.display_name}</span>
-												<input
-													class={ui.input}
-													name="payback"
-													inputmode="decimal"
-													bind:value={payAmount}
-												/>
-											</label>
-											<button
-												type="button"
-												class="min-h-13 squircle border border-line px-3 text-sm font-semibold"
-												onclick={() => (paying = null)}
-											>
-												Cancel
-											</button>
-											<button
-												type="submit"
-												class="min-h-13 squircle bg-accent px-4 text-sm font-semibold text-on-accent"
-												disabled={busy}
-											>
-												Paid
-											</button>
-										</form>
+									{#if paying === member.participant_id && tab === 'balances'}
+										{@render payBackForm(member.display_name)}
 									{/if}
 								</li>
 							{/each}
 						</ul>
 						<p class="text-sm text-muted">
 							Negative means they owe the pot. "Pay back" records money you gave someone from the
-							pot.
+							pot: it counts once they confirm it arrived.
 						</p>
 					</section>
 				{/if}
@@ -563,6 +646,9 @@
 								<ul class="flex list-disc flex-col gap-1 pl-5 text-sm text-muted">
 									{#each retireBlockers as reason (reason)}<li>{reason}</li>{/each}
 								</ul>
+								{#if givingBack || pot.payBacks.length > 0}
+									{@render giveBackList()}
+								{/if}
 							{:else if retiring}
 								<div
 									class="flex flex-col gap-3 squircle-box bg-surface2 p-4"

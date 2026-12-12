@@ -584,6 +584,7 @@ export type Database = {
 				};
 				Returns: string;
 			};
+			cancel_pay_back: { Args: { p_entry: string }; Returns: undefined };
 			cancel_payment: { Args: { p_entry: string }; Returns: undefined };
 			cancel_top_up: { Args: { p_entry: string }; Returns: undefined };
 			claim_ownership: { Args: Record<PropertyKey, never>; Returns: undefined };

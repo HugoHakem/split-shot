@@ -141,8 +141,9 @@
 			</p>
 			<p>
 				The person who <strong>runs the pot</strong> confirms top-ups (with the amount that actually arrived),
-				buys supplies with pot money and pays people back. They can hand the pot to someone else, or retire
-				it once it's empty.
+				buys supplies with pot money and pays people back (a pay-back counts once whoever receives it
+				confirms it arrived). They can hand the pot to someone else, or retire it once it's empty: the
+				app shows whom to give the leftover money to.
 			</p>
 			<p>
 				<strong>No pot?</strong> A group can also pay each other back, like Splitwise: whoever buys a

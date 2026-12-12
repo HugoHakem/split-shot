@@ -2,7 +2,7 @@
 -- receiving it confirms is settled. Starting a pot, and retiring it once empty.
 
 begin;
-select plan(28);
+select plan(37);
 
 create temp table ids (name text primary key, id uuid);
 grant all on ids to authenticated;
@@ -103,7 +103,32 @@ select public.decide_top_up((select id from ids where name = 'top_up'), true, 40
 select is((select amount_cents from public.entries where id = (select id from ids where name = 'top_up')), 400,
   'a top-up is confirmed at the amount that arrived');
 select throws_ok($$ select public.retire_pot() $$, '22023', null, 'not while it holds money');
-select public.pay_back_member((select id from ids where name = 'alice_p'), 400);
+-- Giving the money back: it waits until Alice confirms it, with what arrived.
+insert into ids select 'back', public.pay_back_member((select id from ids where name = 'alice_p'), 400);
+select is((select status from public.entries where id = (select id from ids where name = 'back')), 'pending',
+  'a pay-back waits for whoever it is for');
+select is((select cash_cents from public.get_pot_status()), 400::bigint, 'and the pot still holds it meanwhile');
+select throws_ok($$ select public.pay_back_member((select id from ids where name = 'alice_p'), 100) $$,
+  '22023', null, 'one pay-back waiting per member');
+select throws_ok($$ select public.retire_pot() $$, '22023', null, 'not while a pay-back waits');
+select throws_ok($$ select public.decide_payment((select id from ids where name = 'back'), 400) $$,
+  'P0002', null, 'the keeper cannot confirm it for her');
+select public.cancel_pay_back((select id from ids where name = 'back'));
+insert into ids select 'back2', public.pay_back_member((select id from ids where name = 'alice_p'), 400);
+select tests.login((select id from ids where name = 'alice'));
+select throws_ok($$ select public.cancel_pay_back((select id from ids where name = 'back2')) $$,
+  '42501', null, 'only the keeper cancels a pay-back');
+select public.decide_payment((select id from ids where name = 'back2'));
+select is((select status from public.entries where id = (select id from ids where name = 'back2')), 'rejected',
+  'she can say it never came');
+select tests.login((select id from ids where name = 'bob'));
+insert into ids select 'back3', public.pay_back_member((select id from ids where name = 'alice_p'), 400);
+select tests.login((select id from ids where name = 'alice'));
+select throws_ok($$ select public.decide_payment((select id from ids where name = 'back3'), 500) $$,
+  '22023', null, 'a pay-back counts at most what was sent');
+select public.decide_payment((select id from ids where name = 'back3'), 400);
+select tests.login((select id from ids where name = 'bob'));
+select is((select cash_cents from public.get_pot_status()), 0::bigint, 'once confirmed, the pot is empty');
 select lives_ok($$ select public.retire_pot() $$, 'once empty, the keeper retires it');
 select results_eq($$ select has_pot, treasurer_id is null from public.groups $$,
   $$ values (false, true) $$, 'and members pay each other back again');

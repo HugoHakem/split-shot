@@ -8,7 +8,7 @@
 	import { coffee } from '#lib/coffee.svelte.js';
 	import { errorMessage, formatMoney, parseMoney, paypalLink } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
-	import { pot } from '#lib/pot.svelte.js';
+	import { pot, type Entry } from '#lib/pot.svelte.js';
 	import { supabase } from '#lib/supabase.js';
 	import { ui } from '#lib/ui.js';
 
@@ -73,6 +73,37 @@
 		else await refresh();
 	}
 
+	// ── Pay-backs from the pot, to confirm once the money has arrived ──
+	const nameOf = (id: string) =>
+		group.participants.find((p) => p.id === id)?.display_name ?? 'The keeper';
+	let adjusting = $state<string | null>(null);
+	let received = $state('');
+
+	async function decide(e: Entry, cents?: number) {
+		error = null;
+		busy = true;
+		const { error: rpcError } = await supabase.rpc('decide_payment', {
+			p_entry: e.id,
+			p_received_cents: cents
+		});
+		busy = false;
+		if (rpcError) {
+			error = errorMessage(rpcError);
+			return false;
+		}
+		await refresh();
+		return true;
+	}
+
+	async function confirmDifferent(e: Entry) {
+		const cents = parseMoney(received);
+		if (!cents) {
+			error = 'Enter the amount that arrived, for example 4.00.';
+			return;
+		}
+		if (await decide(e, cents)) adjusting = null;
+	}
+
 	const when = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
 	const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 	const fold = () => ({ duration: still() ? 0 : 220 });
@@ -122,6 +153,84 @@
 				{/if}
 			</p>
 		</section>
+
+		{#if pot.payBacksToMe.length > 0}
+			<!-- Pay-backs to you: they count once you say the money arrived -->
+			<section class="flex flex-col gap-2" aria-labelledby="payback" transition:slide={fold()}>
+				<h2 id="payback" class={ui.label}>Paid back to you</h2>
+				<p class="text-sm text-muted">Confirm once the money has arrived.</p>
+				<ul class="flex flex-col">
+					{#each pot.payBacksToMe as e (e.id)}
+						<li class="flex flex-col border-b border-line last:border-0" transition:slide={fold()}>
+							<div class="flex min-h-16 items-center gap-3">
+								<span class="min-w-0 flex-1">
+									<span class="block truncate font-semibold">
+										{e.created_by === group.me?.id ? 'You' : nameOf(e.created_by)}, from the pot
+									</span>
+									<span class="text-sm text-muted">
+										{money(e.amount_cents)} · {when.format(new Date(e.created_at))}
+									</span>
+								</span>
+								<button
+									type="button"
+									class="min-h-11 pill border border-line px-3 text-sm font-semibold text-muted"
+									disabled={busy}
+									onclick={() => decide(e)}
+								>
+									Not received
+								</button>
+								<button
+									type="button"
+									class="min-h-11 pill bg-accent px-4 text-sm font-semibold text-on-accent"
+									disabled={busy}
+									onclick={() => decide(e, e.amount_cents)}
+								>
+									Confirm
+								</button>
+							</div>
+							{#if adjusting === e.id}
+								<form
+									class="flex items-center gap-2 pb-2"
+									onsubmit={(ev) => {
+										ev.preventDefault();
+										void confirmDifferent(e);
+									}}
+									transition:slide={fold()}
+								>
+									<label class="flex-1">
+										<span class="sr-only">Amount that arrived</span>
+										<input
+											class={ui.input}
+											name="received"
+											inputmode="decimal"
+											bind:value={received}
+										/>
+									</label>
+									<button
+										type="submit"
+										class="min-h-13 squircle bg-accent px-4 text-sm font-semibold text-on-accent"
+										disabled={busy}
+									>
+										Confirm
+									</button>
+								</form>
+							{:else}
+								<button
+									type="button"
+									class={[ui.link, 'self-start pb-2 text-sm text-muted']}
+									onclick={() => {
+										adjusting = e.id;
+										received = (e.amount_cents / 100).toFixed(2);
+									}}
+								>
+									Received a different amount
+								</button>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
 
 		<div class={ui.rule}></div>
 

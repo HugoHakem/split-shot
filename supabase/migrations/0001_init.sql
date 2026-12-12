@@ -114,7 +114,8 @@ create table internal.last_seen (
 --   supply  the purchase of a bag of beans or of milk (paid by the pot or a
 --           member); split by units when it is finished
 --   top_up  a member puts money in the pot (pending until the treasurer confirms)
---   refund  the pot pays a member back
+--   refund  the pot pays a member back; pending until they confirm it, with
+--           the amount that arrived (at once for someone who has left)
 --   payment a member pays another back directly (groups without a pot); pending
 --           until the one receiving it confirms, with the amount that arrived
 create table public.entries (
@@ -1150,32 +1151,70 @@ begin
 end;
 $$;
 
--- The treasurer pays a member back from the pot (e.g. leftover credit, or a bag
--- the member bought themselves).
+-- The keeper pays a member back from the pot (leftover credit, a bag the member
+-- bought themselves, or emptying the pot to retire it). Like a payment, it
+-- waits until the member confirms it, with the amount that arrived; one who
+-- has left can't, so theirs counts at once. Never more than the pot holds,
+-- less what is already on its way: a keeper who fronts money tops the pot up
+-- first, so the ledger says who did.
 create function public.pay_back_member(p_participant uuid, p_amount_cents integer, p_note text default null)
 returns uuid
 language plpgsql security definer set search_path = ''
 as $$
 declare
   v_me public.participants := internal.me();
+  v_member public.participants;
   v_entry uuid;
+  v_now boolean;
+  v_waiting bigint;
 begin
   perform internal.assert_treasurer(v_me);
   if p_amount_cents is null or p_amount_cents <= 0 or p_amount_cents > 100000 then
     raise exception 'Amounts must be between 0.01 and 1000.' using errcode = '22023';
   end if;
-  if not exists (select 1 from public.participants
-                 where id = p_participant and group_id = v_me.group_id and kind = 'member') then
+  select * into v_member from public.participants
+  where id = p_participant and group_id = v_me.group_id and kind = 'member';
+  if v_member.id is null then
     raise exception 'Member not found.' using errcode = 'P0002';
   end if;
-  insert into public.entries (group_id, kind, paid_by, amount_cents, note, created_by, decided_by, decided_at)
-  values (v_me.group_id, 'refund', internal.pot_of(v_me.group_id), p_amount_cents,
-          nullif(btrim(p_note), ''), v_me.id, v_me.id, now())
+  if exists (select 1 from public.entries e join public.entry_shares s on s.entry_id = e.id
+             where e.group_id = v_me.group_id and e.kind = 'refund' and e.status = 'pending'
+               and s.participant_id = p_participant) then
+    raise exception 'A pay-back to them is already waiting: wait for them, or cancel it.' using errcode = '22023';
+  end if;
+  select coalesce(sum(amount_cents), 0) into v_waiting from public.entries
+  where group_id = v_me.group_id and kind = 'refund' and status = 'pending';
+  if p_amount_cents > internal.pot_cash(v_me.group_id) - v_waiting then
+    raise exception 'The pot doesn''t hold that much: to pay more, top it up yourself first.' using errcode = '22023';
+  end if;
+  v_now := v_member.left_at is not null;
+  insert into public.entries (group_id, kind, paid_by, amount_cents, note, status, created_by, decided_by, decided_at)
+  values (v_me.group_id, 'refund', internal.pot_of(v_me.group_id), p_amount_cents, nullif(btrim(p_note), ''),
+          case when v_now then 'confirmed' else 'pending' end, v_me.id,
+          case when v_now then v_me.id end, case when v_now then now() end)
   returning id into v_entry;
   insert into public.entry_shares (entry_id, participant_id, shares) values (v_entry, p_participant, 1);
   perform internal.audit(v_me.group_id, v_me.id, 'pot.pay_back', v_entry,
     jsonb_build_object('cents', p_amount_cents, 'participant', p_participant));
   return v_entry;
+end;
+$$;
+
+-- The keeper withdraws a pay-back while it is still waiting.
+create function public.cancel_pay_back(p_entry uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+begin
+  perform internal.assert_treasurer(v_me);
+  update public.entries set status = 'rejected', decided_by = v_me.id, decided_at = now()
+  where id = p_entry and group_id = v_me.group_id and kind = 'refund' and status = 'pending';
+  if not found then
+    raise exception 'No waiting pay-back to cancel.' using errcode = 'P0002';
+  end if;
+  perform internal.audit(v_me.group_id, v_me.id, 'pot.pay_back_cancel', p_entry);
 end;
 $$;
 
@@ -1245,6 +1284,10 @@ declare
   v_pot uuid := internal.pot_of(v_me.group_id);
 begin
   perform internal.assert_treasurer(v_me);
+  if exists (select 1 from public.entries
+             where group_id = v_me.group_id and kind = 'refund' and status = 'pending') then
+    raise exception 'Pay-backs are waiting: wait for them to be confirmed, or cancel them.' using errcode = '22023';
+  end if;
   if internal.pot_cash(v_me.group_id) <> 0 then
     raise exception 'The pot still holds money: spend it on a bag, or pay it back first.' using errcode = '22023';
   end if;
@@ -1335,30 +1378,38 @@ begin
 end;
 $$;
 
--- Whoever a payment is for confirms it with the amount that arrived (only that
--- is settled, whatever the balances do meanwhile), or, without an amount, says
--- it never came.
+-- Whoever a payment (or a pay-back from the pot) is for confirms it with the
+-- amount that arrived (only that is settled, whatever the balances do
+-- meanwhile), or, without an amount, says it never came.
 create function public.decide_payment(p_entry uuid, p_received_cents integer default null)
 returns void
 language plpgsql security definer set search_path = ''
 as $$
 declare
   v_me public.participants := internal.me();
+  v_kind text;
 begin
   if p_received_cents is not null and (p_received_cents <= 0 or p_received_cents > 100000) then
     raise exception 'Amounts must be between 0.01 and 1000.' using errcode = '22023';
+  end if;
+  if p_received_cents > (select amount_cents from public.entries
+                         where id = p_entry and kind = 'refund' and status = 'pending') then
+    raise exception 'A pay-back counts at most what was sent from the pot.' using errcode = '22023';
   end if;
   update public.entries e
   set status = case when p_received_cents is null then 'rejected' else 'confirmed' end,
       amount_cents = coalesce(p_received_cents, e.amount_cents),
       decided_by = v_me.id, decided_at = now()
-  where e.id = p_entry and e.group_id = v_me.group_id and e.kind = 'payment' and e.status = 'pending'
-    and exists (select 1 from public.entry_shares s where s.entry_id = e.id and s.participant_id = v_me.id);
-  if not found then
+  where e.id = p_entry and e.group_id = v_me.group_id and e.kind in ('payment', 'refund')
+    and e.status = 'pending'
+    and exists (select 1 from public.entry_shares s where s.entry_id = e.id and s.participant_id = v_me.id)
+  returning e.kind into v_kind;
+  if v_kind is null then
     raise exception 'No waiting payment to you found.' using errcode = 'P0002';
   end if;
   perform internal.audit(v_me.group_id, v_me.id,
-    case when p_received_cents is null then 'payment.reject' else 'payment.confirm' end, p_entry,
+    case when v_kind = 'refund' then 'pot.pay_back_' else 'payment.' end
+      || case when p_received_cents is null then 'reject' else 'confirm' end, p_entry,
     jsonb_build_object('cents', p_received_cents));
 end;
 $$;

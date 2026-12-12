@@ -5,7 +5,7 @@
 -- Bag: £18.50, 250 g, 8 g per single shot → 31 expected units → ~59.68p per unit.
 
 begin;
-select plan(25);
+select plan(27);
 
 create temp table ids (name text primary key, id uuid);
 grant all on ids to authenticated;
@@ -94,10 +94,17 @@ select is((select sum(balance_cents) from public.get_balances()), 0::numeric, 't
 select is((select sum(consumed_cents) from public.get_balances() where kind = 'member'), 1850::numeric,
   'members consumed exactly the bag price');
 
--- The pot pays Carol back her leftover credit.
+-- Carol is owed £8.81 but the pot holds £1.50: it never pays out more than it holds.
+select throws_ok($$ select public.pay_back_member((select id from ids where name = 'carol_p'), 881) $$,
+  '22023', null, 'the pot cannot go below zero');
+-- Alice fronts the rest as her own top-up, then the pot pays Carol (at once: she has left).
+insert into ids select 'alice_top_up', public.request_top_up(731);
+select public.decide_top_up((select id from ids where name = 'alice_top_up'), true);
 insert into ids select 'refund', public.pay_back_member((select id from ids where name = 'carol_p'), 881, 'Leaving credit');
 select is((select balance_cents from public.get_balances() where display_name = 'Carol'), 0::bigint, 'Carol is settled');
-select is((select cash_cents from public.get_pot_status()), -731::bigint, 'the pot is now £7.31 short');
+select is((select cash_cents from public.get_pot_status()), 0::bigint, 'the pot is empty, not short');
+select is((select balance_cents from public.get_balances() where display_name = 'Alice'), 385::bigint,
+  'Alice is owed what she fronted, less what she drank');
 
 -- A mistaken refund can be reversed.
 select lives_ok($$ select public.reverse_entry((select id from ids where name = 'refund'), 'wrong amount') $$, 'refund reversed');

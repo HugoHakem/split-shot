@@ -37,6 +37,36 @@ class PotState {
 		return this.pending.filter((e) => e.paid_by === group.me?.id);
 	}
 
+	/** Pay-backs from the pot, waiting for whoever they're for to confirm. */
+	get payBacks(): Entry[] {
+		return this.payments.filter((e) => e.kind === 'refund' && e.status === 'pending');
+	}
+
+	get payBacksToMe(): Entry[] {
+		return this.payBacks.filter((e) => paymentTo(e) === group.me?.id);
+	}
+
+	/**
+	 * The pay-backs that empty the pot, to retire it: the fewest payments that
+	 * square everyone on finished bags, keeping only the pot's own (it pays out
+	 * exactly what it holds; whoever owes then settles up with the others).
+	 * Pay-backs waiting count as on their way. Only meaningful once no bag
+	 * bought from the pot is open (that one's cost isn't shared out yet).
+	 */
+	get giveBack(): Transfer[] {
+		const potId = this.balances.find((b) => b.kind === 'pot')?.participant_id;
+		if (!potId) return [];
+		const cents: Record<string, number> = {};
+		for (const b of this.balances) cents[b.participant_id] = Number(b.settled_cents);
+		for (const e of this.payBacks) {
+			cents[potId] += e.amount_cents;
+			cents[paymentTo(e)] = (cents[paymentTo(e)] ?? 0) - e.amount_cents;
+		}
+		return settle(Object.entries(cents).map(([id, c]) => ({ id, cents: c }))).filter(
+			(t) => t.from === potId
+		);
+	}
+
 	// ── Without a pot ──
 
 	/** Payments waiting for whoever they're for to confirm. */
