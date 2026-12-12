@@ -46,19 +46,25 @@
 		</a>
 	</header>
 
-	<Wordmark intro class="mt-8 w-[300px] max-w-full self-center" />
+	<!-- The wordmark and its words, centred in the space between the header and
+	     the buttons: the wordmark leads, the headline backs it up. -->
+	<div class="flex flex-1 flex-col items-center justify-center py-[min(2rem,2dvh)] text-center">
+		<Wordmark intro class="w-[min(290px,34dvh)] max-w-full" />
 
-	<div class="after-intro mt-10 flex flex-col gap-3.5">
-		<h1 class="font-display text-5xl leading-[0.98] font-bold tracking-[-0.04em]">
-			Shared coffee, fairly split.
-		</h1>
-		<p class="leading-relaxed text-muted">
-			Tap the cup for every shot. Top up the pot now and then. When a bag runs out, everyone pays
-			for what they drank.
-		</p>
+		<div class="after-intro mt-[min(3rem,4dvh)] flex flex-col items-center gap-3">
+			<h1
+				class="font-display text-[clamp(28px,4.5dvh,34px)] leading-[1.02] font-bold tracking-[-0.035em]"
+			>
+				Shared coffee,<br />fairly split.
+			</h1>
+			<p class="max-w-[30ch] leading-relaxed text-muted">
+				Tap the cup for every shot. Top up the pot now and then. When a bag runs out, everyone pays
+				for what they drank.
+			</p>
+		</div>
 	</div>
 
-	<div class="after-intro buttons mt-auto flex flex-col gap-2.5 pt-8">
+	<div class="after-intro buttons flex flex-col gap-2.5">
 		<a href={resolve('/start')} class={ui.primary}>Start a group</a>
 		<a href={resolve('/join')} class={ui.secondary}>I have an invite</a>
 		<p class="text-center text-sm text-muted">

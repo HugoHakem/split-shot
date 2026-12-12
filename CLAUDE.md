@@ -47,7 +47,9 @@ src/
     start/               # create a group
     join/ join/[code]/   # paste an invite / invite link
     signin/              # email + 6-digit code, for returning members
-scripts/                 # wordmark-intro.js (draws the opening's machines, builds the morph; rerun after editing)
+    dev/opening/         # dev server only: the landing opening with a timeline slider
+scripts/                 # wordmark-intro.js: reads design/opening/, writes src/lib/wordmark-intro.ts and design/opening/frames/
+design/opening/          # the opening's drawings (front.svg, side.svg: edit these) and generated key frames
 static/                  # icon.svg (app icon source), favicon.svg (rounded tile), PNG + maskable icons, _redirects
 docs/assets/             # wordmark-dark.svg / wordmark-light.svg for the README (generated from Wordmark.svelte)
 supabase/                # 0001_init.sql, pgTAP tests, email templates, config.jsonc

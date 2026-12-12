@@ -1,93 +1,51 @@
 /**
- * Builds the shapes of the landing page's opening (src/lib/wordmark-intro.ts).
+ * Builds the landing page's opening from the drawings in design/opening/.
  *
  *   node scripts/wordmark-intro.js
  *
- * The drawings below are first versions, meant to be replaced:
- * - FRONT: the espresso machine seen from the front (body, gauges, group head,
- *   portafilter, legs, drip tray), in three layers: the body, the cut-outs
- *   (painted in the page colour) and the gauge needles (accent).
- * - PH_FROM, L_FROM: the plain side-view machine that bends into the letters
- *   P-H and L at the impact. Together with the wordmark's own I and spout bar
- *   they form the machine seen from the side.
- * Paths use the wordmark's viewBox (120 361 1013 606). Any absolute or
- * relative M L H V C S Q T Z commands work; arcs (A) don't, so convert them
- * first (Inkscape: Path → Object to Path).
+ * Reads:
+ * - design/opening/front.svg: the machine seen from the front (paths
+ *   front-body, front-cuts, front-needles).
+ * - design/opening/side.svg: the plain machine seen from the side (side-body
+ *   bends into P-H, side-top into L).
+ * - the letters P-H and L, from src/lib/components/Wordmark.svelte.
+ * Writes:
+ * - src/lib/wordmark-intro.ts: the shapes Wordmark.svelte plays.
+ * - design/opening/frames/*.svg: key frames of the opening, to review the
+ *   sequence as still images (the timing lives in Wordmark.svelte; the dev
+ *   server's /dev/opening page plays it with a timeline slider).
  *
  * The morph needs the same number of points at both ends: each shape is traced
  * at evenly spaced points, given the same winding as its letter and turned so
  * that matching points sit close together, which keeps it from twisting.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const POINTS = 320;
+const root = new URL('../', import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), 'utf8');
+const write = (path, text) => writeFileSync(new URL(path, root), text);
 
 // --- The drawings ---------------------------------------------------------
 
-/** A rounded rectangle as a path, with Bézier corners (no arcs). */
-function rect(x, y, w, h, r) {
-	const k = r * 0.5523;
-	return [
-		`M ${x + r} ${y}`,
-		`L ${x + w - r} ${y}`,
-		`C ${x + w - r + k} ${y} ${x + w} ${y + r - k} ${x + w} ${y + r}`,
-		`L ${x + w} ${y + h - r}`,
-		`C ${x + w} ${y + h - r + k} ${x + w - r + k} ${y + h} ${x + w - r} ${y + h}`,
-		`L ${x + r} ${y + h}`,
-		`C ${x + r - k} ${y + h} ${x} ${y + h - r + k} ${x} ${y + h - r}`,
-		`L ${x} ${y + r}`,
-		`C ${x} ${y + r - k} ${x + r - k} ${y} ${x + r} ${y}`,
-		'Z'
-	].join(' ');
+/** The `d` of the path with this id; refuses transforms, which would be lost. */
+function pathById(file, id) {
+	const svg = read(file);
+	const tag = svg.match(new RegExp(`<path\\b[^>]*\\bid="${id}"[^>]*>`))?.[0];
+	if (!tag) throw new Error(`${file}: no <path id="${id}">`);
+	if (/\btransform=/.test(tag)) {
+		throw new Error(`${file}: #${id} has a transform; apply it to the path first`);
+	}
+	const d = tag.match(/\sd="([^"]+)"/)?.[1];
+	if (!d) throw new Error(`${file}: #${id} has no d attribute`);
+	return d.replace(/\s+/g, ' ').trim();
 }
 
-function circle(cx, cy, r) {
-	return rect(cx - r, cy - r, 2 * r, 2 * r, r);
-}
-
-/** A thin needle from a gauge's centre, at `deg` (0 = pointing up). */
-function needle(cx, cy, length, deg) {
-	const a = (deg * Math.PI) / 180;
-	const [dx, dy] = [Math.sin(a), -Math.cos(a)];
-	const [nx, ny] = [-dy * 4, dx * 4];
-	const tip = [cx + dx * length, cy + dy * length];
-	return `M ${cx + nx} ${cy + ny} L ${tip[0]} ${tip[1]} L ${cx - nx} ${cy - ny} Z`;
-}
-
-// Front view, centred on the machine's middle (x 617).
-const FRONT_BODY = [
-	rect(432, 372, 370, 270, 46), // body
-	rect(552, 626, 130, 62, 18), // group head
-	rect(522, 680, 190, 32, 16), // portafilter, seen end-on
-	rect(585, 704, 18, 32, 6), // spouts
-	rect(631, 704, 18, 32, 6),
-	rect(432, 600, 58, 320, 22), // legs
-	rect(744, 600, 58, 320, 22),
-	rect(408, 898, 418, 54, 24) // drip tray
-].join(' ');
-const FRONT_CUTS = [
-	circle(547, 476, 42), // gauges
-	circle(687, 476, 42),
-	rect(497, 566, 240, 20, 10), // light strip
-	rect(456, 919, 322, 14, 7) // drip tray grille
-].join(' ');
-const FRONT_NEEDLES = [
-	circle(547, 476, 9),
-	needle(547, 476, 32, -50),
-	circle(687, 476, 9),
-	needle(687, 476, 32, 35)
-].join(' ');
-
-// Side view: a tall body standing on its foot (becomes P-H) and the top
-// housing reaching over the cup (becomes L). The wordmark's I and spout bar
-// are the head and portafilter. The P's counter starts as a dot.
-const PH_FROM = [
-	'M 410 369 L 552 369 C 567 369 580 382 580 397 L 580 905 L 618 905',
-	'C 633 905 646 918 646 933 L 646 940 C 646 949 639 956 630 956',
-	'L 398 956 C 389 956 382 949 382 940 L 382 397 C 382 382 395 369 410 369 Z',
-	circle(490, 471, 0.6)
-].join(' ');
-const L_FROM = rect(572, 369, 206, 223, 24);
+const FRONT_BODY = pathById('design/opening/front.svg', 'front-body');
+const FRONT_CUTS = pathById('design/opening/front.svg', 'front-cuts');
+const FRONT_NEEDLES = pathById('design/opening/front.svg', 'front-needles');
+const PH_FROM = pathById('design/opening/side.svg', 'side-body');
+const L_FROM = pathById('design/opening/side.svg', 'side-top');
 
 // --- Paths to points ------------------------------------------------------
 
@@ -249,24 +207,27 @@ function morph(fromD, toD) {
 	return { from: polygon(fromPts), to: polygon(toPts) };
 }
 
-// --- The letters, from the wordmark ---------------------------------------
+// --- The wordmark ---------------------------------------------------------
 
-const wordmark = readFileSync(
-	new URL('../src/lib/components/Wordmark.svelte', import.meta.url),
-	'utf8'
-);
-const letter = (cls) => {
-	const match = wordmark.match(new RegExp(`class="ink settle ${cls}"[^>]*?d="([^"]+)"`));
-	if (!match) throw new Error(`No path with class "ink settle ${cls}" in Wordmark.svelte`);
+const wordmark = read('src/lib/components/Wordmark.svelte');
+/** The `d` of the wordmark path with exactly this class list. */
+const piece = (cls) => {
+	const match = wordmark.match(new RegExp(`class="${cls}"[^>]*?d="([^"]+)"`));
+	if (!match) throw new Error(`No path with class "${cls}" in Wordmark.svelte`);
 	return match[1];
 };
+const MACHINE = wordmark.match(/const MACHINE =\s*'([^']+)'/)?.[1];
+if (!MACHINE) throw new Error('No MACHINE path in Wordmark.svelte');
 
-const ph = morph(PH_FROM, letter('ph'));
-const l = morph(L_FROM, letter('l'));
+const ph = morph(PH_FROM, piece('ink settle ph'));
+const l = morph(L_FROM, piece('ink settle l'));
 
-const out = `// Generated by scripts/wordmark-intro.js: edit the drawings there and rerun.
-// The landing page's opening (Wordmark.svelte): the machine from the front,
-// and the side-view machine's body and top bending into the letters.
+write(
+	'src/lib/wordmark-intro.ts',
+	`// Generated by scripts/wordmark-intro.js from design/opening/: edit the
+// drawings there and rerun. The landing page's opening (Wordmark.svelte): the
+// machine from the front, and the side-view machine's body and top bending
+// into the letters.
 
 export const FRONT_BODY = '${FRONT_BODY}';
 export const FRONT_CUTS = '${FRONT_CUTS}';
@@ -276,6 +237,111 @@ export const PH_FROM = '${ph.from}';
 export const PH_TO = '${ph.to}';
 export const L_FROM = '${l.from}';
 export const L_TO = '${l.to}';
-`;
-writeFileSync(new URL('../src/lib/wordmark-intro.ts', import.meta.url), out);
+`
+);
 console.log('Wrote src/lib/wordmark-intro.ts');
+
+// --- Key frames -----------------------------------------------------------
+// Still images of the main poses, dark theme. Approximate: the exact timing
+// and easing are in Wordmark.svelte.
+
+const INK = '#F6E7D2';
+const CREMA = '#E9B97A';
+const PAGE = '#17100C';
+
+/** The morph at `t` (0 to 1), by moving each traced point along its way. */
+function between(from, to, t) {
+	const nums = (s) => s.match(/-?\d*\.?\d+/g).map(Number);
+	const [a, b] = [nums(from), nums(to)];
+	let k = 0;
+	return from.replace(/-?\d*\.?\d+/g, () => {
+		const v = a[k] + (b[k] - a[k]) * t;
+		k++;
+		return v.toFixed(1);
+	});
+}
+
+const path = (d, fill, extra = '') => `<path fill="${fill}" fill-rule="evenodd" ${extra}d="${d}"/>`;
+const front = (scaleX = 1) =>
+	`<g transform="translate(617 0) scale(${scaleX} 1) translate(-617 0)">${path(FRONT_BODY, INK)}${path(FRONT_CUTS, PAGE)}${path(FRONT_NEEDLES, CREMA)}</g>`;
+const side = (phD, lD, scaleX = 1) =>
+	`<g transform="translate(617 0) scale(${scaleX} 1) translate(-617 0)">${path(phD, INK)}${path(lD, INK)}${path(MACHINE, INK)}</g>`;
+const cup = path(piece('ink cup'), INK);
+const streams = (clip = '') =>
+	path(piece('crema stream'), CREMA, clip) + path(piece('crema stream right'), CREMA, clip);
+const coffee = path(piece('crema coffee'), CREMA);
+/** S or T, popping on its base: scaled, tilted, faded. */
+const popped = (cls, base, scale, tilt, opacity = 1) =>
+	`<g opacity="${opacity}" transform="translate(${base[0]} ${base[1]}) rotate(${tilt}) scale(${scale}) translate(${-base[0]} ${-base[1]})">${path(piece(cls), INK)}</g>`;
+const S_BASE = [246, 951];
+const T_BASE = [997, 952];
+const DROPS = [
+	[11, -160, -170],
+	[8, -80, -240],
+	[12, 15, -265],
+	[7, 95, -225],
+	[10, 175, -150]
+];
+const drops = (t) =>
+	DROPS.map(
+		([r, dx, dy]) =>
+			`<circle fill="${CREMA}" cx="${742 + dx * t}" cy="${858 + dy * Math.min(1, t * 1.4)}" r="${r}"/>`
+	).join('');
+const letters =
+	path(piece('ink settle ph'), INK) + path(piece('ink settle l'), INK) + path(MACHINE, INK);
+
+const FRAMES = [
+	['01-front', 'the machine, from the front', front()],
+	['02-turning', 'turning to the side (front view narrowing)', front(0.35)],
+	['03-side', 'the plain machine, from the side', side(PH_FROM, L_FROM)],
+	['04-cup', 'the cup appears', side(PH_FROM, L_FROM) + cup],
+	['05-pour', 'the streams pour', side(PH_FROM, L_FROM) + cup + streams('clip-path="url(#half)" ')],
+	[
+		'06-impact',
+		'impact: the machine bends, drops jump, S and T appear',
+		side(between(ph.from, ph.to, 0.5), between(l.from, l.to, 0.5)) +
+			cup +
+			streams() +
+			coffee +
+			drops(0.5) +
+			popped('ink pop s', S_BASE, 0.6, -10, 0.6) +
+			popped('ink pop t', T_BASE, 0.6, 10, 0.6)
+	],
+	[
+		'07-pop',
+		'S and T overshoot, tilted',
+		letters +
+			cup +
+			streams() +
+			coffee +
+			popped('ink pop s', S_BASE, 1.06, -10) +
+			popped('ink pop t', T_BASE, 1.06, 10)
+	],
+	[
+		'08-final',
+		'the wordmark',
+		letters +
+			cup +
+			streams() +
+			coffee +
+			path(piece('ink pop s'), INK) +
+			path(piece('ink pop t'), INK)
+	]
+];
+
+mkdirSync(new URL('design/opening/frames/', root), { recursive: true });
+for (const [name, caption, body] of FRAMES) {
+	write(
+		`design/opening/frames/${name}.svg`,
+		`<?xml version="1.0" encoding="UTF-8"?>
+<!-- Generated by scripts/wordmark-intro.js: ${caption}. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 300 1173 700" width="1173" height="700">
+<title>${name}: ${caption}</title>
+<defs><clipPath id="half"><rect x="0" y="0" width="2000" height="760"/></clipPath></defs>
+<rect x="40" y="300" width="1173" height="700" fill="${PAGE}"/>
+${body}
+</svg>
+`
+	);
+}
+console.log(`Wrote ${FRAMES.length} frames to design/opening/frames/`);
