@@ -1,0 +1,235 @@
+---
+/**
+ * The home page's app tour: a few words on the left, and on the right one
+ * phone that shows a single screen at a time (the recorded tour, then three
+ * stills). Swipe or scroll it sideways, or pick a screen from the bar below.
+ * The files come from `pnpm media` (e2e/tour.media.ts).
+ */
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const media = (file: string) => `${base}media/${file}`;
+
+const slides = [
+	{ id: 'tour', label: 'Tour', title: 'Tap the cup', text: 'One tap for each coffee, a single or a double. Milk is its own tap, with latte art.' },
+	{ id: 'shelf', label: 'Shelf', title: 'The shelf', text: 'Each bag of beans or milk is split by what people actually used. Rate it, add tasting notes.' },
+	{ id: 'pot', label: 'Pot', title: 'The pot', text: 'Top up by PayPal or however your group agrees; one person confirms. Balances come from the full history.' },
+	{ id: 'league', label: 'League', title: 'The League', text: 'A monthly top shot, playful awards and a trophy cabinet.' }
+];
+---
+
+<section class="tour not-content" aria-label="The app">
+	<ul class="tour-text">
+		{
+			slides.map((s, i) => (
+				<li>
+					<button type="button" data-slide={i} aria-pressed={i === 0 ? 'true' : 'false'}>
+						<strong>{s.title}</strong>
+						<span>{s.text}</span>
+					</button>
+				</li>
+			))
+		}
+	</ul>
+
+	<div class="tour-phone">
+		<div class="tour-track" tabindex="0" aria-label="Screens of the app; scroll sideways">
+			<div class="tour-slide">
+				<video
+					src={media('tour.mp4')}
+					poster={media('cup.webp')}
+					muted
+					loop
+					playsinline
+					preload="metadata"
+					aria-label="A tour of Split Shot: a double poured, milk added with latte art, then the shelf, the pot and the League"
+				/>
+			</div>
+			<div class="tour-slide">
+				<img src={media('shelf.webp')} alt="The shelf: the bag in use, its price per shot, ratings and tasting notes" loading="lazy" />
+			</div>
+			<div class="tour-slide">
+				<img src={media('pot.webp')} alt="The pot: your credit, and topping up with PayPal" loading="lazy" />
+			</div>
+			<div class="tour-slide">
+				<img src={media('league.webp')} alt="The League: this month's top shot, the ranking and the awards" loading="lazy" />
+			</div>
+		</div>
+		<div class="tour-bar">
+			{
+				slides.map((s, i) => (
+					<button type="button" data-slide={i} aria-pressed={i === 0 ? 'true' : 'false'}>
+						{s.label}
+					</button>
+				))
+			}
+		</div>
+	</div>
+</section>
+
+<script>
+	for (const tour of document.querySelectorAll<HTMLElement>('.tour')) {
+		const track = tour.querySelector<HTMLElement>('.tour-track');
+		const video = tour.querySelector('video');
+		const buttons = [...tour.querySelectorAll<HTMLButtonElement>('[data-slide]')];
+		if (!track) continue;
+		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		if (video) video.controls = still;
+
+		let current = -1;
+		const show = (index: number) => {
+			if (index === current) return;
+			current = index;
+			for (const b of buttons) b.setAttribute('aria-pressed', String(Number(b.dataset.slide) === index));
+			// The video plays only while it is the screen showing (and motion is welcome).
+			if (video && !still) {
+				if (index === 0) void video.play().catch(() => (video.controls = true));
+				else video.pause();
+			}
+		};
+		const index = () => Math.round(track.scrollLeft / track.clientWidth);
+
+		for (const b of buttons)
+			b.addEventListener('click', () => {
+				const i = Number(b.dataset.slide);
+				track.scrollTo({ left: i * track.clientWidth, behavior: still ? 'auto' : 'smooth' });
+				show(i);
+			});
+		track.addEventListener('scroll', () => show(index()), { passive: true });
+
+		// Start the video once the phone is in view.
+		new IntersectionObserver(
+			([entry]) => {
+				if (!video || still) return;
+				if (entry.isIntersecting && index() === 0) void video.play().catch(() => {});
+				else video.pause();
+			},
+			{ threshold: 0.4 }
+		).observe(track);
+		current = 0;
+	}
+</script>
+
+<style>
+	.tour {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 2.5rem;
+		margin-block: 1rem 2.5rem;
+	}
+	@media (max-width: 50rem) {
+		.tour {
+			grid-template-columns: 1fr;
+			justify-items: center;
+		}
+		.tour-text {
+			order: 2;
+		}
+	}
+
+	/* The words: each one shows its screen. */
+	.tour-text {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.tour-text li {
+		margin: 0;
+	}
+	.tour-text button {
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+		width: 100%;
+		padding: 0.85rem 1rem;
+		border: 1px solid transparent;
+		border-radius: 1rem;
+		background: none;
+		color: var(--sl-color-gray-3);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+		transition:
+			background-color 200ms ease,
+			border-color 200ms ease;
+	}
+	.tour-text strong {
+		color: var(--sl-color-white);
+		font-size: var(--sl-text-lg);
+	}
+	.tour-text button[aria-pressed='true'] {
+		border-color: var(--sl-color-gray-5);
+		background: var(--sl-color-gray-6);
+	}
+
+	/* One phone, one screen at a time. */
+	.tour-phone {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.9rem;
+		width: min(270px, 78vw);
+	}
+	.tour-track {
+		display: flex;
+		width: 100%;
+		aspect-ratio: 390 / 844;
+		overflow-x: auto;
+		scroll-snap-type: x mandatory;
+		scrollbar-width: none;
+		border: 5px solid var(--sl-color-gray-6);
+		border-radius: 1.75rem;
+		background: var(--sl-color-gray-6);
+		box-shadow: 0 14px 32px rgb(60 30 10 / 0.16);
+	}
+	.tour-track::-webkit-scrollbar {
+		display: none;
+	}
+	.tour-slide {
+		flex: 0 0 100%;
+		margin: 0;
+		scroll-snap-align: center;
+	}
+	.tour-slide video,
+	.tour-slide img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		margin: 0;
+		border-radius: 1.4rem;
+		object-fit: cover;
+	}
+
+	/* The quiet bar under the phone. */
+	.tour-bar {
+		display: flex;
+		gap: 0.25rem;
+		padding: 0.25rem;
+		border-radius: 999px;
+		background: var(--sl-color-gray-6);
+	}
+	.tour-bar button {
+		min-height: 2.25rem;
+		padding: 0 0.8rem;
+		border: 0;
+		border-radius: 999px;
+		background: none;
+		color: var(--sl-color-gray-3);
+		font: inherit;
+		font-size: var(--sl-text-sm);
+		cursor: pointer;
+	}
+	.tour-bar button[aria-pressed='true'] {
+		background: var(--sl-color-black);
+		color: var(--sl-color-white);
+		font-weight: 600;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.tour-text button {
+			transition: none;
+		}
+	}
+</style>

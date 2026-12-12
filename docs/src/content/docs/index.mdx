@@ -19,26 +19,9 @@ hero:
 ---
 
 import { Card, CardGrid } from '@astrojs/starlight/components';
+import Tour from '../../components/Tour.astro';
 
-{/* Recorded by `pnpm media` (e2e/tour.media.ts), which also copies the files here. */}
-
-<div class="tour">
-	<video
-		src="/split-shot/media/tour.mp4"
-		poster="/split-shot/media/cup.webp"
-		muted
-		loop
-		playsinline
-		controls
-		preload="metadata"
-		aria-label="A tour of Split Shot: a double poured, milk added with latte art, then the shelf, the pot and the League"
-	></video>
-	<div class="tour-stills">
-		<img src="/split-shot/media/shelf.webp" alt="The shelf: the bag in use, its price per shot, ratings and tasting notes" />
-		<img src="/split-shot/media/pot.webp" alt="The pot: your credit, and topping up with PayPal" />
-		<img src="/split-shot/media/league.webp" alt="The League: this month's top shot, the ranking and the awards" />
-	</div>
-</div>
+<Tour />
 
 <CardGrid>
 	<Card title="Run your own" icon="rocket">
