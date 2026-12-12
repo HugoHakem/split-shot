@@ -29,6 +29,24 @@ Emails (sign-in codes) land in the local mailbox at http://127.0.0.1:54324.
 
 Using [Claude Code](https://claude.com/claude-code)? The repository comes set up for it: `CLAUDE.md` has the project rules, `.mcp.json` the Svelte docs server and your local database, and `.claude/` a few skills and plugins. Put anything personal in `.claude/settings.local.json`, which is not committed.
 
+## Commands
+
+| Command                     | What it does                                                 |
+| --------------------------- | ------------------------------------------------------------ |
+| `pnpm dev`                  | Development server                                           |
+| `pnpm check`                | Type check                                                   |
+| `pnpm lint`                 | Formatting and lint checks                                   |
+| `pnpm format`               | Format the code                                              |
+| `pnpm test`                 | Unit tests                                                   |
+| `pnpm test:e2e`             | End-to-end tests (Playwright, phone-sized screen)            |
+| `pnpm build`                | Production build into `build/`                               |
+| `pnpm preview`              | Serve the production build locally                           |
+| `pnpm db:start` / `db:stop` | Start or stop the local Supabase                             |
+| `pnpm db:reset`             | Recreate the local database from `supabase/migrations/`      |
+| `pnpm test:db`              | Database tests (pgTAP)                                       |
+| `pnpm db:types`             | Regenerate `src/lib/database.types.ts` after a schema change |
+| `pnpm docs:dev`             | These docs, locally                                          |
+
 ## Before you open a pull request
 
 ```sh
