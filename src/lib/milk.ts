@@ -80,13 +80,24 @@ export const HEART =
 	'M84 70 C 71 62, 66 49, 74 45 C 79.5 42.5, 84 46, 84 51 C 84 46, 88.5 42.5, 94 45 C 102 49, 97 62, 84 70 Z';
 
 /**
- * The pull-through: from the heart's point down through every row, cutting a thin
- * line through the milk so the crema shows between each pair of leaves.
+ * The pull-through, as the shape it cuts through the milk (filled, so the crema
+ * itself shows). Like a real one it is hair-thin out of the heart's point,
+ * widens as the jug moves down, and narrows to a point where the jug lifts off.
+ * It drifts a little off-axis, and wavers slightly where it crosses each row.
  */
-export const STEM = Array.from({ length: 17 }, (_, i) => {
-	const y = 61 + i * 5;
-	return `${i ? 'L' : 'M'}${r1(spineX(y))} ${y}`;
-}).join(' ');
+export const CUT = (() => {
+	const [top, bottom] = [61, 145];
+	const left: string[] = [];
+	const right: string[] = [];
+	for (let y = top; y <= bottom; y += 1.5) {
+		const t = (y - top) / (bottom - top);
+		const half = 0.25 + 1.55 * Math.sin(Math.PI * Math.pow(t, 0.8)) ** 0.9;
+		const x = spineX(y) + 1.6 * t * t + 0.35 * Math.sin(y / 3.1);
+		left.push(`${r1(x - half)} ${r1(y)}`);
+		right.push(`${r1(x + half)} ${r1(y)}`);
+	}
+	return `M${left.join(' L')} L${right.reverse().join(' L')}Z`;
+})();
 
 /** Where the stream lands over time (ms → y), in the coffee's box. */
 const PATH: [number, number][] = [

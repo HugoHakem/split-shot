@@ -12,7 +12,7 @@
 	 */
 	import MilkStream from './MilkStream.svelte';
 	import PourStream from './PourStream.svelte';
-	import { HEART, MILK, ROSETTA, STEM } from '#lib/milk.js';
+	import { CUT, HEART, MILK, ROSETTA } from '#lib/milk.js';
 	import type { Point } from '#lib/pour.js';
 
 	interface Props {
@@ -178,14 +178,20 @@
 									<mask id="pull" maskUnits="userSpaceOnUse" x="0" y="0" width="168" height="168">
 										<rect width="168" height="168" fill="white" />
 										<path
-											class="stem"
-											d={STEM}
-											pathLength="100"
+											class="cut"
+											d={CUT}
 											style:--at="{MILK.pull}ms"
 											style:--for="{MILK.lift - MILK.pull}ms"
 										/>
 									</mask>
 								</defs>
+								<!-- Crema dragged along by the pull-through: darker, and only seen through the cut. -->
+								<path
+									class="channel"
+									d={CUT}
+									style:--at="{MILK.pull}ms"
+									style:--for="{MILK.lift - MILK.pull}ms"
+								/>
 								<g mask="url(#pull)">
 									<!-- Darker crema where each leaf pushed it aside, then the foam on top. -->
 									<g transform="translate(1.2 2.4)">
@@ -375,23 +381,34 @@
 		fill: #7a3f16;
 		fill-opacity: 0.3;
 	}
+	.channel {
+		transform-box: fill-box;
+		transform-origin: 50% 0;
+		fill: #6b3410;
+		fill-opacity: 0.42;
+		filter: blur(0.4px);
+	}
 	/* Black in the mask: where it is drawn, the milk is cut away. */
-	.stem {
-		fill: none;
-		stroke: black;
-		stroke-width: 2.2;
-		stroke-linecap: round;
-		stroke-dasharray: 100;
-		stroke-dashoffset: 0;
+	.cut {
+		fill: black;
+		transform-box: fill-box;
+		transform-origin: 50% 0;
 	}
 	/* Each push blooms from where the milk lands, then settles. */
 	.pouring .layer {
 		opacity: 0;
 		animation: bloom var(--for) cubic-bezier(0.2, 0.8, 0.3, 1) var(--at) forwards;
 	}
-	.pouring .stem {
-		stroke-dashoffset: 100;
-		animation: draw var(--for) var(--ease-in-out) var(--at) forwards;
+	/* The cut runs down from the heart as the jug pulls through. */
+	.pouring .channel,
+	.pouring .cut {
+		transform: scaleY(0);
+		animation: pull var(--for) var(--ease-in-out) var(--at) forwards;
+	}
+	@keyframes pull {
+		to {
+			transform: scaleY(1);
+		}
 	}
 	.milky {
 		background: radial-gradient(
@@ -464,11 +481,6 @@
 			transform: none;
 		}
 	}
-	@keyframes draw {
-		to {
-			stroke-dashoffset: 0;
-		}
-	}
 
 	@media (prefers-reduced-motion: reduce) {
 		.coffee,
@@ -485,11 +497,12 @@
 			display: none;
 		}
 		.pouring .layer,
-		.pouring .stem,
+		.pouring .cut,
+		.pouring .channel,
 		.milky.pouring {
 			animation: none;
 			opacity: 1;
-			stroke-dashoffset: 0;
+			transform: none;
 		}
 	}
 </style>
