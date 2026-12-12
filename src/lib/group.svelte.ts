@@ -15,6 +15,15 @@ export function clearOnSwitch(clear: () => void): void {
 }
 
 /**
+ * Stores that can start loading as soon as the group is known (their requests
+ * need only its id), alongside the group's own row and members.
+ */
+const onChosen: (() => void)[] = [];
+export function loadOnChoose(start: () => void): void {
+	onChosen.push(start);
+}
+
+/**
  * The caller's groups (a person can be in several, as in Spliit), and the one
  * this tab is looking at: its row and its members. Every database request names
  * that group (active-group.ts), so row-level security returns only its data.
@@ -78,6 +87,7 @@ class GroupState {
 				this.loadedFor = userId;
 				return;
 			}
+			for (const start of onChosen) start();
 			const [groups, participants] = await Promise.all([
 				supabase.from('groups').select('*').maybeSingle(),
 				supabase.from('participants').select('*').order('joined_at')

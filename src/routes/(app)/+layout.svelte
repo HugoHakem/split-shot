@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { goto, onNavigate } from '$app/navigation';
+	import { cubicOut } from 'svelte/easing';
+	import { fade, type TransitionConfig } from 'svelte/transition';
 	import { resolve } from '$app/paths';
 	import GroupSwitcher from '#lib/components/GroupSwitcher.svelte';
 	import TabBar from '#lib/components/TabBar.svelte';
@@ -13,8 +15,28 @@
 
 	let { children }: LayoutProps = $props();
 
+	// The app first opens once the group and the Cup's data are both here, so
+	// nothing pops in after it appears. Later (switching group, refreshing) the
+	// app stays on screen while data loads.
+	let opened = false;
+	const ready = $derived.by(() => {
+		opened ||= Boolean(group.loaded && group.group && group.me && (coffee.loaded || coffee.failed));
+		return opened;
+	});
+
+	const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+	/** The app settles in from just below as the loader fades away. */
+	const arrive: (node: Element) => TransitionConfig = () => ({
+		duration: still() ? 0 : 420,
+		delay: still() ? 0 : 80,
+		easing: cubicOut,
+		css: (t) => `opacity: ${t}; transform: translateY(${(1 - t) * 10}px)`
+	});
+
 	// Only members of a group get past this point.
 	$effect(() => {
+		void auth.init();
 		if (!auth.ready) return;
 		if (!auth.session) {
 			void goto(resolve('/'), { replace: true });
@@ -38,14 +60,26 @@
 		});
 	});
 
-	// Bags, today's shots and the balance, once we know the group.
+	// Bags, today's shots and the balance, once we know the group (usually
+	// already on their way: they load alongside the group itself).
 	$effect(() => {
-		if (group.me && !coffee.loaded) void coffee.load();
+		if (group.me && !coffee.loaded && !coffee.loading) void coffee.load();
 	});
+
+	// Back in the app after a while (an installed app stays open for days):
+	// fresh data, so "today" and the balance are never yesterday's.
+	function refresh() {
+		if (document.visibilityState !== 'visible' || !group.me) return;
+		if (Date.now() - coffee.loadedAt < 60_000 || coffee.loading) return;
+		void group.load();
+		void coffee.load();
+	}
 </script>
 
-{#if group.loaded && group.group && group.me}
-	<div class="mx-auto flex min-h-dvh max-w-md flex-col">
+<svelte:document onvisibilitychange={refresh} />
+
+{#if ready && group.me}
+	<div class="mx-auto flex min-h-dvh max-w-md flex-col" in:arrive>
 		<header
 			style:view-transition-name="app-header"
 			class="flex items-center justify-between gap-4 px-6 pt-[max(1.25rem,env(safe-area-inset-top))]"
@@ -75,7 +109,11 @@
 	</div>
 {:else}
 	<!-- Loading: the wordmark pouring, shown only if it takes more than a moment. -->
-	<div class="loading flex min-h-dvh items-center justify-center" aria-busy="true">
+	<div
+		class="loading fixed inset-0 z-20 flex items-center justify-center bg-bg"
+		aria-busy="true"
+		out:fade={{ duration: still() ? 0 : 240 }}
+	>
 		<Wordmark pouring class="w-44" />
 		<span class="sr-only">Loading</span>
 	</div>

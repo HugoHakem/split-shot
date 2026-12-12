@@ -20,28 +20,37 @@ class SessionState {
 		return this.session?.user.new_email || null;
 	}
 
-	/** Load the stored session once and follow later changes. */
-	async init(): Promise<void> {
-		if (this.ready) return;
+	#init: Promise<void> | null = null;
+
+	/** Load the stored session once and follow later changes. Safe to call again. */
+	init(): Promise<void> {
+		this.#init ??= this.#start();
+		return this.#init;
+	}
+
+	async #start(): Promise<void> {
 		if (!supabaseConfigured) {
 			this.ready = true;
 			return;
 		}
 		const { data } = await supabase.auth.getSession();
 		this.session = data.session;
-		// A stored session can outlive its account (deleted, or the server was reset).
-		// Drop it then; keep it when the check fails only because we are offline.
-		if (data.session) {
-			const { error } = await supabase.auth.getUser();
-			if (error && (error.status === 401 || error.status === 403 || error.status === 404)) {
-				await supabase.auth.signOut({ scope: 'local' });
-				this.session = null;
-			}
-		}
 		supabase.auth.onAuthStateChange((_event, session) => {
 			this.session = session;
 		});
 		this.ready = true;
+		// A stored session can outlive its account (deleted, or the server was reset).
+		// Checked alongside loading the group rather than before it, so opening the
+		// app waits for one round trip less; the account gone, the app falls back to
+		// the start. Kept when the check fails only because we are offline.
+		if (data.session) {
+			void supabase.auth.getUser().then(async ({ error }) => {
+				if (error && (error.status === 401 || error.status === 403 || error.status === 404)) {
+					await supabase.auth.signOut({ scope: 'local' });
+					this.session = null;
+				}
+			});
+		}
 	}
 
 	/**

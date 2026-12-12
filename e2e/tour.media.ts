@@ -380,9 +380,7 @@ test('record the app tour', async ({ browser }) => {
 	await expect(page.getByText('Trophy cabinet')).toBeVisible();
 	await page.waitForTimeout(1400);
 	await shot('league');
-	await scrollTo(page, 700, 1300);
-	await scrollTo(page, 1500, 1300);
-	await scrollTo(page, 99999, 1800);
+	await scrollTo(page, 99999, 1700);
 
 	// The ending: a stream of coffee falls from the top and fills the screen from
 	// the bottom up, as one shape (the stream runs into the rising surface), then
@@ -416,9 +414,9 @@ test('record the app tour', async ({ browser }) => {
 		const dark = svg.querySelector('#end-dark') as SVGRectElement;
 
 		const cx = W / 2;
-		const FALL = 480; // the stream reaches the bottom
-		const FILL = 1250; // then the surface rises to the top
-		const DARK = 800;
+		const FALL = 380; // the stream reaches the bottom
+		const FILL = 950; // then the surface rises to the top
+		const DARK = 450;
 		const easeIn = (x: number) => x * x * x;
 		const easeInOut = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
 
@@ -460,18 +458,19 @@ test('record the app tour', async ({ browser }) => {
 		};
 		requestAnimationFrame(frame);
 	});
-	await page.waitForTimeout(3000);
+	await page.waitForTimeout(2050);
 
 	await cdp.send('Page.stopScreencast');
 	await tour.close();
 	if (frames.length < 10) throw new Error('Too few frames captured.');
 
-	// Each frame lasts until the next one; the last for a second. The video starts
+	// Each frame lasts until the next one; the last (dark) briefly, so the loop
+	// restarts soon after the screen closes. The video starts
 	// once the loading screen has faded in.
 	const shown = frames.slice(firstFrame);
 	const list = shown
 		.map((f, i) => {
-			const next = shown[i + 1]?.at ?? f.at + 1;
+			const next = shown[i + 1]?.at ?? f.at + 0.3;
 			return `file '${f.file.replace('test-results/tour/', '')}'\nduration ${(next - f.at).toFixed(3)}`;
 		})
 		.join('\n');

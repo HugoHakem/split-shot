@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { AWARDS, AWARD_KEYS, isAwardKey, type AwardKey } from '#lib/awards.js';
 	import AwardIcon from '#lib/components/AwardIcon.svelte';
 	import { coffeesLabel, errorMessage } from '#lib/format.js';
@@ -45,24 +46,33 @@
 
 	async function load(p: Period) {
 		error = null;
-		const [league, prizes, cabinet] = await Promise.all([
+		const [league, prizes] = await Promise.all([
 			supabase.rpc('get_league', { p_period: p }),
-			supabase.rpc('get_league_awards', { p_period: p }),
-			supabase.rpc('get_trophies')
+			supabase.rpc('get_league_awards', { p_period: p })
 		]);
 		if (p !== period) return; // switched again meanwhile
-		if (league.error || prizes.error || cabinet.error) {
-			error = errorMessage(league.error ?? prizes.error ?? cabinet.error);
+		if (league.error || prizes.error) {
+			error = errorMessage(league.error ?? prizes.error);
 			return;
 		}
 		rows = league.data;
 		awards = prizes.data;
-		trophies = cabinet.data;
 		loaded = true;
 	}
 
 	$effect(() => {
 		void load(period);
+	});
+
+	// The cabinet covers every finished month, whatever the period, and is the
+	// slowest to work out: loaded once per visit, without holding up the ranking.
+	let trophiesLoaded = $state(false);
+	onMount(() => {
+		void supabase.rpc('get_trophies').then(({ data, error: failed }) => {
+			if (failed) error ??= errorMessage(failed);
+			else trophies = data;
+			trophiesLoaded = true;
+		});
 	});
 
 	/** The awards below the ranking: all but Top shot, which heads the page. */
@@ -219,7 +229,9 @@
 
 		<section class="flex flex-col gap-3" aria-labelledby="cabinet">
 			<h2 id="cabinet" class={ui.label}>Trophy cabinet</h2>
-			{#if cabinet.length === 0}
+			{#if !trophiesLoaded}
+				<p class="text-sm text-muted">Opening the cabinet…</p>
+			{:else if cabinet.length === 0}
 				<p class="text-sm text-muted">Each month's winners land here once the month is over.</p>
 			{:else}
 				<ul class="flex flex-col">

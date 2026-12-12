@@ -56,8 +56,13 @@ export default defineConfig({
 				},
 				generateSW: {
 					globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
-					// The landing page's tour (static/media) is loaded only when someone looks.
-					globIgnores: ['media/**'],
+					globIgnores: [
+						// The landing page's tour and stills (static/media): loaded only when someone looks.
+						'**/media/**',
+						// Font files for other alphabets: still fetched when a name needs them, just
+						// not downloaded ahead by everyone (Latin, with accents, is kept).
+						'**/*-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2'
+					],
 					// Never cache Supabase API calls: balances must always be fresh.
 					navigateFallbackDenylist: [/^\/auth\//]
 				}

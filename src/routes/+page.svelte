@@ -4,15 +4,29 @@
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import TourVideo from '#lib/components/TourVideo.svelte';
 	import Wordmark from '#lib/components/Wordmark.svelte';
-	import { group } from '#lib/group.svelte.js';
-	import { auth } from '#lib/session.svelte.js';
+	import { hasStoredSession } from '#lib/stored-session.js';
 	import { ui } from '#lib/ui.js';
+	import { onMount } from 'svelte';
 
-	// People already in a group go straight to the cup.
-	$effect(() => {
-		if (!auth.ready || !auth.session) return;
-		if (!group.loaded && !group.loading) void group.load();
-		else if (group.loaded && group.group) void goto(resolve('/(app)/cup'), { replace: true });
+	// People already in a group go straight to the cup. Only a device that has
+	// signed in before loads the database client to find out: first-time visitors
+	// get the page without it.
+	onMount(() => {
+		if (!hasStoredSession()) return;
+		void (async () => {
+			const [{ auth }, { group }] = await Promise.all([
+				import('#lib/session.svelte.js'),
+				import('#lib/group.svelte.js'),
+				// So the Cup's data starts loading with the group (see loadOnChoose).
+				import('#lib/coffee.svelte.js')
+			]);
+			await auth.init();
+			if (!auth.session) return;
+			if (!group.loaded && !group.loading) await group.load();
+			if (group.group) await goto(resolve('/(app)/cup'), { replace: true });
+		})().catch(() => {
+			// Offline or signed out elsewhere: the landing page is the right place.
+		});
 	});
 
 	// The opening plays once per visit: later loads in this tab start finished

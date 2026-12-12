@@ -1,5 +1,5 @@
 import type { Database } from './database.types.js';
-import { clearOnSwitch, group } from './group.svelte.js';
+import { clearOnSwitch, group, loadOnChoose } from './group.svelte.js';
 import { supabase } from './supabase.js';
 
 type Fn = Database['public']['Functions'];
@@ -36,8 +36,13 @@ function readChoice(): Partial<Record<SupplyKind, string>> {
 class CoffeeState {
 	supplies = $state<Supply[]>([]);
 	today = $state<Log[]>([]);
-	balance = $state<Balance | null>(null);
+	balances = $state<Balance[]>([]);
 	loaded = $state(false);
+	/** The last load failed (the app opens anyway and says so where it matters). */
+	failed = $state(false);
+	loading = false;
+	/** When the data last arrived (ms), to refresh it when the app comes back. */
+	loadedAt = 0;
 	choice = $state<Partial<Record<SupplyKind, string>>>(readChoice());
 
 	open(kind: SupplyKind): Supply[] {
@@ -62,6 +67,11 @@ class CoffeeState {
 		localStorage.setItem(CHOICE_KEY, JSON.stringify(this.choice));
 	}
 
+	/** The caller's own money position. */
+	get balance(): Balance | null {
+		return this.balances.find((b) => b.participant_id === group.me?.id) ?? null;
+	}
+
 	get coffees(): Log[] {
 		return this.today.filter((l) => l.kind === 'coffee');
 	}
@@ -71,20 +81,24 @@ class CoffeeState {
 	}
 
 	async load(): Promise<void> {
+		this.loading = true;
 		const [supplies, today, balances] = await Promise.all([
 			supabase.rpc('get_supplies'),
 			supabase.rpc('get_my_day'),
 			supabase.rpc('get_balances')
-		]);
+		]).finally(() => (this.loading = false));
 		if (supplies.error || today.error || balances.error) {
 			const failed = supplies.error ?? today.error ?? balances.error;
 			if (group.lost(failed)) return this.clear();
+			this.failed = true;
 			throw failed ?? new Error('Could not load.');
 		}
+		this.failed = false;
 		this.supplies = supplies.data;
 		this.today = today.data;
-		this.balance = balances.data.find((b) => b.participant_id === group.me?.id) ?? null;
+		this.balances = balances.data;
 		this.loaded = true;
+		this.loadedAt = Date.now();
 	}
 
 	/** Add a log at once; roll it back if the server refuses. */
@@ -132,10 +146,14 @@ class CoffeeState {
 	clear(): void {
 		this.supplies = [];
 		this.today = [];
-		this.balance = null;
+		this.balances = [];
 		this.loaded = false;
 	}
 }
 
 export const coffee = new CoffeeState();
 clearOnSwitch(() => coffee.clear());
+// The Cup's data loads alongside the group's row and members, not after them.
+loadOnChoose(() => {
+	if (!coffee.loaded && !coffee.loading) coffee.load().catch(() => {});
+});
