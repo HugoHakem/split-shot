@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { goto, onNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import GroupSwitcher from '#lib/components/GroupSwitcher.svelte';
 	import TabBar from '#lib/components/TabBar.svelte';
@@ -24,6 +24,19 @@
 		}
 	});
 
+	// Switching tabs: a quick crossfade of the page (the header and tab bar stay
+	// put), so it never jumps. Skipped where unsupported or with reduced motion.
+	onNavigate((navigation) => {
+		if (!document.startViewTransition) return;
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		return new Promise((ready) => {
+			document.startViewTransition(async () => {
+				ready();
+				await navigation.complete;
+			});
+		});
+	});
+
 	// Bags, today's shots and the balance, once we know the group.
 	$effect(() => {
 		if (group.me && !coffee.loaded) void coffee.load();
@@ -33,6 +46,7 @@
 {#if group.loaded && group.group && group.me}
 	<div class="mx-auto flex min-h-dvh max-w-md flex-col">
 		<header
+			style:view-transition-name="app-header"
 			class="flex items-center justify-between gap-4 px-6 pt-[max(1.25rem,env(safe-area-inset-top))]"
 		>
 			<GroupSwitcher />

@@ -32,6 +32,7 @@
 </script>
 
 <nav
+	style:view-transition-name="tab-bar"
 	aria-label="Main"
 	class="grid grid-cols-4 border-t border-line bg-bg px-4 pt-1.5 pb-[max(1rem,env(safe-area-inset-bottom))]"
 >

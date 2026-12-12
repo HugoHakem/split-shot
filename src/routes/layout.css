@@ -186,3 +186,15 @@
 		outline-offset: 2px;
 	}
 }
+
+/* Page changes inside the app: a short crossfade; the header and tab bar
+   (named in their components) stay still. Frequent, so kept quick. */
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation-duration: 140ms;
+	animation-timing-function: var(--ease-out);
+}
+::view-transition-group(app-header),
+::view-transition-group(tab-bar) {
+	animation: none;
+}
