@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { resolve } from '$app/paths';
+	import FinishedBags from '#lib/components/FinishedBags.svelte';
 	import Rating from '#lib/components/Rating.svelte';
 	import TastingNotes from '#lib/components/TastingNotes.svelte';
 	import { coffee, tastingNotes, type Supply, type SupplyKind } from '#lib/coffee.svelte.js';
@@ -15,17 +16,19 @@
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 
-	const dateFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
-
-	/** Open supplies by kind, the one in use first (the top of its stack). */
+	/**
+	 * Open supplies by kind, the one in use first (the top of its stack), then the
+	 * others in their usual order, going round: the next one forward is always the
+	 * one after it (as on the Cup), and the old front goes to the back.
+	 */
 	const stacks = $derived(
 		(['beans', 'milk'] as const).map((kind) => {
-			const current = coffee.current(kind);
 			const items = coffee.open(kind);
-			return {
-				kind,
-				items: current ? [current, ...items.filter((s) => s.id !== current.id)] : items
-			};
+			const at = Math.max(
+				0,
+				items.findIndex((s) => s.id === coffee.current(kind)?.id)
+			);
+			return { kind, items: [...items.slice(at), ...items.slice(0, at)] };
 		})
 	);
 
@@ -54,7 +57,147 @@
 			void document.startViewTransition(flip).finished.finally(() => (gliding = false));
 		}
 	}
-	const finished = $derived(coffee.supplies.filter((s) => s.finished_at));
+	// ── Bringing the next card forward (as the Cup's chips do) ──
+	/** The pile being swapped, and its old front card, which keeps its face until it is behind. */
+	let swapping = $state<SupplyKind | null>(null);
+	let leaving = $state<string | null>(null);
+	const SWAP = 420;
+	const SWAP_EASE = 'cubic-bezier(0.65, 0, 0.35, 1)';
+	/** Where a card at a depth lies, as the CSS places it (.stack.piled > .stack-item). */
+	const pose = (depth: number) => {
+		const d = Math.min(depth, 3);
+		return `translateY(${d * 0.7}rem) rotate(${TILTS[Math.min(depth, TILTS.length - 1)]}deg) scale(${1 - d * 0.015})`;
+	};
+	/** Halfway through a swap: swung out to one side. */
+	const swung = (side: number) =>
+		`translateX(${side * 28}%) translateY(-6px) rotate(${side * 6}deg) scale(0.98)`;
+
+	/**
+	 * The card underneath comes forward and becomes the one in use: it swings out
+	 * to one side and down on top, while the front card swings to the other side
+	 * and to the back of the pile, and the cards between step forward.
+	 * `side`: where the front card goes (-1 left, as after a swipe to the left).
+	 */
+	async function bringForward(kind: SupplyKind, side = -1, from = 'none') {
+		const items = stacks.find((s) => s.kind === kind)?.items ?? [];
+		if (items.length < 2 || swapping) return;
+		const [outgoing, incoming] = items;
+		coffee.choose(kind, incoming.id);
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		swapping = kind;
+		leaving = outgoing.id;
+		await tick();
+		const card = (id: string) => document.querySelector<HTMLElement>(`[data-supply="${id}"]`);
+		const timing = { duration: SWAP, easing: SWAP_EASE };
+		const runs = [
+			card(incoming.id)?.animate(
+				[
+					{ offset: 0, transform: pose(1), zIndex: 5 },
+					{ offset: 0.5, transform: swung(-side), zIndex: 5 },
+					{ offset: 0.5001, zIndex: 12 },
+					{ offset: 1, zIndex: 12 }
+				],
+				timing
+			),
+			card(outgoing.id)?.animate(
+				[
+					{ offset: 0, transform: from, zIndex: 11 },
+					{ offset: 0.5, transform: swung(side), zIndex: 11 },
+					{ offset: 0.5001, zIndex: 1 },
+					{ offset: 1, zIndex: 1 }
+				],
+				timing
+			)
+		];
+		await Promise.all(runs.flatMap((r) => (r ? [r.finished.catch(() => {})] : [])));
+		swapping = null;
+		leaving = null;
+	}
+
+	/**
+	 * Swipe the front card sideways to bring the next one forward. It follows the
+	 * finger; let go past a third of its width (or with a flick) and the cards
+	 * swap, otherwise it springs back. Vertical scrolling is left alone.
+	 */
+	function swipe(kind: SupplyKind) {
+		return (node: HTMLElement) => {
+			let id: number | null = null;
+			let x0 = 0;
+			let y0 = 0;
+			let t0 = 0;
+			let dx = 0;
+			let dragging = false;
+			const down = (e: PointerEvent) => {
+				if (e.button !== 0 || swapping) return;
+				id = e.pointerId;
+				x0 = e.clientX;
+				y0 = e.clientY;
+				t0 = performance.now();
+				dx = 0;
+				dragging = false;
+			};
+			const move = (e: PointerEvent) => {
+				if (e.pointerId !== id) return;
+				dx = e.clientX - x0;
+				const dy = e.clientY - y0;
+				if (!dragging) {
+					if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) id = null;
+					else if (Math.abs(dx) > 10) {
+						dragging = true;
+						node.setPointerCapture(e.pointerId);
+					}
+					return;
+				}
+				node.style.transform = `translateX(${dx}px) rotate(${dx * 0.03}deg)`;
+			};
+			const up = (e: PointerEvent) => {
+				if (e.pointerId !== id) return;
+				id = null;
+				if (!dragging) return;
+				dragging = false;
+				// The drag isn't a tap on whatever it started on.
+				node.addEventListener('click', (c) => c.stopPropagation(), { capture: true, once: true });
+				const fast = Math.abs(dx) / (performance.now() - t0) > 0.5;
+				const from = node.style.transform;
+				node.style.transform = '';
+				if (Math.abs(dx) > node.offsetWidth / 3 || (fast && Math.abs(dx) > 40)) {
+					void bringForward(kind, Math.sign(dx), from);
+				} else {
+					node.animate([{ transform: from }, { transform: 'none' }], {
+						duration: 220,
+						easing: 'cubic-bezier(0.23, 1, 0.32, 1)'
+					});
+				}
+			};
+			node.addEventListener('pointerdown', down);
+			node.addEventListener('pointermove', move);
+			node.addEventListener('pointerup', up);
+			node.addEventListener('pointercancel', up);
+			return () => {
+				node.removeEventListener('pointerdown', down);
+				node.removeEventListener('pointermove', move);
+				node.removeEventListener('pointerup', up);
+				node.removeEventListener('pointercancel', up);
+			};
+		};
+	}
+
+	/** Finished supplies, the most recently finished first. */
+	const finished = $derived(
+		coffee.supplies
+			.filter((s) => s.finished_at)
+			.sort((a, b) => (b.finished_at ?? '').localeCompare(a.finished_at ?? ''))
+	);
+	/** The history is beans only: cartons come and go too often to be worth keeping in view. */
+	const finishedBeans = $derived(finished.filter((s) => s.kind === 'beans'));
+	/** The last carton finished, while it can still be reopened (finished by mistake). */
+	const lastMilk = $derived(finished.find((s) => s.kind === 'milk' && s.can_reopen));
+	const finishedOn = (s: Supply) =>
+		s.finished_at
+			? new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' }).format(
+					new Date(s.finished_at)
+				)
+			: '';
 
 	const isBeans = (s: Supply) => s.kind === 'beans';
 	/** "shot"/"shots" for beans, "milk"/"milks" for milk. */
@@ -106,8 +249,8 @@
 		run(() => supabase.rpc('toggle_bean_note', { p_bag: s.id, p_note: note }));
 	const removeNote = (s: Supply, note: string) =>
 		run(() => supabase.rpc('remove_bean_note', { p_bag: s.id, p_note: note }));
-	const rate = (s: Supply, rating: number) =>
-		run(() => supabase.rpc('rate_bean_bag', { p_bag: s.id, p_rating: rating }));
+	const rate = (s: Supply, rating: number | null) =>
+		run(() => supabase.rpc('rate_bean_bag', { p_bag: s.id, p_rating: rating ?? undefined }));
 </script>
 
 <svelte:head><title>Shelf · Split Shot</title></svelte:head>
@@ -146,104 +289,98 @@
 	{/if}
 
 	{#each stacks as stack (stack.kind)}
-		{#if stack.items.length > 0}
+		{#if stack.items.length > 0 || (stack.kind === 'milk' && lastMilk)}
 			{@const many = stack.items.length > 1}
 			{@const open = fanned[stack.kind] || !many}
 			<section class="flex flex-col gap-3" aria-label={stack.kind === 'beans' ? 'Beans' : 'Milk'}>
 				<h2 class={ui.label}>
 					{stack.kind === 'beans' ? 'Beans' : 'Milk'}{#if many}&nbsp;· {stack.items.length} open{/if}
 				</h2>
-				<div class={['stack', open ? 'fanned' : 'piled']} style:--behind={stack.items.length - 1}>
-					{#each stack.items as s, i (s.id)}
-						<div
-							class="stack-item"
-							style:--i={i}
-							style:--tilt="{TILTS[Math.min(i, TILTS.length - 1)]}deg"
-							style:view-transition-name={gliding ? `supply-${s.id}` : undefined}
-							inert={!open && i > 0}
-						>
-							{@render supplyCard(s)}
-						</div>
-					{/each}
-				</div>
-				{#if many}
-					<button
-						type="button"
-						class="flex min-h-11 press items-center justify-center gap-2 self-center pill border border-line px-4 text-sm font-medium"
-						aria-expanded={open}
-						onclick={() => toggleStack(stack.kind)}
+				{#if stack.items.length > 0}
+					<div
+						class={['stack', open ? 'fanned' : 'piled', swapping === stack.kind && 'swapping']}
+						style:--behind={stack.items.length - 1}
 					>
-						{#if open}
-							Stack them
-						{:else}
-							Show all {stack.items.length}
-							{stack.kind === 'beans' ? 'bags' : 'milks'}
+						{#each stack.items as s, i (s.id)}
+							<div
+								class={['stack-item', leaving === s.id && 'leaving']}
+								data-supply={s.id}
+								style:--i={i}
+								style:--tilt="{TILTS[Math.min(i, TILTS.length - 1)]}deg"
+								style:view-transition-name={gliding ? `supply-${s.id}` : undefined}
+								inert={!open && i > 0}
+								{@attach !open && i === 0 ? swipe(stack.kind) : undefined}
+							>
+								{@render supplyCard(s)}
+							</div>
+						{/each}
+						{#if !open}
+							<!-- The edges of the cards behind: tap them to bring the next one forward. -->
+							<button
+								type="button"
+								class="pile-next"
+								aria-label="Bring {stack.items[1].name} forward"
+								onclick={() => bringForward(stack.kind)}
+							></button>
 						{/if}
-					</button>
+					</div>
+					{#if many}
+						<button
+							type="button"
+							class="flex min-h-11 press items-center justify-center gap-2 self-center pill border border-line px-4 text-sm font-medium"
+							aria-expanded={open}
+							onclick={() => toggleStack(stack.kind)}
+						>
+							{#if open}
+								Stack them
+							{:else}
+								Show all {stack.items.length}
+								{stack.kind === 'beans' ? 'bags' : 'milks'}
+							{/if}
+						</button>
+					{/if}
+				{/if}
+				{#if stack.kind === 'milk' && lastMilk}
+					<!-- Milk isn't kept in the history: a carton finished by mistake can be reopened here, while it still can. -->
+					{#if confirming === `reopen:${lastMilk.id}`}
+						<div class="flex flex-col gap-3 squircle-box bg-surface2 p-4">
+							<p class="text-sm leading-relaxed">
+								Reopen {lastMilk.name}? Its split is undone: everyone's share goes back to an
+								estimate until it's finished again, and new milks may count against it.
+							</p>
+							<div class="flex gap-2">
+								<button type="button" class={ui.secondary} onclick={() => (confirming = null)}>
+									Keep it finished
+								</button>
+								<button
+									type="button"
+									class={ui.primary}
+									disabled={busy}
+									onclick={() => reopen(lastMilk)}
+								>
+									Reopen
+								</button>
+							</div>
+						</div>
+					{:else}
+						<p class="flex min-h-11 items-center gap-1.5 text-sm text-muted">
+							{lastMilk.name} finished {finishedOn(lastMilk)} ·
+							<button
+								type="button"
+								class={[ui.link, 'text-sm']}
+								onclick={() => (confirming = `reopen:${lastMilk.id}`)}
+							>
+								Reopen
+							</button>
+						</p>
+					{/if}
 				{/if}
 			</section>
 		{/if}
 	{/each}
 
-	{#if finished.length > 0}
-		<section class="flex flex-col gap-2" aria-labelledby="finished">
-			<h2 id="finished" class={ui.label}>Finished</h2>
-			<ul class="flex flex-col">
-				{#each finished as s (s.id)}
-					<li class="flex flex-col gap-1 border-b border-line py-3 last:border-0">
-						<div class="flex items-baseline justify-between gap-3">
-							<span class="truncate font-medium">
-								{s.name}{#if !isBeans(s)}&nbsp;<span class="text-muted">(milk)</span>{/if}
-							</span>
-							<span class="shrink-0 text-sm text-muted">
-								{s.finished_at ? dateFormat.format(new Date(s.finished_at)) : ''}
-							</span>
-						</div>
-						<p class="text-sm text-muted">
-							{perUnit(s)} per {unit(s, 1)} · yours: {mine(s)}
-							{#if s.avg_rating}· ★ {s.avg_rating}{/if}
-						</p>
-						{#if notesOf(s).length > 0}
-							<p class="text-sm text-muted">
-								{notesOf(s)
-									.slice(0, 3)
-									.map((n) => n.note)
-									.join(' · ')}
-							</p>
-						{/if}
-						{#if confirming === `reopen:${s.id}`}
-							<div class="mt-2 flex flex-col gap-3 squircle-box bg-surface2 p-4">
-								<p class="text-sm leading-relaxed">
-									Reopen it? Its split is undone: everyone's share goes back to an estimate until
-									it's finished again, and new {unit(s, 2)} may count against it.
-								</p>
-								<div class="flex gap-2">
-									<button type="button" class={ui.secondary} onclick={() => (confirming = null)}>
-										Keep it finished
-									</button>
-									<button
-										type="button"
-										class={ui.primary}
-										disabled={busy}
-										onclick={() => reopen(s)}
-									>
-										Reopen
-									</button>
-								</div>
-							</div>
-						{:else if s.can_reopen}
-							<button
-								type="button"
-								class={[ui.link, 'self-start text-sm text-muted']}
-								onclick={() => (confirming = `reopen:${s.id}`)}
-							>
-								Reopen (finished by mistake)
-							</button>
-						{/if}
-					</li>
-				{/each}
-			</ul>
-		</section>
+	{#if finishedBeans.length > 0}
+		<FinishedBags supplies={finishedBeans} {currency} {busy} onreopen={reopen} />
 	{/if}
 </div>
 
@@ -310,7 +447,7 @@
 				value={s.my_rating}
 				average={s.avg_rating}
 				label={`Rate ${s.name}`}
-				onrate={(r: number) => rate(s, r)}
+				onrate={(r: number | null) => rate(s, r)}
 			/>
 			<TastingNotes
 				notes={notesOf(s)}
@@ -366,14 +503,40 @@
 	 * a view transition (each card is named), so the cards glide.
 	 */
 	.stack.piled {
-		display: grid;
-		padding-bottom: calc(min(var(--behind), 3) * 0.7rem + 0.5rem);
+		--pad: calc(min(var(--behind), 3) * 0.7rem + 0.5rem);
+		position: relative;
+		padding-bottom: var(--pad);
 	}
 	.stack.piled > .stack-item {
-		grid-area: 1 / 1;
+		position: relative;
 		transform-origin: 50% 50%;
 		transform: translateY(calc(min(var(--i), 3) * 0.7rem)) rotate(var(--tilt))
 			scale(calc(1 - min(var(--i), 3) * 0.015));
+	}
+	/* The cards behind take the front card's size exactly, whatever their own content. */
+	.stack.piled > .stack-item:not(:first-child) {
+		position: absolute;
+		inset: 0 0 var(--pad) 0;
+	}
+	.stack.piled > .stack-item:not(:first-child) :global(article) {
+		height: 100%;
+		overflow: hidden;
+	}
+	/* While cards swap, those between step forward one place. */
+	.stack.swapping > .stack-item {
+		transition: transform 420ms cubic-bezier(0.65, 0, 0.35, 1);
+	}
+	/* The tap target over the edges of the cards behind (and a little below, to be easy to hit). */
+	.pile-next {
+		position: absolute;
+		inset: auto 0 -0.75rem 0;
+		z-index: 1;
+		height: calc(var(--pad) + 1.25rem);
+		cursor: pointer;
+	}
+	/* The front card follows a swipe; vertical scrolling stays the page's. */
+	.stack.piled > .stack-item:first-child {
+		touch-action: pan-y;
 	}
 	/* The cards behind (--c-pile): lighter than the page in the dark, with a hairline, so their edges read. */
 	.stack.piled > .stack-item:not(:first-child) :global(article) {
@@ -382,6 +545,13 @@
 	}
 	.stack.piled > .stack-item:not(:first-child) :global(article > *) {
 		visibility: hidden;
+	}
+	/* The old front card keeps its face while it swings to the back. */
+	.stack.piled > .stack-item.leaving :global(article) {
+		background: var(--c-surface);
+	}
+	.stack.piled > .stack-item.leaving :global(article > *) {
+		visibility: visible;
 	}
 	.stack.piled > .stack-item:first-child :global(article) {
 		box-shadow:
