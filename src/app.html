@@ -20,6 +20,24 @@
 				if (sessionStorage.getItem('intro')) document.documentElement.classList.add('intro-seen');
 			} catch (e) {}
 		</script>
+		<!-- Until the stylesheet arrives, the page is already its own colour rather than white:
+		     the --c-bg values of src/routes/layout.css, following the phone unless a theme was chosen. -->
+		<style>
+			html {
+				background: #17100c;
+				color-scheme: dark;
+			}
+			@media (prefers-color-scheme: light) {
+				html:not([data-theme='dark']) {
+					background: #f7f0e7;
+					color-scheme: light;
+				}
+			}
+			html[data-theme='light'] {
+				background: #f7f0e7;
+				color-scheme: light;
+			}
+		</style>
 		<meta
 			name="description"
 			content="Shared coffee, fairly split: log shots, top up a shared pot, split each bag by what everyone drank."
