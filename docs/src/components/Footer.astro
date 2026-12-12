@@ -1,0 +1,51 @@
+---
+// Under each page: Starlight's previous / next links, then a way to report a
+// problem with the page (a GitHub issue titled after it), the credit, the
+// licence and the app's privacy page. Replaces Starlight's "Edit page" and
+// "Last updated" (every page carries the same date after a reformat).
+import Pagination from 'virtual:starlight/components/Pagination';
+import { AUTHOR, PRIVACY_URL, REPO_URL } from '../../site.config.mjs';
+
+const page = Astro.locals.starlightRoute.entry.data.title;
+const issue = `${REPO_URL}/issues/new?title=${encodeURIComponent(`Docs: ${page}`)}`;
+---
+
+<footer>
+	<Pagination />
+	<div class="meta">
+		<p>Something wrong or unclear on this page? <a href={issue}>Open an issue</a></p>
+		<p>
+			Built by <a href={AUTHOR.url}>{AUTHOR.name}</a> · Open source (<a
+				href={`${REPO_URL}/blob/main/LICENSE`}>AGPL-3.0</a
+			>) · <a href={PRIVACY_URL}>Privacy</a>
+		</p>
+	</div>
+</footer>
+
+<style>
+	footer {
+		display: flex;
+		flex-direction: column;
+		gap: 3rem;
+	}
+	.meta {
+		display: flex;
+		flex-direction: column;
+		gap: 0.375rem;
+		padding-top: 1.5rem;
+		border-top: 1px solid var(--sl-color-hairline);
+		font-size: var(--sl-text-sm);
+		color: var(--sl-color-gray-3);
+	}
+	.meta p {
+		margin: 0;
+	}
+	a {
+		color: var(--sl-color-text-accent);
+		font-weight: 600;
+		text-decoration: none;
+	}
+	a:hover {
+		color: var(--sl-color-white);
+	}
+</style>

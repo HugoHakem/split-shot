@@ -5,3 +5,9 @@ export const APP_URL = 'https://split-shot.netlify.app/';
 
 /** The repository. */
 export const REPO_URL = 'https://github.com/HugoHakem/split-shot';
+
+/** Who made it, credited in the footer. */
+export const AUTHOR = { name: 'Hugo Hakem', url: 'https://github.com/HugoHakem' };
+
+/** The official copy's privacy page (the docs themselves keep nothing about visitors). */
+export const PRIVACY_URL = new URL('privacy', APP_URL).href;

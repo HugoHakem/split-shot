@@ -108,3 +108,20 @@ h1#_top,
 		justify-self: end;
 	}
 }
+
+/* On a phone, Starlight moves "Open the app", GitHub and the theme button into
+   the sidebar's menu. The home page has no sidebar, so no menu: keep them in
+   the header there instead. */
+@media (max-width: 49.99rem) {
+	:root:not([data-has-sidebar]) header .right-group {
+		display: flex;
+		gap: 0.75rem;
+	}
+}
+
+/* The GitHub mark at the size of the theme icon's disc (Starlight's 1em looks
+   small beside the text link). */
+.social-icons a svg {
+	width: 1.25rem;
+	height: 1.25rem;
+}

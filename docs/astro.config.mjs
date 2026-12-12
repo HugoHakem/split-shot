@@ -19,13 +19,14 @@ export default defineConfig({
 			},
 			favicon: '/favicon.svg',
 			social: [{ icon: 'github', label: 'GitHub', href: repo }],
-			// "Open the app" in front of the GitHub link; the home hero gets the app tour.
+			// "Open the app" in front of the GitHub link; the home hero gets the app tour;
+			// the theme button works as in the app; the footer says who made it and how to report a problem.
 			components: {
 				SocialIcons: './src/components/SocialIcons.astro',
-				Hero: './src/components/Hero.astro'
+				Hero: './src/components/Hero.astro',
+				ThemeSelect: './src/components/ThemeSelect.astro',
+				Footer: './src/components/Footer.astro'
 			},
-			editLink: { baseUrl: `${repo}/edit/main/docs/` },
-			lastUpdated: true,
 			customCss: [
 				'@fontsource-variable/inter',
 				'@fontsource-variable/bricolage-grotesque',
