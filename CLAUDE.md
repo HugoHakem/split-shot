@@ -34,8 +34,9 @@ src/
     coffee.svelte.ts     # supplies (beans, milk), today's logs, my balance; log coffee/milk, undo
     pot.svelte.ts        # pot cash, everyone's balance, top-ups
     format.ts, ui.ts     # helpers (money, PayPal links, errors) and shared class lists
-    pour.ts, milk.ts     # the coffee stream's path; the milk pour and rosetta timeline
-    components/          # Cup (pour, milk, rosetta), PourStream, MilkStream, Logo, GroupSwitcher, Segmented, TabBar, Screen, Rating
+    pour.ts, milk.ts     # the coffee stream's path; the milk pour's timeline
+    art.ts               # the latte art (an upright leaf with a heart), in pouring order
+    components/          # Cup (pour, milk, latte art), PourStream, MilkStream, Logo, GroupSwitcher, Segmented, TabBar, Screen, Rating
   routes/
     +page.svelte         # landing (prerendered)
     guide/               # how it works, for members; links to the developer docs (prerendered)

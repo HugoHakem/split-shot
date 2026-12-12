@@ -5,14 +5,16 @@
 	 * the screen and sinks into the cup (PourStream), the cup fills from the
 	 * centre outwards (a tapered cup's surface widens as it fills), the dark
 	 * espresso settles into crema. Milk is its own tap: a stream from a jug
-	 * above wiggles up the cup laying rows of leaves, drops a heart and pulls
-	 * through them, drawing a rosetta (MilkStream, and the timeline in milk.ts).
+	 * above lays a crescent of foam, walks up an upright leaf pair by pair, drops
+	 * a heart at its tip and pulls the stem down from it (the art in art.ts, the
+	 * timeline in milk.ts, the stream in MilkStream).
 	 * Milk before any coffee fills the cup with steamed milk instead.
 	 * Each pour re-mounts the animated parts ({#key}) so rapid taps restart it.
 	 */
 	import MilkStream from './MilkStream.svelte';
 	import PourStream from './PourStream.svelte';
-	import { CUT, HEART, MILK, ROSETTA, WINGS } from '#lib/milk.js';
+	import { ART_TRANSFORM, PARTS, STEM } from '#lib/art.js';
+	import { MILK, pouredAt } from '#lib/milk.js';
 	import type { Point } from '#lib/pour.js';
 
 	interface Props {
@@ -172,74 +174,49 @@
 							>
 								<defs>
 									<filter id="foam" x="-10%" y="-10%" width="120%" height="120%">
-										<feGaussianBlur stdDeviation="0.4" />
+										<feGaussianBlur stdDeviation="1.6" />
 									</filter>
-									<!-- The pull-through cuts the milk, so the crema itself shows down the middle. -->
-									<mask id="pull" maskUnits="userSpaceOnUse" x="0" y="0" width="168" height="168">
-										<rect width="168" height="168" fill="white" />
-										<path
-											class="cut"
-											d={CUT}
-											style:--at="{MILK.pull}ms"
-											style:--for="{MILK.lift - MILK.pull}ms"
-										/>
-									</mask>
+									<!-- Foam: brightest where it is thickest, warmer towards its edges. -->
+									<linearGradient id="foam-fill" x1="0" y1="1" x2="0.75" y2="0">
+										<stop offset="0" stop-color="#f6e2c6" />
+										<stop offset="0.45" stop-color="#fff3e2" />
+										<stop offset="1" stop-color="#fff8ec" />
+									</linearGradient>
+									<!-- The thin outer band thins into the crema at its ends. -->
+									<linearGradient id="band-fill" x1="0" y1="1" x2="1" y2="0">
+										<stop offset="0" stop-color="#fff3e2" />
+										<stop offset="0.6" stop-color="#f6d9b2" />
+										<stop offset="1" stop-color="#e3b27c" />
+									</linearGradient>
 								</defs>
-								<!-- Crema dragged along by the pull-through: darker, and only seen through the cut. -->
-								<path
-									class="channel"
-									d={CUT}
-									style:--at="{MILK.pull}ms"
-									style:--for="{MILK.lift - MILK.pull}ms"
-								/>
-								<g mask="url(#pull)">
-									<!-- Darker crema where each leaf pushed it aside, then the foam on top. -->
-									<g transform="translate(1.2 2.4)">
-										{#each [...WINGS, ...ROSETTA] as leaf (leaf.d)}
+								<!-- Darker crema where the milk pushed it aside, just below each shape. -->
+								<g transform="translate(1 2)">
+									<g transform={ART_TRANSFORM}>
+										{#each PARTS as part (part.id)}
 											<path
 												class="layer shade"
-												d={leaf.d}
-												style:--at="{leaf.at}ms"
+												d={part.d}
+												style:--at="{pouredAt(part.step)}ms"
 												style:--for="{BLOOM}ms"
 											/>
 										{/each}
 									</g>
-									<!-- The chevrons down the middle: darker crema in each tail's hollow. -->
-									<g class="chevrons">
-										{#each ROSETTA as row (row.d)}
-											<path
-												class="layer chevron"
-												d={row.chevron}
-												style:--at="{row.at}ms"
-												style:--for="{BLOOM}ms"
-											/>
-										{/each}
-									</g>
-									<g filter="url(#foam)">
-										{#each [...WINGS, ...ROSETTA] as leaf (leaf.d)}
-											<path
-												class="layer"
-												d={leaf.d}
-												style:--at="{leaf.at}ms"
-												style:--for="{BLOOM}ms"
-											/>
-										{/each}
-									</g>
-									<!-- The heart settles into the top row; the pull-through runs out of its point. -->
-									<g transform="translate(1.2 2.4)">
+								</g>
+								<g transform={ART_TRANSFORM} filter="url(#foam)">
+									{#each PARTS as part (part.id)}
 										<path
-											class="layer shade"
-											d={HEART}
-											style:--at="{MILK.c}ms"
+											class={['layer', part.kind]}
+											d={part.d}
+											style:--at="{pouredAt(part.step)}ms"
 											style:--for="{BLOOM}ms"
 										/>
-									</g>
+									{/each}
+									<!-- The stem, drawn down from the heart as the jug pulls through. -->
 									<path
-										class="layer"
-										d={HEART}
-										filter="url(#foam)"
-										style:--at="{MILK.c}ms"
-										style:--for="{BLOOM}ms"
+										class="stem"
+										d={STEM}
+										style:--at="{MILK.pull}ms"
+										style:--for="{MILK.lift - MILK.pull}ms"
 									/>
 								</g>
 							</svg>
@@ -384,50 +361,39 @@
 
 	/* Latte art: milk foam on the crema. */
 	.layer {
-		fill: #fff8ec;
-		/* A tail is its outer and inner contour: only the outline is milk. */
-		fill-rule: evenodd;
 		transform-box: fill-box;
 		transform-origin: 50% 100%;
 	}
-	.layer.chevron {
-		fill: #6b3410;
-		fill-opacity: 0.5;
+	.layer.foam {
+		fill: url(#foam-fill);
 	}
-	.chevrons {
-		filter: blur(0.25px);
+	.layer.band {
+		fill: url(#band-fill);
 	}
 	.layer.shade {
 		fill: #6b3410;
-		fill-opacity: 0.38;
+		fill-opacity: 0.3;
 	}
-	.channel {
+	.stem {
+		fill: #ecd0a8;
 		transform-box: fill-box;
-		transform-origin: 50% 0;
-		fill: #6b3410;
-		fill-opacity: 0.42;
-		filter: blur(0.4px);
-	}
-	/* Black in the mask: where it is drawn, the milk is cut away. */
-	.cut {
-		fill: black;
-		transform-box: fill-box;
-		transform-origin: 50% 0;
+		transform-origin: 100% 0;
 	}
 	/* Each push blooms from where the milk lands, then settles. */
 	.pouring .layer {
 		opacity: 0;
 		animation: bloom var(--for) cubic-bezier(0.2, 0.8, 0.3, 1) var(--at) forwards;
 	}
-	/* The cut runs down from the heart as the jug pulls through. */
-	.pouring .channel,
-	.pouring .cut {
-		transform: scaleY(0);
+	/* The stem runs down from the heart as the jug pulls through. */
+	.pouring .stem {
+		opacity: 0;
+		transform: scale(0);
 		animation: pull var(--for) var(--ease-in-out) var(--at) forwards;
 	}
 	@keyframes pull {
 		to {
-			transform: scaleY(1);
+			opacity: 1;
+			transform: scale(1);
 		}
 	}
 	.milky {
@@ -517,8 +483,7 @@
 			display: none;
 		}
 		.pouring .layer,
-		.pouring .cut,
-		.pouring .channel,
+		.pouring .stem,
 		.milky.pouring {
 			animation: none;
 			opacity: 1;

@@ -147,7 +147,7 @@
 
 - **Warm craft** look (§12): Crema palette (dark + light, following the system), Bricolage Grotesque for big numbers and headings, Inter for body. No serif.
 - **Pour**: on tap, a stream spirals into the cup and the crema floods and settles; a double pours longer.
-- **Milk**: its own tap and animation: a milk stream that draws a **rosetta** (rows of leaves, a heart, a pull-through) on the crema.
+- **Milk**: its own tap and animation: a milk stream that draws an **upright leaf with a heart** (a crescent of foam, leaf pairs, the heart, then the stem pulled down from it) on the crema; the artwork is in `src/lib/art.ts`.
 - **Bag gauge**: level drops as units are logged.
 - SVG + CSS / Web Animations. No WebGL. ≤ ~1.2 s, interruptible on rapid taps, off under `prefers-reduced-motion`. `navigator.vibrate` where supported.
 
