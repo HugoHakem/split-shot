@@ -11,8 +11,31 @@ export type SupplyKind = 'beans' | 'milk';
 /** A tasting note on a bag, as get_supplies returns it: most picked first. */
 export interface TastingNote {
 	note: string;
+	/** How many members pick it (say they taste it). */
 	count: number;
 	mine: boolean;
+	/** Printed on the bag (given when it was added). */
+	on_bag: boolean;
+}
+
+/** The notes offered first, when adding a bag or a note to it. */
+export const NOTE_DEFAULTS = [
+	'chocolate',
+	'nutty',
+	'caramel',
+	'fruity',
+	'citrus',
+	'floral',
+	'bright',
+	'smooth',
+	'bitter'
+];
+/** The most notes a bag holds (as in the database). */
+export const NOTE_MAX = 5;
+/** A note as the database keeps it, or null if it isn't one (letters, spaces, hyphens; up to 20). */
+export function tidyNote(value: string): string | null {
+	const note = value.trim().replace(/\s+/g, ' ').toLowerCase();
+	return /^\p{L}[\p{L} '-]{0,19}$/u.test(note) ? note : null;
 }
 
 export function tastingNotes(supply: Supply): TastingNote[] {

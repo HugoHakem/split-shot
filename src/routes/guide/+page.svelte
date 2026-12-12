@@ -94,9 +94,10 @@
 				can reopen it within a day; after that, ask the treasurer.
 			</p>
 			<p>
-				<strong>Rate the beans</strong> and add <strong>tasting notes</strong>: pick from chocolate,
-				nutty, fruity and the like, or write your own word. Finished bags keep them, so the next buy
-				is easier to choose.
+				<strong>Rate the beans</strong> and say what you taste: tap the
+				<strong>tasting notes</strong>
+				printed on the bag, or add your own while it has fewer than five. Finished bags keep them, so
+				the next buy is easier to choose.
 			</p>
 		</section>
 

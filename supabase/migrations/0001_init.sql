@@ -188,12 +188,23 @@ create table public.bean_votes (
   primary key (supply_id, participant_id)
 );
 
--- A tasting note: one of the app's defaults or a member's own word, lower case.
-create table public.bean_notes (
+-- A bag's tasting notes, five at most (toggle_bean_note): those printed on the
+-- bag (on_bag, given when it is added) and words members add. Lower case.
+create table public.bag_notes (
   supply_id uuid not null references public.supplies (id) on delete cascade,
-  participant_id uuid not null references public.participants (id),
   note text not null check (note = lower(note) and note ~ '^[[:alpha:]][[:alpha:] ''-]{0,19}$'),
-  primary key (supply_id, participant_id, note)
+  on_bag boolean not null default false,
+  added_by uuid references public.participants (id),
+  primary key (supply_id, note)
+);
+
+-- Who tastes which of a bag's notes: picking a note is agreeing with it.
+create table public.bean_notes (
+  supply_id uuid not null,
+  participant_id uuid not null references public.participants (id),
+  note text not null,
+  primary key (supply_id, participant_id, note),
+  foreign key (supply_id, note) references public.bag_notes (supply_id, note) on delete cascade
 );
 
 create table public.audit_events (
@@ -503,6 +514,7 @@ alter table public.entry_shares enable row level security;
 alter table public.supplies enable row level security;
 alter table public.logs enable row level security;
 alter table public.bean_votes enable row level security;
+alter table public.bag_notes enable row level security;
 alter table public.bean_notes enable row level security;
 alter table public.audit_events enable row level security;
 
@@ -519,6 +531,8 @@ create policy supplies_read on public.supplies for select to authenticated
 create policy logs_read on public.logs for select to authenticated
   using (group_id = (select public.my_group_id()));
 create policy bean_votes_read on public.bean_votes for select to authenticated
+  using (exists (select 1 from public.supplies s where s.id = supply_id and s.group_id = (select public.my_group_id())));
+create policy bag_notes_read on public.bag_notes for select to authenticated
   using (exists (select 1 from public.supplies s where s.id = supply_id and s.group_id = (select public.my_group_id())));
 create policy bean_notes_read on public.bean_notes for select to authenticated
   using (exists (select 1 from public.supplies s where s.id = supply_id and s.group_id = (select public.my_group_id())));
@@ -1114,11 +1128,40 @@ $$;
 -- 7. Supply functions (beans and milk)
 -- ───────────────────────────────────────────────────────────────────────────
 
+-- A tasting note as kept: trimmed, single-spaced, lower case; letters, spaces,
+-- hyphens and apostrophes, up to 20.
+create function internal.tidy_note(p_note text)
+returns text
+language plpgsql immutable set search_path = ''
+as $$
+declare
+  v text := lower(regexp_replace(btrim(coalesce(p_note, '')), '\s+', ' ', 'g'));
+begin
+  if v !~ '^[[:alpha:]][[:alpha:] ''-]{0,19}$' then
+    raise exception 'A note is a word or two: letters only, up to 20.' using errcode = '22023';
+  end if;
+  return v;
+end;
+$$;
+
+-- Who may remove a bag's tasting notes: the group's owner, and whoever added the bag.
+create function internal.can_edit_notes(p_bag uuid, p_me public.participants)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select exists (
+    select 1 from public.supplies s join public.entries e on e.id = s.entry_id
+    where s.id = p_bag and s.group_id = p_me.group_id
+      and (p_me.role = 'owner' or e.created_by = p_me.id))
+$$;
+
 -- A bag of beans or some milk, paid from the pot (treasurer only) or by the
--- member who bought it. size: grams (beans) or millilitres (milk).
+-- member who bought it. size: grams (beans) or millilitres (milk). p_notes:
+-- the tasting notes printed on a bag of beans, five at most.
 create function public.add_supply(
   p_kind text, p_name text, p_size integer, p_price_cents integer,
-  p_paid_from_pot boolean default true, p_roaster text default null, p_origin text default null
+  p_paid_from_pot boolean default true, p_roaster text default null, p_origin text default null,
+  p_notes text[] default null
 )
 returns uuid
 language plpgsql security definer set search_path = ''
@@ -1150,6 +1193,13 @@ begin
           case when p_kind = 'beans' then nullif(btrim(p_origin), '') end,
           p_size, p_price_cents)
   returning id into v_supply;
+  if p_kind = 'beans' and cardinality(p_notes) > 0 then
+    if cardinality(p_notes) > 5 then
+      raise exception 'Five tasting notes at most.' using errcode = '22023';
+    end if;
+    insert into public.bag_notes (supply_id, note, on_bag, added_by)
+    select distinct v_supply, internal.tidy_note(n), true, v_me.id from unnest(p_notes) n;
+  end if;
   perform internal.audit(v_me.group_id, v_me.id, 'supply.add', v_supply,
     jsonb_build_object('kind', p_kind, 'cents', p_price_cents, 'from_pot', p_paid_from_pot));
   return v_supply;
@@ -1275,33 +1325,61 @@ begin
 end;
 $$;
 
--- Tick or untick a tasting note on a bag of beans: one of the app's defaults or
--- the caller's own word (letters, spaces, hyphens; up to 20). Five per person
--- per bag. Returns whether the note is now ticked.
+-- Pick or unpick a tasting note on a bag of beans (picking is agreeing with it):
+-- one of the bag's notes, or a new word while the bag has fewer than five. A
+-- member's word nobody picks any more is removed; those printed on the bag stay.
+-- Returns whether the caller now picks it.
 create function public.toggle_bean_note(p_bag uuid, p_note text)
 returns boolean
 language plpgsql security definer set search_path = ''
 as $$
 declare
   v_me public.participants := internal.me();
-  v_note text := lower(regexp_replace(btrim(coalesce(p_note, '')), '\s+', ' ', 'g'));
+  v_note text := internal.tidy_note(p_note);
 begin
-  if not exists (select 1 from public.supplies
-                 where id = p_bag and group_id = v_me.group_id and kind = 'beans' and voided_at is null) then
+  -- Locked, so two new notes at once can't make six.
+  perform 1 from public.supplies
+  where id = p_bag and group_id = v_me.group_id and kind = 'beans' and voided_at is null
+  for update;
+  if not found then
     raise exception 'Bag not found.' using errcode = 'P0002';
-  end if;
-  if v_note !~ '^[[:alpha:]][[:alpha:] ''-]{0,19}$' then
-    raise exception 'A note is a word or two: letters only, up to 20.' using errcode = '22023';
   end if;
   delete from public.bean_notes where supply_id = p_bag and participant_id = v_me.id and note = v_note;
   if found then
+    delete from public.bag_notes b
+    where b.supply_id = p_bag and b.note = v_note and not b.on_bag
+      and not exists (select 1 from public.bean_notes bn where bn.supply_id = p_bag and bn.note = v_note);
     return false;
   end if;
-  if (select count(*) from public.bean_notes where supply_id = p_bag and participant_id = v_me.id) >= 5 then
-    raise exception 'Five notes per bag at most: untick one first.' using errcode = '22023';
+  if not exists (select 1 from public.bag_notes where supply_id = p_bag and note = v_note) then
+    if (select count(*) from public.bag_notes where supply_id = p_bag) >= 5 then
+      raise exception 'This bag has its five notes: pick one you taste.' using errcode = '22023';
+    end if;
+    insert into public.bag_notes (supply_id, note, added_by) values (p_bag, v_note, v_me.id);
   end if;
   insert into public.bean_notes (supply_id, participant_id, note) values (p_bag, v_me.id, v_note);
   return true;
+end;
+$$;
+
+-- Remove a tasting note from a bag, with everyone's picks of it: the group's
+-- owner or whoever added the bag (internal.can_edit_notes).
+create function public.remove_bean_note(p_bag uuid, p_note text)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_note text := lower(regexp_replace(btrim(coalesce(p_note, '')), '\s+', ' ', 'g'));
+begin
+  if not internal.can_edit_notes(p_bag, v_me) then
+    raise exception 'Only the owner, or whoever added the bag, can remove its notes.' using errcode = '42501';
+  end if;
+  delete from public.bag_notes where supply_id = p_bag and note = v_note;
+  if not found then
+    raise exception 'Note not found.' using errcode = 'P0002';
+  end if;
+  perform internal.audit(v_me.group_id, v_me.id, 'note.remove', p_bag, jsonb_build_object('note', v_note));
 end;
 $$;
 
@@ -1454,14 +1532,15 @@ $$;
 --   my_logs         the caller's taps on it (a double is one coffee)
 --   unit_cents      final cost per unit once finished, estimate while open
 --   can_reopen      finished, and the caller may reopen it (internal.can_reopen)
---   notes           tasting notes, most picked first: [{note, count, mine}]
+--   notes           tasting notes, most picked first: [{note, count, mine, on_bag}]
+--   can_edit_notes  the caller may remove its notes (internal.can_edit_notes)
 create function public.get_supplies()
 returns table (
   id uuid, kind text, name text, roaster text, origin text, size integer, price_cents integer,
   opened_at timestamptz, finished_at timestamptz, from_pot boolean, paid_by_name text,
   paid_by_me boolean, expected_units integer, units_logged bigint, my_units bigint, my_logs bigint,
   unit_cents numeric, avg_rating numeric, rating_count bigint, my_rating smallint,
-  can_reopen boolean, notes jsonb
+  can_reopen boolean, notes jsonb, can_edit_notes boolean
 )
 language plpgsql stable security definer set search_path = ''
 as $$
@@ -1480,11 +1559,16 @@ begin
          round(v.avg, 1), coalesce(v.n, 0), mv.rating,
          internal.can_reopen(s, v_me),
          coalesce((
-           select jsonb_agg(jsonb_build_object('note', n.note, 'count', n.n, 'mine', n.mine)
-                            order by n.n desc, n.note)
-           from (select bn.note, count(*) as n, bool_or(bn.participant_id = v_me.id) as mine
-                 from public.bean_notes bn where bn.supply_id = s.id group by bn.note) n
-         ), '[]'::jsonb)
+           select jsonb_agg(jsonb_build_object('note', bn.note, 'count', p.n, 'mine', p.mine, 'on_bag', bn.on_bag)
+                            order by p.n desc, bn.on_bag desc, bn.note)
+           from public.bag_notes bn
+           cross join lateral (
+             select count(*) as n, coalesce(bool_or(x.participant_id = v_me.id), false) as mine
+             from public.bean_notes x where x.supply_id = bn.supply_id and x.note = bn.note
+           ) p
+           where bn.supply_id = s.id
+         ), '[]'::jsonb),
+         internal.can_edit_notes(s.id, v_me)
   from public.supplies s
   join public.groups g on g.id = s.group_id
   join public.entries e on e.id = s.entry_id

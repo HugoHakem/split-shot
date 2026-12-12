@@ -78,7 +78,7 @@
 > Superseded by §12: `supplies` with `kind (beans|milk)`; ratings and notes stay for beans.
 
 - `bean_bags`: name, roaster, origin, `weight_grams`, `price_cents`, `opened_at`, `finished_at`, `voided_at`, `entry_id` (the money entry that paid for it).
-- Ratings and tasting notes: `bean_votes` (rating 1–5) + `bean_notes`: chips from a default list (chocolate, nutty, caramel, fruity, citrus, floral, bright, smooth, bitter) or your own word (letters, up to 20, lower-cased), five per person per bag.
+- Ratings and tasting notes: `bean_votes` (rating 1–5); `bag_notes`, five per bag at most: those printed on the bag (given when it is added) and words members add (letters, up to 20, lower-cased; a word nobody picks any more goes); `bean_notes`, who picks which (picking is agreeing). The owner and whoever added the bag can remove a note.
 
 ### 4.6 Money entries (Spliit-style)
 

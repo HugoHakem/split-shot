@@ -2,7 +2,7 @@
 -- Bag: £12.00, 250 g at 8 g per shot → 31 expected shots → ~38.71p per shot.
 
 begin;
-select plan(22);
+select plan(28);
 
 create temp table ids (name text primary key, id uuid);
 grant all on ids to authenticated;
@@ -14,7 +14,7 @@ select tests.login((select id from ids where name = 'alice'));
 select public.create_group('Lab', 'Alice');
 create temp table invite as select invite_code from public.groups;
 grant all on invite to authenticated;
-insert into ids select 'bag', public.add_supply('beans', 'Kenya AA', 250, 1200, true);
+insert into ids select 'bag', public.add_supply('beans', 'Kenya AA', 250, 1200, true, null, null, array['Blueberry', 'jasmine']);
 
 select tests.login((select id from ids where name = 'bob'));
 select public.join_group((select invite_code from invite), 'Bob');
@@ -45,20 +45,36 @@ select public.rate_bean_bag((select id from ids where name = 'bag'), 4);
 select results_eq($$ select avg_rating, rating_count, my_rating from public.get_supplies() $$,
   $$ values (4.0::numeric, 1::bigint, 4::smallint) $$, 'ratings');
 
--- Tasting notes: defaults or your own word, tidied to lower case.
-select is(public.toggle_bean_note((select id from ids where name = 'bag'), 'chocolate'), true, 'tick a note');
+-- Tasting notes: five per bag at most, those printed on it first; picking one is
+-- agreeing with it. Tidied to lower case.
+create temp view bag_notes_of as select note from public.bag_notes where supply_id = (select id from ids where name = 'bag');
+grant select on bag_notes_of to authenticated;
+select is((select notes from public.get_supplies()),
+  '[{"note": "blueberry", "count": 0, "mine": false, "on_bag": true}, {"note": "jasmine", "count": 0, "mine": false, "on_bag": true}]'::jsonb,
+  'the notes printed on the bag');
+select is(public.toggle_bean_note((select id from ids where name = 'bag'), 'blueberry'), true, 'pick a note: agree with it');
 select is(public.toggle_bean_note((select id from ids where name = 'bag'), '  Red   Berries '), true,
   'add your own word');
 select throws_ok($$ select public.toggle_bean_note((select id from ids where name = 'bag'), 'see https://x.io') $$,
   '22023', null, 'a note is letters only');
 select is((select notes from public.get_supplies()),
-  '[{"note": "chocolate", "count": 1, "mine": true}, {"note": "red berries", "count": 1, "mine": true}]'::jsonb,
-  'notes are tidied and counted, mine marked');
-select is(public.toggle_bean_note((select id from ids where name = 'bag'), 'Chocolate'), false,
-  'tick it again to untick it');
-select public.toggle_bean_note((select id from ids where name = 'bag'), n) from unnest(array['nutty', 'caramel', 'smooth', 'bright']) n;
+  '[{"note": "blueberry", "count": 1, "mine": true, "on_bag": true}, {"note": "red berries", "count": 1, "mine": true, "on_bag": false}, {"note": "jasmine", "count": 0, "mine": false, "on_bag": true}]'::jsonb,
+  'notes are tidied and counted, mine marked, most picked first');
+select is(public.toggle_bean_note((select id from ids where name = 'bag'), 'Red Berries'), false,
+  'pick it again to unpick it');
+select is((select count(*) from bag_notes_of where note = 'red berries'), 0::bigint, 'a word nobody picks goes');
+select public.toggle_bean_note((select id from ids where name = 'bag'), 'Blueberry');
+select is((select count(*) from bag_notes_of where note = 'blueberry'), 1::bigint, 'notes printed on the bag stay');
+select public.toggle_bean_note((select id from ids where name = 'bag'), n) from unnest(array['nutty', 'caramel', 'smooth']) n;
 select throws_ok($$ select public.toggle_bean_note((select id from ids where name = 'bag'), 'floral') $$,
-  '22023', null, 'five notes per person per bag');
+  '22023', null, 'five notes per bag');
+select throws_ok($$ select public.remove_bean_note((select id from ids where name = 'bag'), 'nutty') $$,
+  '42501', null, 'only the owner, or whoever added the bag, removes notes');
+select tests.login((select id from ids where name = 'alice'));
+select lives_ok($$ select public.remove_bean_note((select id from ids where name = 'bag'), 'Nutty') $$,
+  'the owner removes a note, with its picks');
+select is((select count(*) from bag_notes_of), 4::bigint, 'room for another note');
+select tests.login((select id from ids where name = 'bob'));
 
 -- Bob bought a bag himself.
 insert into ids select 'mine', public.add_supply('beans', 'My own', 250, 1000, false);

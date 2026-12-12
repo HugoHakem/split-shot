@@ -104,6 +104,8 @@
 	const notesOf = tastingNotes;
 	const toggleNote = (s: Supply, note: string) =>
 		run(() => supabase.rpc('toggle_bean_note', { p_bag: s.id, p_note: note }));
+	const removeNote = (s: Supply, note: string) =>
+		run(() => supabase.rpc('remove_bean_note', { p_bag: s.id, p_note: note }));
 	const rate = (s: Supply, rating: number) =>
 		run(() => supabase.rpc('rate_bean_bag', { p_bag: s.id, p_rating: rating }));
 </script>
@@ -314,6 +316,8 @@
 				notes={notesOf(s)}
 				disabled={busy}
 				ontoggle={(note: string) => toggleNote(s, note)}
+				onremove={(note: string) => removeNote(s, note)}
+				canEdit={s.can_edit_notes}
 			/>
 		{/if}
 

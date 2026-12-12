@@ -3,7 +3,13 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Segmented from '#lib/components/Segmented.svelte';
-	import { coffee, type SupplyKind } from '#lib/coffee.svelte.js';
+	import {
+		coffee,
+		NOTE_DEFAULTS,
+		NOTE_MAX,
+		tidyNote,
+		type SupplyKind
+	} from '#lib/coffee.svelte.js';
 	import { errorMessage, parseMoney } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
 	import { supabase } from '#lib/supabase.js';
@@ -32,6 +38,23 @@
 	let name = $state('');
 	let roaster = $state('');
 	let origin = $state('');
+	/** The tasting notes printed on the bag (beans), five at most. */
+	let notes = $state<string[]>([]);
+	let noteWord = $state('');
+	const noteChoices = $derived([
+		...NOTE_DEFAULTS,
+		...notes.filter((n) => !NOTE_DEFAULTS.includes(n))
+	]);
+	const label = (note: string) => note.charAt(0).toUpperCase() + note.slice(1);
+	function toggleNote(note: string) {
+		if (notes.includes(note)) notes = notes.filter((n) => n !== note);
+		else if (notes.length < NOTE_MAX) notes = [...notes, note];
+	}
+	function addNote() {
+		const note = tidyNote(noteWord);
+		if (note && !notes.includes(note) && notes.length < NOTE_MAX) notes = [...notes, note];
+		noteWord = '';
+	}
 	let size = $state(SIZES[initialKind][0].value);
 	const presets = $derived(SIZES[kind]);
 	const isPreset = $derived(presets.some((p) => p.value === size));
@@ -77,7 +100,8 @@
 				p_price_cents: cents,
 				p_paid_from_pot: fromPot,
 				p_roaster: (kind === 'beans' && roaster) || undefined,
-				p_origin: (kind === 'beans' && origin) || undefined
+				p_origin: (kind === 'beans' && origin) || undefined,
+				p_notes: kind === 'beans' && notes.length > 0 ? notes : undefined
 			});
 			if (rpcError) throw rpcError;
 			await coffee.load();
@@ -161,6 +185,63 @@
 				/>
 			</label>
 		</div>
+
+		<!-- The notes printed on the bag: members can then say they taste them too. -->
+		<fieldset class="flex flex-col gap-2">
+			<legend class={[ui.label, 'mb-2']}>Tasting notes on the bag</legend>
+			<div class="flex flex-wrap gap-2">
+				{#each noteChoices as n (n)}
+					{@const picked = notes.includes(n)}
+					<button
+						type="button"
+						class={[
+							'flex min-h-11 press items-center pill border px-3 text-sm font-medium',
+							picked ? 'border-accent bg-accent text-on-accent' : 'border-line text-muted'
+						]}
+						aria-pressed={picked}
+						disabled={!picked && notes.length >= NOTE_MAX}
+						onclick={() => toggleNote(n)}
+					>
+						{label(n)}
+					</button>
+				{/each}
+			</div>
+			{#if notes.length < NOTE_MAX}
+				<div class="flex items-center gap-2">
+					<label class="min-w-0 flex-1">
+						<span class="sr-only">Another note</span>
+						<input
+							class="min-h-11 w-full squircle border border-line bg-surface px-3 text-base"
+							name="note"
+							placeholder="Another, as printed"
+							maxlength="20"
+							autocomplete="off"
+							bind:value={noteWord}
+							onkeydown={(e) => {
+								if (e.key === 'Enter') {
+									e.preventDefault();
+									addNote();
+								}
+							}}
+						/>
+					</label>
+					<button
+						type="button"
+						class="min-h-11 pill border border-line px-4 text-sm font-semibold disabled:opacity-50"
+						disabled={tidyNote(noteWord) === null}
+						onclick={addNote}
+					>
+						Add
+					</button>
+				</div>
+			{/if}
+			<p class="text-sm text-muted">
+				Optional, up to {NOTE_MAX}. Everyone can then tap the ones they taste{notes.length <
+				NOTE_MAX
+					? ', or add their own while there’s room'
+					: ''}.
+			</p>
+		</fieldset>
 	{/if}
 
 	<fieldset class="flex flex-col gap-2">

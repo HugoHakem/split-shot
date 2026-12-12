@@ -69,6 +69,43 @@ export type Database = {
 					}
 				];
 			};
+			bag_notes: {
+				Row: {
+					added_by: string | null;
+					note: string;
+					on_bag: boolean;
+					supply_id: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					added_by?: string | null;
+					note: string;
+					on_bag?: boolean;
+					supply_id: string;
+				};
+				Update: {
+					added_by?: string | null;
+					note?: string;
+					on_bag?: boolean;
+					supply_id?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'bag_notes_added_by_fkey';
+						columns: ['added_by'];
+						isOneToOne: false;
+						referencedRelation: 'participants';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'bag_notes_supply_id_fkey';
+						columns: ['supply_id'];
+						isOneToOne: false;
+						referencedRelation: 'supplies';
+						referencedColumns: ['id'];
+					}
+				];
+			};
 			bean_notes: {
 				Row: {
 					note: string;
@@ -95,11 +132,11 @@ export type Database = {
 						referencedColumns: ['id'];
 					},
 					{
-						foreignKeyName: 'bean_notes_supply_id_fkey';
-						columns: ['supply_id'];
+						foreignKeyName: 'bean_notes_supply_id_note_fkey';
+						columns: ['supply_id', 'note'];
 						isOneToOne: false;
-						referencedRelation: 'supplies';
-						referencedColumns: ['id'];
+						referencedRelation: 'bag_notes';
+						referencedColumns: ['supply_id', 'note'];
 					}
 				];
 			};
@@ -532,6 +569,7 @@ export type Database = {
 				Args: {
 					p_kind: string;
 					p_name: string;
+					p_notes?: string[];
 					p_origin?: string;
 					p_paid_from_pot?: boolean;
 					p_price_cents: number;
@@ -635,6 +673,7 @@ export type Database = {
 				Args: Record<PropertyKey, never>;
 				Returns: {
 					avg_rating: number;
+					can_edit_notes: boolean;
 					can_reopen: boolean;
 					expected_units: number;
 					finished_at: string;
@@ -685,6 +724,7 @@ export type Database = {
 			rate_bean_bag: { Args: { p_bag: string; p_rating: number }; Returns: undefined };
 			reclaim_member: { Args: { p_invite_code: string; p_participant: string }; Returns: string };
 			refresh_invite_code: { Args: Record<PropertyKey, never>; Returns: string };
+			remove_bean_note: { Args: { p_bag: string; p_note: string }; Returns: undefined };
 			remove_member: { Args: { p_participant: string }; Returns: undefined };
 			rename_group: { Args: { p_name: string }; Returns: undefined };
 			reopen_supply: { Args: { p_supply: string }; Returns: undefined };
