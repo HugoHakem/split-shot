@@ -172,7 +172,7 @@
 							>
 								<defs>
 									<filter id="foam" x="-10%" y="-10%" width="120%" height="120%">
-										<feGaussianBlur stdDeviation="0.35" />
+										<feGaussianBlur stdDeviation="0.4" />
 									</filter>
 									<!-- The pull-through cuts the milk, so the crema itself shows down the middle. -->
 									<mask id="pull" maskUnits="userSpaceOnUse" x="0" y="0" width="168" height="168">
@@ -391,11 +391,11 @@
 		transform-origin: 50% 100%;
 	}
 	.layer.chevron {
-		fill: #5e2c0c;
-		fill-opacity: 0.45;
+		fill: #6b3410;
+		fill-opacity: 0.5;
 	}
 	.chevrons {
-		filter: blur(0.45px);
+		filter: blur(0.25px);
 	}
 	.layer.shade {
 		fill: #6b3410;

@@ -41,105 +41,104 @@ export const spineX = (y: number) => 84 + 1.4 * Math.sin(((y - 50) * Math.PI) / 
 
 type V = [number, number];
 
-/** One fluke's size: how far out (w) and up (h) its tip sits from the lowest point. */
-interface Fluke {
-	w: number;
-	h: number;
+/**
+ * One leaf of a rosetta row, as a sideways V opening towards the middle line.
+ * From a sharp point by the middle line at (x, y), a thick lower band runs out
+ * and up to the leaf's pointed tip (w out, h up); from the tip a thinner upper
+ * arm comes back towards the middle but stops short of it. Between the two, a
+ * narrow wedge of coffee points out into the leaf: the slit that makes a
+ * rosetta look feathered. `side` is 1 for the right leaf, -1 for the left;
+ * `tilt` leans the leaf a little about its inner point.
+ */
+function leaf(x: number, y: number, w: number, h: number, side: 1 | -1, tilt = 0): string {
+	const [cos, sin] = [Math.cos(tilt), Math.sin(tilt)];
+	const P = ([dx, dy]: V) => {
+		const sx = side * dx;
+		return `${r1(x + sx * cos - dy * sin * side)} ${r1(y - (sx * sin * side + dy * cos))}`;
+	};
+	const C = (c1: V, c2: V, end: V) => `C${P(c1)} ${P(c2)} ${P(end)}`;
+	const Q = (c: V, end: V) => `Q${P(c)} ${P(end)}`;
+	const inner: V = [1, 0];
+	const tip: V = [w, h];
+	const armEnd: V = [w * 0.28, h * 0.6];
+	const bandTop: V = [1.8, h * 0.11];
+	return [
+		`M${P(inner)}`,
+		// Lower edge: out from the middle, rising, then steeply up into the tip.
+		C([w * 0.4, h * 0.1], [w * 0.96, h * 0.34], tip),
+		// Upper edge of the arm, back towards the middle, tapering to a fine point…
+		C([w * 0.84, h * 0.84], [w * 0.5, h * 0.66], armEnd),
+		// …its underside leaving that point along the same line, out to the slit,
+		C([w * 0.44, h * 0.6], [w * 0.6, h * 0.55], [w * 0.72, h * 0.56]),
+		// whose end is rounded, like a groove dragged through the milk;
+		Q([w * 0.8, h * 0.54], [w * 0.7, h * 0.48]),
+		// then along the top of the band back to the middle, capped with a curve.
+		C([w * 0.56, h * 0.38], [w * 0.28, h * 0.2], bandTop),
+		Q([0, h * 0.06], inner),
+		'Z'
+	].join(' ');
 }
 
 /**
- * A whale's tail seen from behind, as one closed contour: from its lowest point
- * (x, y) on the middle line, the lower edge sweeps out and up to each fluke's
- * tip, which curls back in, and the upper edge comes back down into the notch,
- * n above the lowest point. The two flukes may differ slightly, as in a poured
- * one. `lift` raises the lower edge and `drop` lowers the upper edge, most
- * around the fluke's outer middle and least near the tip, which gives the inner
- * contour of the outline: thin by the middle line, full in the belly, running
- * to a point at the tip.
+ * The darker crema between a row's two leaves: a V pointing down at the middle
+ * line, its arms running out into both leaves' slits. Drawn under the milk, so
+ * it shows only in the slits and the gap between the leaves.
  */
-function tail(
-	x: number,
-	y: number,
-	R: Fluke,
-	L: Fluke,
-	n: number,
-	lift = 0,
-	drop = 0,
-	tilt = 0
-): string {
-	// The whole tail may lean a little (tilt, in radians) about its lowest point.
+function chevron(x: number, y: number, w: number, h: number, tilt = 0): string {
 	const [cos, sin] = [Math.cos(tilt), Math.sin(tilt)];
-	const P = (dx: number, dy: number) =>
-		`${r1(x + dx * cos - dy * sin)} ${r1(y - (dx * sin + dy * cos))}`;
-	const half = ({ w, h }: Fluke, side: 1 | -1) => {
+	const P = ([dx, dy]: V) => `${r1(x + dx * cos - dy * sin)} ${r1(y - (dx * sin + dy * cos))}`;
+	// A curved V: each arm swells from the point, then tapers out into the slit.
+	const arm = (side: 1 | -1) => {
 		const X = ([dx, dy]: V): V => [side * dx, dy];
 		return {
-			// The lower edge swings out past the tip before rising into it, and the
-			// upper edge swells before dipping into the notch: an S on each side.
-			lower: [
-				X([w * 0.22, h * 0.18 + lift * 0.6]),
-				X([w * 1.26 - lift * 1.7, h * 0.14 + lift * 1.6])
-			],
-			upper: [
-				X([w * 0.98 - drop * 1.5, h * 0.72 - drop * 1.3]),
-				X([w * 0.22, n + h * 0.36 - drop * 0.5])
-			],
-			tip: X([w * 0.94, h])
+			lower: X([w * 0.2, h * 0.24]),
+			tip: X([w * 0.5, h * 0.52]),
+			upper: X([w * 0.22, h * 0.44])
 		};
 	};
-	const r = half(R, 1);
-	const l = half(L, -1);
-	const C = (c1: V, c2: V, end: V) => `C${P(...c1)} ${P(...c2)} ${P(...end)}`;
-	const notch: V = [0, n - drop];
+	const [R, L] = [arm(1), arm(-1)];
+	const apex: V = [0, h * 0.02];
+	const notch: V = [0, h * 0.38];
 	return [
-		`M${P(0, lift)}`,
-		C(r.lower[0], r.lower[1], r.tip),
-		C(r.upper[0], r.upper[1], notch),
-		C(l.upper[1], l.upper[0], l.tip),
-		C(l.lower[1], l.lower[0], [0, lift]),
-		'Z'
+		`M${P(apex)}`,
+		`Q${P(R.lower)} ${P(R.tip)}`,
+		`Q${P(R.upper)} ${P(notch)}`,
+		`Q${P(L.upper)} ${P(L.tip)}`,
+		`Q${P(L.lower)} ${P(apex)}Z`
 	].join(' ');
 }
 
 /** A small, repeatable wobble per row (no randomness, so every render matches). */
 const wobble = (i: number, salt: number) => Math.sin(i * 12.9898 + salt * 78.233) * 0.5;
 
-/** One row of the rosetta: the tail, the darker crema in its hollow, and its timing. */
+/** One row of the rosetta: its two leaves, the darker crema between them, and its timing. */
 export interface Row extends Leaf {
-	/** Darker crema in the tail's hollow, by the middle line: the chevrons down the rosetta. */
 	chevron: string;
 }
 
 /**
- * The rows, in the coffee's own 168 × 168 box, widest first, each tail nesting
- * in the notch of the one below. Each is drawn as its outer and inner contours
- * in one path (filled even-odd), so only the outline is milk and the coffee
- * shows inside, as in a real rosetta. Each row varies a little in width and in
- * the balance of its two flukes.
+ * The rows, in the coffee's own 168 × 168 box, widest first, each sitting just
+ * above the arm of the row below. The left leaf sits a touch lower than the
+ * right, and each row varies a little in width, balance and lean, so it reads
+ * poured rather than stamped.
  */
 const LAYOUT = (() => {
 	const rows: Row[] = [];
-	let y = 140;
-	let notch = 0;
+	let y = 142;
+	let top = 0;
 	for (let i = 0; i < ROWS; i++) {
 		const k = i / (ROWS - 1);
-		const w = (44 - 25 * k) * (1 + 0.1 * wobble(i, 1));
-		const h = w * 0.74 + 4;
+		const w = (42 - 24 * k) * (1 + 0.08 * wobble(i, 1));
+		const h = w * 0.8 + 3;
 		const lean = 0.07 * wobble(i, 2);
-		const R = { w: w * (1 + lean), h: h * (1 - lean * 0.6) };
-		const L = { w: w * (1 - lean), h: h * (1 + lean * 0.6) };
-		const n = h * 0.55;
-		const t = 5.2 - 2.4 * k;
 		const tilt = 0.05 * wobble(i, 3);
 		const x = spineX(y);
-		const d = `${tail(x, y, R, L, n, 0, 0, tilt)} ${tail(x, y, R, L, n, t, t * 0.7, tilt)}`;
-		const small = (f: Fluke) => ({ w: f.w * 0.5, h: f.h * 0.46 });
-		const chevron = tail(x, y - t - 0.6, small(R), small(L), n * 0.3, 0, 0, tilt);
-		rows.push({ d, chevron, y, at: MILK.a + STEP + i * STEP });
-		notch = y - n;
-		y -= n + 1.2;
+		const d = `${leaf(x, y, w * (1 + lean), h, 1, tilt)} ${leaf(x, y + 1.6, w * (1 - lean), h * (1 + lean), -1, tilt)}`;
+		rows.push({ d, chevron: chevron(x, y, w, h, tilt), y, at: MILK.a + STEP + i * STEP });
+		top = y - h * 0.6;
+		y -= h * 0.64;
 	}
-	return { rows, notch };
+	return { rows, notch: top };
 })();
 export const ROSETTA: Row[] = LAYOUT.rows;
 
@@ -211,7 +210,7 @@ export const CUT = (() => {
 	const right: string[] = [];
 	for (let y = top; y <= bottom; y += 1.5) {
 		const t = (y - top) / (bottom - top);
-		const half = 0.25 + 1.55 * Math.sin(Math.PI * Math.pow(t, 0.8)) ** 0.9;
+		const half = 0.2 + 1.05 * Math.sin(Math.PI * Math.pow(t, 0.8)) ** 0.9;
 		const x = spineX(y) + 1.6 * t * t + 0.35 * Math.sin(y / 3.1);
 		left.push(`${r1(x - half)} ${r1(y)}`);
 		right.push(`${r1(x + half)} ${r1(y)}`);
