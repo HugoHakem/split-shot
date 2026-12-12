@@ -17,6 +17,7 @@ describe('awards', () => {
 	it('reads times of day and gaps', () => {
 		expect(clock(540)).toBe('9:00');
 		expect(clock(640)).toBe('10:40');
+		expect(clock(1470)).toBe('0:30');
 		expect(gap(90)).toBe('2 minutes');
 		expect(gap(60)).toBe('1 minute');
 		expect(gap(75600)).toBe('21 hours');

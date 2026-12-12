@@ -7,6 +7,7 @@
 export const AWARD_KEYS = [
 	'top_shot',
 	'early_bird',
+	'night_owl',
 	'snooze_button',
 	'double_trouble',
 	'latte_lover',
@@ -24,9 +25,9 @@ export function isAwardKey(key: string): key is AwardKey {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** 75 → "1:15", 640 → "10:40". */
+/** 75 → "1:15", 640 → "10:40"; past midnight wraps round, 1470 → "0:30". */
 export function clock(minutes: number): string {
-	const m = Math.round(minutes);
+	const m = Math.round(minutes) % 1440;
 	return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 }
 
@@ -45,6 +46,7 @@ export const AWARDS: Record<AwardKey, { title: string; text: (value: number) => 
 		title: 'Early bird',
 		text: (n) => `First coffee of the day ${n === 1 ? 'once' : `${n} times`}`
 	},
+	night_owl: { title: 'Night owl', text: (n) => `A coffee at ${clock(n)}` },
 	snooze_button: {
 		title: 'Snooze button',
 		text: (n) => `First coffee around ${clock(n)}, on average`

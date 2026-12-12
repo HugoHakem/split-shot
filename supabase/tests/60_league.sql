@@ -97,6 +97,7 @@ select results_eq(
             ('double_trouble', 'Bob', 1),
             ('early_bird', 'Carol', 2),           -- first coffee on days 2 and 4
             ('latte_lover', 'Bob', 1),            -- a tie on milks goes by name
+            ('night_owl', 'Carol', 660),          -- 11:00 on day 3
             ('one_and_done', 'Carol', 3),
             ('snooze_button', 'Carol', 540),      -- the only one with 3+ days: 9:00 on average
             ('top_shot', 'Carol', 3) $$,
@@ -116,7 +117,7 @@ select tests.login((select id from ids where name = 'bob'));
 select results_eq(
   $$ select display_name, award, wins from public.get_trophies() order by display_name, award $$,
   $$ values ('Bob'::text, 'coffee_deprived'::text, 1::bigint), ('Bob', 'early_bird', 1),
-            ('Bob', 'one_and_done', 1), ('Bob', 'top_shot', 1) $$,
+            ('Bob', 'night_owl', 1), ('Bob', 'one_and_done', 1), ('Bob', 'top_shot', 1) $$,
   'the cabinet: last month, ties going by name; this month is not over');
 
 select * from finish();

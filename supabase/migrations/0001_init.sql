@@ -1577,6 +1577,8 @@ $$;
 -- people had a coffee in the period (a league of one is no league).
 --   top_shot        most coffees (value: coffees)
 --   early_bird      most days with the group's first coffee (value: days)
+--   night_owl       the latest coffee of the period; before 5 am counts as the night
+--                   before (value: minutes after the day's midnight, up to 29:00)
 --   snooze_button   latest first coffee of their day on average, 3+ days (value: minutes after midnight)
 --   double_trouble  most doubles (value: doubles)
 --   latte_lover     most milks (value: milks)
@@ -1606,6 +1608,13 @@ begin
   join public.participants p on p.id = f.participant_id
   group by f.participant_id, p.display_name
   order by count(*) desc, p.display_name limit 1;
+
+  return query
+  select 'night_owl'::text, c.participant_id,
+         max(extract(epoch from c.at_time) / 60 + case when c.at_time < '05:00' then 1440 else 0 end)::numeric
+  from internal.award_coffees(p_group, p_from, p_to) c join public.participants p on p.id = c.participant_id
+  group by c.participant_id, p.display_name
+  order by 3 desc, p.display_name limit 1;
 
   return query
   select 'snooze_button'::text, d.participant_id, round(avg(extract(epoch from d.first_at) / 60))

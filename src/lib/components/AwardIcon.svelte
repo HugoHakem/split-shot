@@ -36,6 +36,10 @@
 		<!-- The sun coming up. -->
 		<path d="M3 18h18M7 18a5 5 0 0 1 10 0" />
 		<path d="M12 6v3M5.6 10.6 7.4 12M18.4 10.6 16.6 12M8 21h8" />
+	{:else if award === 'night_owl'}
+		<!-- A crescent moon and a star. -->
+		<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
+		<path d="M17 3v3M15.5 4.5h3" />
 	{:else if award === 'snooze_button'}
 		<!-- A clock, and a "z". -->
 		<circle cx="11" cy="13" r="7" />

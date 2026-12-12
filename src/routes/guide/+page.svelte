@@ -117,7 +117,8 @@
 			<h2>The League</h2>
 			<p>
 				Each month crowns a <strong>top shot</strong>, the one with the most coffees, and hands out
-				a few playful awards: <strong>early bird</strong>, <strong>snooze button</strong>,
+				a few playful awards: <strong>early bird</strong>, <strong>night owl</strong>,
+				<strong>snooze button</strong>,
 				<strong>double trouble</strong>, <strong>latte lover</strong>,
 				<strong>back-to-back</strong>,
 				<strong>one and done</strong>, <strong>coffee deprived</strong> and

@@ -103,7 +103,7 @@
 
 ### 4.8 League
 
-- `league(group_id, period)`: coffees per member; the leader is **Top shot**. Awards (2026-12-12, replacing Most generous and Best taste, which rewarded pre-paying and whoever runs the pot): **Early bird**, **Snooze button** (latest first coffee), **Double trouble**, **Latte lover**, **Back-to-back** (shortest gap, a minute or more), **One and done**, **Coffee deprived** (fewest, only people in the group the whole month; not all time), **Comeback kid** (back after a week or more). Only once two people have had coffee. Monthly by default; a **trophy cabinet** counts each person's wins over finished months, computed from the logs like balances. Definitions in `internal.awards`, wording in `src/lib/awards.ts`.
+- `league(group_id, period)`: coffees per member; the leader is **Top shot**. Awards (2026-12-12, replacing Most generous and Best taste, which rewarded pre-paying and whoever runs the pot): **Early bird**, **Night owl** (latest coffee; before 5 am counts as the night before), **Snooze button** (latest first coffee), **Double trouble**, **Latte lover**, **Back-to-back** (shortest gap, a minute or more), **One and done**, **Coffee deprived** (fewest, only people in the group the whole month; not all time), **Comeback kid** (back after a week or more). Only once two people have had coffee. Monthly by default; a **trophy cabinet** counts each person's wins over finished months, computed from the logs like balances. Definitions in `internal.awards`, wording in `src/lib/awards.ts`.
 
 ### 4.9 Activity and export
 
