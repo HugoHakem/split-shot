@@ -32,7 +32,7 @@
 		</a>
 	</header>
 
-	<main class="docs flex flex-col pb-16">
+	<main class="docs flex flex-col pb-[calc(5rem+env(safe-area-inset-bottom))]">
 		<h1 class="mt-10 font-display text-[40px] leading-none font-bold tracking-[-0.04em]">
 			How it works
 		</h1>

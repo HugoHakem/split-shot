@@ -17,7 +17,7 @@
 <svelte:head><title>Split Shot · your lab's coffee, fairly split</title></svelte:head>
 
 <main
-	class="mx-auto flex min-h-dvh max-w-md flex-col px-6 pt-[max(1.75rem,env(safe-area-inset-top))] pb-8"
+	class="mx-auto flex min-h-dvh max-w-md flex-col px-6 pt-[max(1.75rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]"
 >
 	<header class="flex items-center justify-between">
 		<span class="flex items-center gap-2.5">
