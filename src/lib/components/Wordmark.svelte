@@ -15,8 +15,8 @@
 	 *   0.9 s  the cup slides in under the brew head
 	 *   1.15 s two streams pour
 	 *   1.6 s  impact: the espresso rises and a few drops jump out; the machine's
-	 *          body and top bend into P-H and L; S and T swing in together from
-	 *          the sides, well tilted, and settle upright
+	 *          body and top bend into P-H and L; S and T pop out together from
+	 *          the centre, well tilted, past their place, and settle back
 	 * The drawings are in design/opening/, turned into shapes and movements by
 	 * scripts/wordmark-intro.js (#lib/wordmark-intro.ts). Timing is CSS, except
 	 * the morphs, which are SVG's own animation (the only way to change a shape
@@ -149,18 +149,22 @@
 			     eased in, and out through the middle pose without stopping. -->
 			<g class="pieces">
 				{#each TURN_PIECES as piece, i (i)}
-					<path class="ink" d={piece.front}>
-						<animate
-							attributeName="d"
-							values="{piece.front};{piece.turning};{piece.side}"
-							begin="0.45s"
-							dur="0.6s"
-							fill="freeze"
-							calcMode="spline"
-							keyTimes="0;0.5;1"
-							keySplines="0.45 0 0.8 0.6;0.2 0.4 0.55 1"
-						/>
-					</path>
+					<!-- A piece on the front face also gets a shadow copy that morphs
+					     with it and fades in as the face turns away. -->
+					{#each piece.dim ? ['ink', 'shade dim'] : ['ink'] as paint (paint)}
+						<path class={paint} d={piece.front}>
+							<animate
+								attributeName="d"
+								values="{piece.front};{piece.turning};{piece.side}"
+								begin="0.45s"
+								dur="0.6s"
+								fill="freeze"
+								calcMode="spline"
+								keyTimes="0;0.5;1"
+								keySplines="0.45 0 0.8 0.6;0.2 0.4 0.55 1"
+							/>
+						</path>
+					{/each}
 				{/each}
 				<!-- The I and spout bar fade in as the turn ends, where the
 				     portafilter has become the spouts. -->
@@ -253,6 +257,10 @@
 				ride 600ms linear 450ms both,
 				deepen 600ms var(--ease-in-out) 450ms both;
 		}
+		/* The right leg and group head sit on the front face: they darken too. */
+		.intro .pieces .dim {
+			animation: deepen 600ms var(--ease-in-out) 450ms both;
+		}
 		.intro .head-in {
 			animation: show 180ms var(--ease-out) 870ms both;
 		}
@@ -289,19 +297,19 @@
 			animation: splash 520ms var(--ease-out) both;
 		}
 
-		/* S and T swing in together from the sides, well tilted, and settle
-		   upright on their base. */
+		/* S and T pop out together from the centre, small and well tilted,
+		   overshoot their place outward, and settle back upright on their base. */
 		.intro .pop {
 			transform-box: fill-box;
 			transform-origin: 50% 100%;
-			animation: arrive-side 750ms linear 1650ms both;
+			animation: pop-out 750ms linear 1650ms both;
 		}
 		.intro .s {
-			--from: -110px;
+			--from: 90px;
 			--tilt: -12deg;
 		}
 		.intro .t {
-			--from: 110px;
+			--from: -90px;
 			--tilt: 12deg;
 		}
 
@@ -394,19 +402,19 @@
 			transform: translate(var(--dx), calc(var(--dy) * 0.55)) scale(0.7);
 		}
 	}
-	@keyframes arrive-side {
+	@keyframes pop-out {
 		0% {
 			opacity: 0;
-			transform: translateX(var(--from)) rotate(var(--tilt));
+			transform: translateX(var(--from)) rotate(var(--tilt)) scale(0.6);
 			animation-timing-function: var(--ease-out);
 		}
-		50% {
+		45% {
 			opacity: 1;
-			transform: translateX(calc(var(--from) * -0.05)) rotate(calc(var(--tilt) * -0.33));
+			transform: translateX(calc(var(--from) * -0.15)) rotate(calc(var(--tilt) * -0.33)) scale(1.04);
 			animation-timing-function: ease-in-out;
 		}
-		78% {
-			transform: rotate(calc(var(--tilt) * 0.1));
+		75% {
+			transform: translateX(calc(var(--from) * 0.03)) rotate(calc(var(--tilt) * 0.1));
 			animation-timing-function: ease-in-out;
 		}
 		100% {

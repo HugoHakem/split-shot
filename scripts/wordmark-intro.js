@@ -50,8 +50,14 @@ const FRONT = 'design/opening/front.svg';
 const TURNING = 'design/opening/turning.svg';
 const SIDE = 'design/opening/side.svg';
 
-/** Pieces of the machine, morphed front → turning → side. */
-const PIECES = ['top', 'leg-left', 'leg-right', 'tray', 'head', 'portafilter'];
+/**
+ * Pieces of the machine, morphed front → turning → side, in painting order.
+ * The right leg and group head sit on the front face, so they darken as it
+ * turns away; they're painted first, behind the pieces that hide them at the
+ * end (the left leg, which the right one ends up on, and the top).
+ */
+const PIECES = ['leg-right', 'head', 'top', 'leg-left', 'tray', 'portafilter'];
+const DIMMED = new Set(['leg-right', 'head']);
 /** Details riding along, moved and stretched from one pose to the next. */
 // `fade`: the side face's shadow lifts over the turn ("out") while the front
 // face's deepens as it turns away ("in").
@@ -253,13 +259,14 @@ function threePoses(front, turning, side) {
 	};
 }
 
-const TURN_PIECES = PIECES.map((name) => {
-	return threePoses(
+const TURN_PIECES = PIECES.map((name) => ({
+	dim: DIMMED.has(name),
+	...threePoses(
 		pathById(FRONT, `front-${name}`),
 		pathById(TURNING, `turning-${name}`),
 		pathById(SIDE, `side-turn-${name}`)
-	);
-});
+	)
+}));
 
 function bbox(d) {
 	const pts = flatten(d).flat();
@@ -317,8 +324,8 @@ write(
 // drawings there and rerun. The landing page's opening (Wordmark.svelte).
 
 /** Pieces of the machine in their three poses: front, turning, side. */
-export const TURN_PIECES: { front: string; turning: string; side: string }[] = ${JSON.stringify(
-		TURN_PIECES.map((p) => ({ front: p.front, turning: p.turning, side: p.side })),
+export const TURN_PIECES: { front: string; turning: string; side: string; dim: boolean }[] = ${JSON.stringify(
+		TURN_PIECES.map((p) => ({ front: p.front, turning: p.turning, side: p.side, dim: p.dim })),
 		null,
 		'\t'
 	)};
@@ -385,11 +392,25 @@ const svgMatrix = ({ sx, sy, tx, ty }) => `matrix(${sx} 0 0 ${sy} ${tx} ${ty})`;
 const path = (d, fill, extra = '', rule = 'evenodd') =>
 	`<path fill="${fill}" fill-rule="${rule}" ${extra}d="${d}"/>`;
 const PAINT = { hole: PAGE, crema: CREMA, shade: SHADE };
+/** `a` mixed toward `b` by `t`. */
+const mixHex = (a, b, t) =>
+	'#' +
+	[1, 3, 5]
+		.map((i) => {
+			const [x, y] = [parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16)];
+			return Math.round(x + (y - x) * t)
+				.toString(16)
+				.padStart(2, '0');
+		})
+		.join('');
 
 /** The machine at turn `t`: 0 front, 0.5 turning, 1 side. */
 function turn(t, { slit = true } = {}) {
 	const pieces = TURN_PIECES.map((p) =>
-		path(t <= 0.5 ? between(p.front, p.turning, t * 2) : between(p.turning, p.side, t * 2 - 1), INK)
+		path(
+			t <= 0.5 ? between(p.front, p.turning, t * 2) : between(p.turning, p.side, t * 2 - 1),
+			p.dim ? mixHex(INK, SHADE, 0.9 * t * t) : INK
+		)
 	).join('');
 	const details = TURN_DETAILS.filter((x) => slit || x.name !== 'slit')
 		.map((x) => {
@@ -412,9 +433,9 @@ const cup = (dx = 0, opacity = 1) =>
 const streams = (clip = '') =>
 	path(piece('crema stream'), CREMA, clip) + path(piece('crema stream right'), CREMA, clip);
 const coffee = path(piece('crema coffee'), CREMA);
-/** S or T sliding in from outside, tilted a little. */
-const sliding = (cls, base, dx, tilt, opacity = 1) =>
-	`<g opacity="${opacity}" transform="translate(${dx} 0) rotate(${tilt} ${base[0]} ${base[1]})">${path(piece(cls), INK)}</g>`;
+/** S or T popping out from the centre: offset, tilted, scaled from its base. */
+const sliding = (cls, base, dx, tilt, opacity = 1, scale = 1) =>
+	`<g opacity="${opacity}" transform="translate(${dx} 0) rotate(${tilt} ${base[0]} ${base[1]}) translate(${base[0]} ${base[1]}) scale(${scale}) translate(${-base[0]} ${-base[1]})">${path(piece(cls), INK)}</g>`;
 const S_BASE = [246, 951];
 const T_BASE = [997, 952];
 const DROPS = [
@@ -445,24 +466,24 @@ const FRAMES = [
 	],
 	[
 		'08-impact',
-		'impact: the machine bends into the letters, a few drops, S and T on their way',
+		'impact: the machine bends into the letters, a few drops, S and T pop out',
 		side(between(ph.from, ph.to, 0.5), between(l.from, l.to, 0.5), { slit: false }) +
 			cup() +
 			streams() +
 			coffee +
 			drops(0.5) +
-			sliding('ink pop s', S_BASE, -60, -9, 0.5) +
-			sliding('ink pop t', T_BASE, 60, 9, 0.5)
+			sliding('ink pop s', S_BASE, 70, -9, 0.6, 0.75) +
+			sliding('ink pop t', T_BASE, -70, 9, 0.6, 0.75)
 	],
 	[
 		'09-settle',
-		'S and T swing past upright, about to settle',
+		'S and T pop out past their place, about to settle back',
 		letters +
 			cup() +
 			streams() +
 			coffee +
-			sliding('ink pop s', S_BASE, 5, 4, 1) +
-			sliding('ink pop t', T_BASE, -5, -4, 1)
+			sliding('ink pop s', S_BASE, -14, 4, 1, 1.03) +
+			sliding('ink pop t', T_BASE, 14, -4, 1, 1.03)
 	],
 	[
 		'10-final',

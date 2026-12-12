@@ -19,7 +19,8 @@ The machine is made of pieces that keep their identity through the turn:
   -top -leg-left -leg-right -tray -head (group head) -portafilter
 and details that ride along: -gauge (page colour) -needle (accent)
 -slit (page colour) -shade (shadow on the side face, fading out over the
-turn) -darken (shadow on the front face, deepening over the turn).
+turn) -darken (shadow on the top's front face, deepening over the turn; the
+right leg and group head darken by themselves).
 Each piece morphs from front.svg through turning.svg to side.svg; keep
 every piece one closed outline. A detail missing from a drawing folds
 away at its edge (the front's left, the side's right).
