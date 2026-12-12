@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import ThemeIcon from '#lib/components/ThemeIcon.svelte';
+	import Select from '#lib/components/Select.svelte';
 	import { CURRENCIES, currencyLabel, errorMessage, formatMoney, initials } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
 	import { coffee } from '#lib/coffee.svelte.js';
@@ -360,11 +361,11 @@
 						{currencyLabel(group.group.currency)}. Fixed once money is recorded.
 					</span>
 				{:else}
-					<select class={ui.input} value={group.group.currency} onchange={setCurrency}>
+					<Select value={group.group.currency} onchange={setCurrency}>
 						{#each CURRENCIES as code (code)}
 							<option value={code}>{currencyLabel(code)}</option>
 						{/each}
-					</select>
+					</Select>
 					<span class="text-sm text-muted">
 						You can change it until the first purchase or top-up.
 					</span>

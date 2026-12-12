@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Screen from '#lib/components/Screen.svelte';
+	import Select from '#lib/components/Select.svelte';
 	import { CURRENCIES, currencyLabel, errorMessage, guessCurrency } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
 	import { SELF_HOSTING_URL } from '#lib/links.js';
@@ -183,11 +184,11 @@
 
 			<label class="flex flex-col gap-2">
 				<span class={ui.label}>Currency</span>
-				<select class={ui.input} name="currency" bind:value={currency}>
+				<Select name="currency" bind:value={currency}>
 					{#each CURRENCIES as code (code)}
 						<option value={code}>{currencyLabel(code)}</option>
 					{/each}
-				</select>
+				</Select>
 				<span class="text-sm text-muted">
 					You can change it until the first purchase or top-up.
 				</span>

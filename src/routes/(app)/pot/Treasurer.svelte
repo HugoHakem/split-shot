@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Select from '#lib/components/Select.svelte';
 	import { coffee } from '#lib/coffee.svelte.js';
 	import { errorMessage, formatMoney, parseMoney, paypalHandleFrom } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
@@ -283,12 +284,12 @@
 			<div class="flex gap-2">
 				<label class="flex-1">
 					<span class="sr-only">New treasurer</span>
-					<select class={ui.input} name="successor" bind:value={successor} required>
+					<Select name="successor" bind:value={successor} required>
 						<option value="" disabled>Choose someone</option>
 						{#each others as member (member.id)}
 							<option value={member.id}>{member.display_name}</option>
 						{/each}
-					</select>
+					</Select>
 				</label>
 				<button
 					type="submit"
