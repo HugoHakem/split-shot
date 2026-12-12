@@ -297,8 +297,9 @@
 			animation: splash 520ms var(--ease-out) both;
 		}
 
-		/* S and T pop out together from the centre, small and well tilted,
-		   overshoot their place outward, and settle back upright on their base. */
+		/* S and T pop out together from the centre, small and leaning in toward
+		   the cup, swing outward past their place as if thrown by the splash, and
+		   settle back upright on their base. */
 		.intro .pop {
 			transform-box: fill-box;
 			transform-origin: 50% 100%;
@@ -306,11 +307,11 @@
 		}
 		.intro .s {
 			--from: 90px;
-			--tilt: -12deg;
+			--tilt: 12deg;
 		}
 		.intro .t {
 			--from: -90px;
-			--tilt: 12deg;
+			--tilt: -12deg;
 		}
 
 		:global(.intro-seen) .intro * {

@@ -472,8 +472,8 @@ const FRAMES = [
 			streams() +
 			coffee +
 			drops(0.5) +
-			sliding('ink pop s', S_BASE, 70, -9, 0.6, 0.75) +
-			sliding('ink pop t', T_BASE, -70, 9, 0.6, 0.75)
+			sliding('ink pop s', S_BASE, 70, 9, 0.6, 0.75) +
+			sliding('ink pop t', T_BASE, -70, -9, 0.6, 0.75)
 	],
 	[
 		'09-settle',
@@ -482,8 +482,8 @@ const FRAMES = [
 			cup() +
 			streams() +
 			coffee +
-			sliding('ink pop s', S_BASE, -14, 4, 1, 1.03) +
-			sliding('ink pop t', T_BASE, 14, -4, 1, 1.03)
+			sliding('ink pop s', S_BASE, -14, -4, 1, 1.03) +
+			sliding('ink pop t', T_BASE, 14, 4, 1, 1.03)
 	],
 	[
 		'10-final',
