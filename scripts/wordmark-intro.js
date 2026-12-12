@@ -6,8 +6,10 @@
  * Reads:
  * - design/opening/front.svg: the machine seen from the front (paths
  *   front-body, front-cuts, front-needles).
+ * - design/opening/turning.svg: halfway through the turn (turning-body,
+ *   turning-shade, turning-cuts, turning-needles).
  * - design/opening/side.svg: the plain machine seen from the side (side-body
- *   bends into P-H, side-top into L).
+ *   bends into P-H, side-top into L, side-cuts fades at the impact).
  * - the letters P-H and L, from src/lib/components/Wordmark.svelte.
  * Writes:
  * - src/lib/wordmark-intro.ts: the shapes Wordmark.svelte plays.
@@ -44,8 +46,13 @@ function pathById(file, id) {
 const FRONT_BODY = pathById('design/opening/front.svg', 'front-body');
 const FRONT_CUTS = pathById('design/opening/front.svg', 'front-cuts');
 const FRONT_NEEDLES = pathById('design/opening/front.svg', 'front-needles');
+const TURN_BODY = pathById('design/opening/turning.svg', 'turning-body');
+const TURN_SHADE = pathById('design/opening/turning.svg', 'turning-shade');
+const TURN_CUTS = pathById('design/opening/turning.svg', 'turning-cuts');
+const TURN_NEEDLES = pathById('design/opening/turning.svg', 'turning-needles');
 const PH_FROM = pathById('design/opening/side.svg', 'side-body');
 const L_FROM = pathById('design/opening/side.svg', 'side-top');
+const SIDE_CUTS = pathById('design/opening/side.svg', 'side-cuts');
 
 // --- Paths to points ------------------------------------------------------
 
@@ -232,6 +239,11 @@ write(
 export const FRONT_BODY = '${FRONT_BODY}';
 export const FRONT_CUTS = '${FRONT_CUTS}';
 export const FRONT_NEEDLES = '${FRONT_NEEDLES}';
+export const TURN_BODY = '${TURN_BODY}';
+export const TURN_SHADE = '${TURN_SHADE}';
+export const TURN_CUTS = '${TURN_CUTS}';
+export const TURN_NEEDLES = '${TURN_NEEDLES}';
+export const SIDE_CUTS = '${SIDE_CUTS}';
 
 export const PH_FROM = '${ph.from}';
 export const PH_TO = '${ph.to}';
@@ -249,6 +261,21 @@ const INK = '#F6E7D2';
 const CREMA = '#E9B97A';
 const PAGE = '#17100C';
 
+/** `a` mixed with `b` by `t` (0 to 1), for the shaded side while it turns. */
+function mix(a, b, t) {
+	const ch = (hex, i) => parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16);
+	return (
+		'#' +
+		[0, 1, 2]
+			.map((i) =>
+				Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * t)
+					.toString(16)
+					.padStart(2, '0')
+			)
+			.join('')
+	);
+}
+
 /** The morph at `t` (0 to 1), by moving each traced point along its way. */
 function between(from, to, t) {
 	const nums = (s) => s.match(/-?\d*\.?\d+/g).map(Number);
@@ -261,26 +288,31 @@ function between(from, to, t) {
 	});
 }
 
-const path = (d, fill, extra = '') => `<path fill="${fill}" fill-rule="evenodd" ${extra}d="${d}"/>`;
-const front = (scaleX = 1) =>
-	`<g transform="translate(617 0) scale(${scaleX} 1) translate(-617 0)">${path(FRONT_BODY, INK)}${path(FRONT_CUTS, PAGE)}${path(FRONT_NEEDLES, CREMA)}</g>`;
-const side = (phD, lD, scaleX = 1) =>
-	`<g transform="translate(617 0) scale(${scaleX} 1) translate(-617 0)">${path(phD, INK)}${path(lD, INK)}${path(MACHINE, INK)}</g>`;
-const cup = path(piece('ink cup'), INK);
+const path = (d, fill, extra = '', rule = 'evenodd') =>
+	`<path fill="${fill}" fill-rule="${rule}" ${extra}d="${d}"/>`;
+
+// The turn is three drawings handed over in quick crossfades (Wordmark.svelte).
+const front = () =>
+	`${path(FRONT_BODY, INK, '', 'nonzero')}${path(FRONT_CUTS, PAGE)}${path(FRONT_NEEDLES, CREMA, '', 'nonzero')}`;
+const turning = () =>
+	`${path(TURN_BODY, INK, '', 'nonzero')}${path(TURN_SHADE, mix(INK, PAGE, 0.15))}${path(TURN_CUTS, PAGE)}${path(TURN_NEEDLES, CREMA, '', 'nonzero')}`;
+const side = (phD, lD, { cuts = true } = {}) =>
+	`${path(phD, INK)}${path(lD, INK)}${path(MACHINE, INK)}${cuts ? path(SIDE_CUTS, PAGE) : ''}`;
+const cup = (dx = 0, opacity = 1) =>
+	`<g opacity="${opacity}" transform="translate(${dx} 0)">${path(piece('ink cup'), INK)}</g>`;
 const streams = (clip = '') =>
 	path(piece('crema stream'), CREMA, clip) + path(piece('crema stream right'), CREMA, clip);
 const coffee = path(piece('crema coffee'), CREMA);
-/** S or T, popping on its base: scaled, tilted, faded. */
-const popped = (cls, base, scale, tilt, opacity = 1) =>
-	`<g opacity="${opacity}" transform="translate(${base[0]} ${base[1]}) rotate(${tilt}) scale(${scale}) translate(${-base[0]} ${-base[1]})">${path(piece(cls), INK)}</g>`;
+/** S or T sliding in from outside, tilted a little. */
+const sliding = (cls, base, dx, tilt, opacity = 1) =>
+	`<g opacity="${opacity}" transform="translate(${dx} 0) rotate(${tilt} ${base[0]} ${base[1]})">${path(piece(cls), INK)}</g>`;
 const S_BASE = [246, 951];
 const T_BASE = [997, 952];
 const DROPS = [
-	[11, -160, -170],
-	[8, -80, -240],
-	[12, 15, -265],
-	[7, 95, -225],
-	[10, 175, -150]
+	[7, -110, -120],
+	[5, -40, -170],
+	[6, 60, -160],
+	[5, 120, -110]
 ];
 const drops = (t) =>
 	DROPS.map(
@@ -292,36 +324,44 @@ const letters =
 
 const FRAMES = [
 	['01-front', 'the machine, from the front', front()],
-	['02-turning', 'turning to the side (front view narrowing)', front(0.35)],
+	[
+		'02-turning',
+		'turning: the front slides right and narrows, the shaded side opens on the left',
+		turning()
+	],
 	['03-side', 'the plain machine, from the side', side(PH_FROM, L_FROM)],
-	['04-cup', 'the cup appears', side(PH_FROM, L_FROM) + cup],
-	['05-pour', 'the streams pour', side(PH_FROM, L_FROM) + cup + streams('clip-path="url(#half)" ')],
+	['04-cup', 'the cup slides in under the brew head', side(PH_FROM, L_FROM) + cup(60, 0.6)],
+	[
+		'05-pour',
+		'the streams pour',
+		side(PH_FROM, L_FROM) + cup() + streams('clip-path="url(#half)" ')
+	],
 	[
 		'06-impact',
-		'impact: the machine bends, drops jump, S and T appear',
-		side(between(ph.from, ph.to, 0.5), between(l.from, l.to, 0.5)) +
-			cup +
+		'impact: the machine bends into the letters, a few drops, S and T on their way',
+		side(between(ph.from, ph.to, 0.5), between(l.from, l.to, 0.5), { cuts: false }) +
+			cup() +
 			streams() +
 			coffee +
 			drops(0.5) +
-			popped('ink pop s', S_BASE, 0.6, -10, 0.6) +
-			popped('ink pop t', T_BASE, 0.6, 10, 0.6)
+			sliding('ink pop s', S_BASE, -70, -4, 0.4) +
+			sliding('ink pop t', T_BASE, 70, 4, 0.4)
 	],
 	[
 		'07-pop',
-		'S and T overshoot, tilted',
+		'S and T slide into place, tilted a little',
 		letters +
-			cup +
+			cup() +
 			streams() +
 			coffee +
-			popped('ink pop s', S_BASE, 1.06, -10) +
-			popped('ink pop t', T_BASE, 1.06, 10)
+			sliding('ink pop s', S_BASE, -27, -2, 0.85) +
+			sliding('ink pop t', T_BASE, 27, 2, 0.85)
 	],
 	[
 		'08-final',
 		'the wordmark',
 		letters +
-			cup +
+			cup() +
 			streams() +
 			coffee +
 			path(piece('ink pop s'), INK) +

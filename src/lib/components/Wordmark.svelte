@@ -28,7 +28,12 @@
 		L_FROM,
 		L_TO,
 		PH_FROM,
-		PH_TO
+		PH_TO,
+		SIDE_CUTS,
+		TURN_BODY,
+		TURN_CUTS,
+		TURN_NEEDLES,
+		TURN_SHADE
 	} from '#lib/wordmark-intro.js';
 
 	interface Props {
@@ -44,11 +49,10 @@
 
 	/** Drops thrown out of the cup at the impact: where they land, relative. */
 	const DROPS = [
-		{ r: 11, dx: -160, dy: -170 },
-		{ r: 8, dx: -80, dy: -240 },
-		{ r: 12, dx: 15, dy: -265 },
-		{ r: 7, dx: 95, dy: -225 },
-		{ r: 10, dx: 175, dy: -150 }
+		{ r: 7, dx: -110, dy: -120 },
+		{ r: 5, dx: -40, dy: -170 },
+		{ r: 6, dx: 60, dy: -160 },
+		{ r: 5, dx: 120, dy: -110 }
 	];
 
 	let svg: SVGSVGElement;
@@ -58,7 +62,7 @@
 	// when the page was opened from another one in the app).
 	$effect(() => {
 		if (!intro) return;
-		const clock = svg.querySelector('.side')?.getAnimations()[0];
+		const clock = svg.querySelector('.side')?.getAnimations().at(-1);
 		if (typeof clock?.currentTime === 'number') svg.setCurrentTime(clock.currentTime / 1000);
 	});
 </script>
@@ -70,15 +74,6 @@
 	role="img"
 	aria-label="Split Shot"
 >
-	{#if intro}
-		<!-- The machine from the front (opening only) -->
-		<g class="only-intro front">
-			<path class="ink" d={FRONT_BODY} />
-			<path class="hole" d={FRONT_CUTS} />
-			<path class="crema" d={FRONT_NEEDLES} />
-		</g>
-	{/if}
-
 	<!-- S -->
 	<path
 		class="ink pop s"
@@ -130,33 +125,48 @@
 	/>
 
 	{#if intro}
-		<!-- The plain machine from the side; its body and top bend into P-H and L -->
-		<g class="only-intro side">
-			<path class="ink" fill-rule="evenodd" d={PH_FROM}>
-				<animate
-					attributeName="d"
-					values="{PH_FROM};{PH_TO}"
-					begin="1.6s"
-					dur="0.45s"
-					fill="freeze"
-					calcMode="spline"
-					keyTimes="0;1"
-					keySplines="0.23 1 0.32 1"
-				/>
-			</path>
-			<path class="ink" d={L_FROM}>
-				<animate
-					attributeName="d"
-					values="{L_FROM};{L_TO}"
-					begin="1.62s"
-					dur="0.45s"
-					fill="freeze"
-					calcMode="spline"
-					keyTimes="0;1"
-					keySplines="0.23 1 0.32 1"
-				/>
-			</path>
-			<path class="ink" fill-rule="evenodd" d={MACHINE} />
+		<!-- The turn: front, turning, side. The side's body and top bend into P-H
+		     and L at the impact; the front and turning drawings paint on top. -->
+		<g class="only-intro turn">
+			<g class="side">
+				<path class="ink" fill-rule="evenodd" d={PH_FROM}>
+					<animate
+						attributeName="d"
+						values="{PH_FROM};{PH_TO}"
+						begin="1.6s"
+						dur="0.45s"
+						fill="freeze"
+						calcMode="spline"
+						keyTimes="0;1"
+						keySplines="0.23 1 0.32 1"
+					/>
+				</path>
+				<path class="ink" d={L_FROM}>
+					<animate
+						attributeName="d"
+						values="{L_FROM};{L_TO}"
+						begin="1.62s"
+						dur="0.45s"
+						fill="freeze"
+						calcMode="spline"
+						keyTimes="0;1"
+						keySplines="0.23 1 0.32 1"
+					/>
+				</path>
+				<path class="ink" fill-rule="evenodd" d={MACHINE} />
+				<path class="hole slit" d={SIDE_CUTS} />
+			</g>
+			<g class="turning">
+				<path class="ink" d={TURN_BODY} />
+				<path class="shade" d={TURN_SHADE} />
+				<path class="hole" d={TURN_CUTS} />
+				<path class="crema" d={TURN_NEEDLES} />
+			</g>
+			<g class="front">
+				<path class="ink" d={FRONT_BODY} />
+				<path class="hole" d={FRONT_CUTS} />
+				<path class="crema" d={FRONT_NEEDLES} />
+			</g>
 		</g>
 		{#each DROPS as drop, i (i)}
 			<circle
@@ -182,6 +192,10 @@
 	.hole {
 		fill: var(--c-bg);
 	}
+	/* The side face in shadow while the machine turns. */
+	.shade {
+		fill: color-mix(in oklab, var(--c-text) 85%, var(--c-bg));
+	}
 	.only-intro {
 		display: none;
 	}
@@ -191,34 +205,51 @@
 		.intro .only-intro {
 			display: inline;
 		}
-		/* The S and T tilt past the edges while they settle. */
+		/* S and T lean past the edges while they settle. */
 		.intro {
 			overflow: visible;
 		}
 
-		/* Front view: appears, holds, then turns away (narrows to nothing). */
+		/* The turn: the whole machine breathes in and out horizontally while
+		   the three drawings hand over (front → turning at 0.5 s, turning →
+		   side at 0.7 s), so the swaps read as one movement. */
+		.intro .turn {
+			transform-box: view-box;
+			transform-origin: 617px 660px;
+			animation:
+				breathe 500ms var(--ease-in-out) 450ms both,
+				hide 1ms 2070ms both;
+		}
 		.intro .front {
 			transform-box: view-box;
-			transform-origin: 617px 660px;
 			animation:
 				fade-up 300ms var(--ease-out) both,
-				turn-away 200ms cubic-bezier(0.55, 0, 1, 0.45) 450ms both;
+				hide 60ms 500ms both;
 		}
-		/* Side view: widens from nothing, then gives way to the real letters. */
-		.intro .side {
-			transform-box: view-box;
-			transform-origin: 617px 660px;
+		.intro .turning {
 			animation:
-				turn-in 260ms var(--ease-out) 650ms both,
+				show 60ms 500ms both,
+				hide 60ms 700ms both;
+		}
+		.intro .side {
+			animation:
+				show 60ms 700ms both,
 				hide 1ms 2070ms both;
+		}
+		/* The side face brightens from its shade as it comes round. */
+		.intro .side .ink {
+			animation: brighten 300ms var(--ease-out) 700ms both;
+		}
+		.intro .slit {
+			animation: hide 120ms 1600ms both;
 		}
 		.intro .settle {
 			animation: show 1ms 2070ms both;
 		}
 
+		/* The cup slides in under the brew head. */
 		.intro .cup {
-			transform-box: fill-box;
-			animation: fade-up 300ms var(--ease-out) 900ms both;
+			animation: slide-in 320ms var(--ease-out) 850ms both;
 		}
 
 		/* Falling: slow at the spout, faster as it drops. */
@@ -236,22 +267,24 @@
 		.intro .drop {
 			transform-box: fill-box;
 			transform-origin: center;
-			animation: splash 560ms var(--ease-out) both;
+			animation: splash 520ms var(--ease-out) both;
 		}
 
-		/* S and T pop up tilted, overshoot, and wobble upright on their base. */
+		/* S and T slide in from the sides, tilted a little, and settle on their base. */
 		.intro .pop {
 			transform-box: fill-box;
 			transform-origin: 50% 100%;
-			animation: pop 780ms linear both;
+			animation: arrive-side 650ms var(--ease-out) both;
 		}
 		.intro .s {
-			--tilt: -10deg;
-			animation-delay: 1680ms;
+			--from: -90px;
+			--tilt: -4deg;
+			animation-delay: 1650ms;
 		}
 		.intro .t {
-			--tilt: 10deg;
-			animation-delay: 1730ms;
+			--from: 90px;
+			--tilt: 4deg;
+			animation-delay: 1700ms;
 		}
 
 		:global(.intro-seen) .intro * {
@@ -268,14 +301,9 @@
 			transform: translateY(24px);
 		}
 	}
-	@keyframes turn-away {
-		to {
-			transform: scaleX(0);
-		}
-	}
-	@keyframes turn-in {
-		from {
-			transform: scaleX(0);
+	@keyframes breathe {
+		50% {
+			transform: scaleX(0.94);
 		}
 	}
 	@keyframes show {
@@ -286,6 +314,17 @@
 	@keyframes hide {
 		to {
 			opacity: 0;
+		}
+	}
+	@keyframes brighten {
+		from {
+			fill: color-mix(in oklab, var(--c-text) 85%, var(--c-bg));
+		}
+	}
+	@keyframes slide-in {
+		from {
+			opacity: 0;
+			transform: translateX(90px);
 		}
 	}
 	@keyframes pour {
@@ -321,24 +360,14 @@
 			transform: translate(var(--dx), calc(var(--dy) * 0.55)) scale(0.7);
 		}
 	}
-	@keyframes pop {
+	@keyframes arrive-side {
 		0% {
 			opacity: 0;
-			transform: translateY(8%) scale(0.4) rotate(var(--tilt));
-			animation-timing-function: var(--ease-out);
+			transform: translateX(var(--from)) rotate(var(--tilt));
 		}
-		40% {
+		60% {
 			opacity: 1;
-			transform: scale(1.06) rotate(var(--tilt));
-			animation-timing-function: ease-in-out;
-		}
-		65% {
-			transform: scale(0.99) rotate(calc(var(--tilt) * -0.4));
-			animation-timing-function: ease-in-out;
-		}
-		85% {
-			transform: rotate(calc(var(--tilt) * 0.15));
-			animation-timing-function: ease-in-out;
+			transform: translateX(calc(var(--from) * -0.05)) rotate(calc(var(--tilt) * -0.4));
 		}
 		100% {
 			transform: none;

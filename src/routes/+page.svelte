@@ -77,10 +77,10 @@
 	/* After the opening's impact (Wordmark.svelte), the words, then the buttons. */
 	@media (prefers-reduced-motion: no-preference) {
 		.after-intro {
-			animation: arrive 480ms var(--ease-out) 2050ms both;
+			animation: arrive 480ms var(--ease-out) 1950ms both;
 		}
 		.buttons {
-			animation-delay: 2150ms;
+			animation-delay: 2050ms;
 		}
 		:global(.intro-seen) .after-intro {
 			animation: none;

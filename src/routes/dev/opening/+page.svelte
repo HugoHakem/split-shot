@@ -12,12 +12,12 @@
 	const END = 2700;
 	const MARKS = [
 		{ at: 0, label: 'Front' },
-		{ at: 450, label: 'Turn' },
-		{ at: 900, label: 'Cup' },
+		{ at: 500, label: 'Turn' },
+		{ at: 850, label: 'Cup' },
 		{ at: 1150, label: 'Pour' },
 		{ at: 1600, label: 'Impact' },
-		{ at: 1700, label: 'Pop' },
-		{ at: 2500, label: 'Done' }
+		{ at: 1650, label: 'S and T' },
+		{ at: 2400, label: 'Done' }
 	];
 	const SPEEDS = [1, 0.5, 0.25, 0.1];
 
