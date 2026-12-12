@@ -5,6 +5,7 @@
 	import { coffee } from '#lib/coffee.svelte.js';
 	import { errorMessage, formatMoney } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
+	import { TAPPED } from '#lib/onboarding.js';
 	import { ui } from '#lib/ui.js';
 
 	const SIZES = [
@@ -19,6 +20,8 @@
 	let undoing = $state(false);
 	// Milk with none on the shelf: say so where the tap happened, instead of nagging up front.
 	let noMilk = $state(false);
+	// Until this phone has logged a coffee, the line under the count says how.
+	let tapped = $state(localStorage.getItem(TAPPED) !== null);
 
 	const currency = $derived(group.group?.currency ?? 'GBP');
 	const bag = $derived(coffee.current('beans'));
@@ -33,14 +36,16 @@
 	const singles = $derived(count - doubles);
 	const milks = $derived(coffee.milks.length);
 	const summary = $derived(
-		[
-			count === 1 ? 'coffee' : 'coffees',
-			doubles && `${doubles} double${doubles > 1 ? 's' : ''}`,
-			singles && `${singles} single${singles > 1 ? 's' : ''}`,
-			milks && `${milks} milk${milks > 1 ? 's' : ''}`
-		]
-			.filter(Boolean)
-			.join(' · ')
+		count === 0 && !tapped && bag
+			? 'tap the cup for your first coffee'
+			: [
+					count === 1 ? 'coffee' : 'coffees',
+					doubles && `${doubles} double${doubles > 1 ? 's' : ''}`,
+					singles && `${singles} single${singles > 1 ? 's' : ''}`,
+					milks && `${milks} milk${milks > 1 ? 's' : ''}`
+				]
+					.filter(Boolean)
+					.join(' · ')
 	);
 	const latest = $derived(coffee.today[0]);
 
@@ -61,6 +66,10 @@
 	}
 
 	function logShot() {
+		if (!tapped) {
+			tapped = true;
+			localStorage.setItem(TAPPED, '1');
+		}
 		pour += 1;
 		void act(() => coffee.log(units));
 	}

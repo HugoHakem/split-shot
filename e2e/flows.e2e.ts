@@ -7,6 +7,13 @@ async function startGroup(page: Page, group: string, name: string) {
 	await page.locator('input[name=group]').fill(group);
 	await page.locator('input[name=name]').fill(name);
 	await page.getByRole('button', { name: 'Create group' }).click();
+	await skipWelcome(page);
+}
+
+/** New members see the welcome step (install to the home screen) once; go on to the cup. */
+async function skipWelcome(page: Page) {
+	await expect(page).toHaveURL(/\/welcome$/);
+	await page.getByRole('link', { name: /go to my cup/ }).click();
 	await expect(page).toHaveURL(/\/cup$/);
 }
 
@@ -30,6 +37,7 @@ test('start a group, add a bag, log and undo a coffee', async ({ page }) => {
 
 	await addSupply(page, 'House blend', '18.00');
 	await page.getByRole('link', { name: 'Cup' }).click();
+	await expect(page.getByText('tap the cup for your first coffee')).toBeVisible();
 
 	await page.getByRole('button', { name: 'Log a double' }).click();
 	await expect(page.getByText('1 double')).toBeVisible();
@@ -70,7 +78,7 @@ test('a second person joins from the invite link', async ({ page, browser }) => 
 	await phone.goto(new URL(invite).pathname);
 	await phone.locator('input[name=name]').fill('Dev');
 	await phone.getByRole('button', { name: 'Join', exact: true }).click();
-	await expect(phone).toHaveURL(/\/cup$/);
+	await skipWelcome(phone);
 	await expect(phone.getByRole('button', { name: /E2E Join/ })).toBeVisible();
 	await other.close();
 

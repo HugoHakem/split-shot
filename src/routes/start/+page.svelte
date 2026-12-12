@@ -6,6 +6,7 @@
 	import { group } from '#lib/group.svelte.js';
 	import { auth } from '#lib/session.svelte.js';
 	import { supabase } from '#lib/supabase.js';
+	import { shouldWelcome } from '#lib/onboarding.js';
 	import { ui } from '#lib/ui.js';
 
 	let groupName = $state('');
@@ -25,7 +26,9 @@
 			});
 			if (rpcError) throw rpcError;
 			await group.use(groupId);
-			await goto(resolve('/(app)/cup'), { replace: true });
+			await goto(shouldWelcome() ? resolve('/(app)/welcome') : resolve('/(app)/cup'), {
+				replace: true
+			});
 		} catch (e) {
 			error = errorMessage(e);
 		} finally {
