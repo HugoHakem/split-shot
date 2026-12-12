@@ -2,7 +2,7 @@
 
 Open-source, mobile-first app for a lab's shared coffee: log shots, top up a pot run by a treasurer, split each bag of beans fairly. This is the v2 rewrite (branch `v2`); the old Astro app is tagged `v1-astro`.
 
-**The plan is the source of truth for scope and decisions:** `docs/REWRITE_PLAN.md`. Brainstorm notes: `docs/brainstorm-2026-12.md`.
+**The plan is the source of truth for scope and decisions:** `notes/PLAN.md`.
 
 ## Stack
 
@@ -52,8 +52,9 @@ src/
 scripts/                 # wordmark-intro.js: reads design/opening/, writes src/lib/wordmark-intro.ts and design/opening/frames/
 design/opening/          # the opening's drawings (front.svg, turning.svg, side.svg: edit these) and generated key frames
 static/                  # icon.svg (app icon source), favicon.svg (rounded tile), PNG + maskable icons, _redirects
-docs/                    # internal notes: REWRITE_PLAN.md, brainstorm; assets/ (README wordmarks, from Wordmark.svelte)
-docs-site/               # developer docs (Starlight, Astro 7): src/content/docs/*.md; pnpm docs:dev / docs:build; GitHub Pages
+notes/                   # internal notes: PLAN.md
+.github/assets/          # README wordmarks (from Wordmark.svelte)
+docs/                    # developer docs (Starlight, Astro 7): src/content/docs/*.md; pnpm docs:dev / docs:build; GitHub Pages
 supabase/                # 0001_init.sql, pgTAP tests, email templates, config.jsonc
 ```
 
@@ -80,7 +81,7 @@ Tokens are `--c-*` custom properties in `src/routes/layout.css` (dark default, l
 pnpm dev        # dev server
 pnpm check      # svelte-check (types)
 pnpm lint       # prettier --check + eslint
-pnpm format     # prettier --write (docs/, .claude/, CLAUDE.md are ignored)
+pnpm format     # prettier --write (notes/, .claude/, CLAUDE.md are ignored)
 pnpm test       # vitest
 pnpm build      # static build → build/
 pnpm preview    # serve the build

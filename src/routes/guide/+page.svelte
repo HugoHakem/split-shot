@@ -6,7 +6,7 @@
 	import { ui } from '#lib/ui.js';
 
 	// Self-hosting, configuration, upgrading, architecture and contributing: the
-	// developer docs site (docs-site/, published to GitHub Pages).
+	// developer docs site (docs/, published to GitHub Pages).
 	const REPO = REPO_URL;
 	const DEV_DOCS = DOCS_URL;
 </script>

@@ -36,5 +36,5 @@ Thumbs.db
 .claude/skills
 
 # Docs site (Starlight) output
-docs-site/dist
-docs-site/.astro
+docs/dist
+docs/.astro

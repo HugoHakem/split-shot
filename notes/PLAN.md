@@ -1,6 +1,6 @@
 # Split Shot (CoffeeCounter v2) — Rewrite Plan
 
-> Status: draft, updated 2026-12-11. Sources: brainstorm transcript (`docs/brainstorm-2026-12.md`), the Claude Design canvas "Coffee split app screens" (pages **v2 · Crema** and **v3 · Pot & motion**), and a review of [Spliit](https://github.com/spliit-app/spliit) (MIT), an open-source Splitwise alternative.
+> Status: draft, updated 2026-12-11. Sources: an early brainstorm (not kept), the Claude Design canvas "Coffee split app screens" (pages **v2 · Crema** and **v3 · Pot & motion**), and a review of [Spliit](https://github.com/spliit-app/spliit) (MIT), an open-source Splitwise alternative.
 
 ## 1. Goals
 
@@ -226,9 +226,9 @@ As in Spliit or Tricount, a person can be in several groups (a lab and a tea clu
 
 Phases 1–8 are done in the code; what is left needs the maintainer.
 
-- **Done since §13**: the latte art (an upright leaf with a heart, a swan and a layered heart, `src/lib/art.ts`), crema bubbles, the Guide (`/guide`) and developer docs (`docs/self-hosting.md`, `docs/contributing.md`, `docs/architecture.md`), PWA packaging (PNG icons, theme colours, offline notice, error page), activity list and CSV exports, the leaving balance, onboarding (welcome step with home-screen install, first-tap hint), a quick crossfade between tabs, Netlify security headers and deploy-button settings, and end-to-end tests (8 phone flows, also in CI).
+- **Done since §13**: the latte art (an upright leaf with a heart, a swan and a layered heart, `src/lib/art.ts`), crema bubbles, the Guide (`/guide`) and developer docs (`docs/`: self-hosting, contributing, architecture), PWA packaging (PNG icons, theme colours, offline notice, error page), activity list and CSV exports, the leaving balance, onboarding (welcome step with home-screen install, first-tap hint), a quick crossfade between tabs, Netlify security headers and deploy-button settings, and end-to-end tests (8 phone flows, also in CI).
 - **Brand round (2026-12-12)**: the reworked app icon (cup from above, crema in two halves; one dark tile everywhere, a separate maskable PNG); the wordmark on the landing (with an opening: machine and cup, the pour, then the letters grow from the cup), the Guide, the screens before the app and the README (light/dark per GitHub theme); a light/dark toggle that follows the phone unless overridden; slogan "Shared coffee, fairly split." and "group" rather than "lab" in the copy.
 - **The opening (2026-12-12)**: front view → a continuous turn (each piece morphs through the drawn turning pose, light following the faces) → cup slides in → pour → the machine bends into P-H and L while S and T pop out from the centre. Drawings in `design/opening/` (front, turning, side), built by `scripts/wordmark-intro.js`; `/dev/opening` (dev server) scrubs the timeline. Considered good enough for launch; further polish deferred.
-- **Decided**: the wordmark, icon and latte art are the project's, under the repo's MIT licence. Hosting stays on Netlify (Vercel's free plan is non-commercial only; Cloudflare Pages is the fallback). Developer docs: a Starlight site in `docs-site/` (Crema theme, wordmark, light/dark switch, configuration reference and upgrading page), published to GitHub Pages from `main`. Node 24 LTS project-wide.
+- **Decided**: the wordmark, icon and latte art are the project's, under the repo's MIT licence. Hosting stays on Netlify (Vercel's free plan is non-commercial only; Cloudflare Pages is the fallback). Developer docs: a Starlight site in `docs/` (Crema theme, wordmark, light/dark switch, configuration reference and upgrading page), published to GitHub Pages from `main`. Node 24 LTS project-wide.
 - **Waiting on the maintainer**: create the Netlify site (and a test Supabase for previews), reset the remote Supabase to the new schema, turn on GitHub Pages (Settings → Pages → Source: GitHub Actions), merge `v2`.
 

@@ -21,7 +21,7 @@ export default defineConfig({
 			social: [{ icon: 'github', label: 'GitHub', href: repo }],
 			// Adds "Open the app" in front of the GitHub link.
 			components: { SocialIcons: './src/components/SocialIcons.astro' },
-			editLink: { baseUrl: `${repo}/edit/main/docs-site/` },
+			editLink: { baseUrl: `${repo}/edit/main/docs/` },
 			lastUpdated: true,
 			customCss: [
 				'@fontsource-variable/inter',

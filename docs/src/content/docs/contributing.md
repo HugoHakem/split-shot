@@ -44,4 +44,4 @@ pnpm test:db         # if you touched the database
 - **Design**: colours come from the `--c-*` tokens in `src/routes/layout.css` (never hard-coded hex in markup, except the cup illustration's coffee and milk). Touch targets are at least 44 px. Every animation respects `prefers-reduced-motion`.
 - **Copy**: plain, friendly British English. Say what happens, not how it's implemented.
 
-See [How it's built](../architecture/) for how the pieces fit together, and [the plan](https://github.com/HugoHakem/split-shot/blob/main/docs/REWRITE_PLAN.md) for the decisions behind them.
+See [How it's built](../architecture/) for how the pieces fit together, and [the plan](https://github.com/HugoHakem/split-shot/blob/main/notes/PLAN.md) for the decisions behind them.

@@ -1,6 +1,6 @@
 packages:
   - .
-  - docs-site
+  - docs
 engineStrict: true
 onlyBuiltDependencies:
   - esbuild

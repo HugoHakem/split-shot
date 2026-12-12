@@ -4,7 +4,7 @@
 	 * The middle letters form an espresso machine, and two streams pour into a
 	 * cup shaped like the O. Drawn for the project; the lettering takes the
 	 * page's text colour and the espresso its accent, so it follows the theme.
-	 * docs/assets/wordmark-{light,dark}.svg are fixed-colour copies for the README.
+	 * .github/assets/wordmark-{light,dark}.svg are fixed-colour copies for the README.
 	 *
 	 * With `intro`, it plays the landing page's opening, about 2.4 s:
 	 *   0.0 s  an espresso machine, seen from the front

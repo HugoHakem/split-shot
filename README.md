@@ -1,7 +1,7 @@
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/wordmark-dark.svg" />
-    <img src="docs/assets/wordmark-light.svg" alt="Split Shot" width="320" />
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/wordmark-dark.svg" />
+    <img src=".github/assets/wordmark-light.svg" alt="Split Shot" width="320" />
   </picture>
 </h1>
 
@@ -9,7 +9,7 @@
 
 Split Shot is a small, open-source web app you install on your phone's home screen. Each group (a lab, an office, a flat, a club) runs its own pot, looked after by one person. It began as one research lab's coffee counter.
 
-> **Status:** v2 rewrite on the `v2` branch, getting ready for a first release. See [docs/REWRITE_PLAN.md](docs/REWRITE_PLAN.md). The previous Astro version is tagged `v1-astro`.
+> **Status:** v2 rewrite on the `v2` branch, getting ready for a first release. See [notes/PLAN.md](notes/PLAN.md). The previous Astro version is tagged `v1-astro`.
 
 ## Features
 
@@ -23,7 +23,7 @@ Split Shot is a small, open-source web app you install on your phone's home scre
 
 ## Documentation
 
-The developer docs live at **[hugohakem.github.io/split-shot](https://hugohakem.github.io/split-shot/)** (source in [`docs-site/`](docs-site/src/content/docs/)):
+The developer docs live at **[hugohakem.github.io/split-shot](https://hugohakem.github.io/split-shot/)** (source in [`docs/`](docs/src/content/docs/)):
 
 - **Using it**: the in-app [Guide](src/routes/guide/+page.svelte) (`/guide`).
 - **Running your own**: [Run your own](https://hugohakem.github.io/split-shot/self-hosting/), with a one-click Netlify deploy; then [Configuration](https://hugohakem.github.io/split-shot/configuration/) and [Upgrading](https://hugohakem.github.io/split-shot/upgrading/).

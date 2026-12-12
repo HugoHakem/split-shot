@@ -8,8 +8,9 @@ bun.lockb
 # Miscellaneous
 /static/
 
-# Not formatted by Prettier: hand-written docs and tool config
-docs/
+# Not formatted by Prettier: hand-written notes and tool config
+notes/
+docs/src/content/
 .claude/
 CLAUDE.md
 skills-lock.json
