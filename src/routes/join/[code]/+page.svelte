@@ -139,7 +139,7 @@
 			<dl class={[ui.card, 'mt-6 grid grid-cols-2 gap-4']}>
 				<div>
 					<dt class={ui.label}>Members</dt>
-					<dd class="mt-1 font-display text-3xl font-extrabold">{preview.member_count}</dd>
+					<dd class="mt-1 font-display text-3xl font-bold">{preview.member_count}</dd>
 				</div>
 				<div>
 					<dt class={ui.label}>Runs the pot</dt>

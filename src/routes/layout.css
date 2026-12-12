@@ -23,6 +23,9 @@
 	--c-saucer: #2a1d16;
 	--c-warn: #f0a35e;
 	--c-dim: rgb(11 8 6 / 0.72);
+	--c-raised: #3a2a20;
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+	--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 	color-scheme: dark;
 }
 
@@ -41,6 +44,7 @@
 		--c-saucer: #e6d7c4;
 		--c-warn: #9a4a12;
 		--c-dim: rgb(36 23 15 / 0.45);
+		--c-raised: #ffffff;
 		color-scheme: light;
 	}
 }
@@ -59,6 +63,7 @@
 	--c-saucer: #e6d7c4;
 	--c-warn: #9a4a12;
 	--c-dim: rgb(36 23 15 / 0.45);
+	--c-raised: #ffffff;
 	color-scheme: light;
 }
 
@@ -75,6 +80,7 @@
 	--color-porcelain: var(--c-porcelain);
 	--color-saucer: var(--c-saucer);
 	--color-warn: var(--c-warn);
+	--color-raised: var(--c-raised);
 
 	--font-sans: 'Inter Variable', system-ui, sans-serif;
 	--font-display: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif;
@@ -103,6 +109,23 @@
 	@supports (corner-shape: squircle) {
 		border-radius: 1.75rem;
 		corner-shape: squircle;
+	}
+}
+
+/*
+ * Press feedback for anything tappable: a quick, firm squeeze.
+ * Motion tokens: --ease-out for UI responses, --ease-in-out for things moving on screen.
+ */
+@utility press {
+	transition: transform 160ms var(--ease-out);
+	&:active:not(:disabled) {
+		transform: scale(0.97);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		transition: none;
+		&:active:not(:disabled) {
+			transform: none;
+		}
 	}
 }
 

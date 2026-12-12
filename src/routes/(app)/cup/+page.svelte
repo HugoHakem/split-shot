@@ -1,10 +1,16 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Cup from '#lib/components/Cup.svelte';
+	import Segmented from '#lib/components/Segmented.svelte';
 	import { coffee } from '#lib/coffee.svelte.js';
 	import { errorMessage, formatMoney } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
 	import { ui } from '#lib/ui.js';
+
+	const SIZES = [
+		{ value: 1, label: 'Single' },
+		{ value: 2, label: 'Double' }
+	] as const;
 
 	let units = $state<1 | 2>(2);
 	let milk = $state(false);
@@ -20,7 +26,7 @@
 	const singles = $derived(coffee.today.length - doubles);
 	const summary = $derived(
 		[
-			coffee.today.length === 1 ? 'coffee today' : 'coffees today',
+			coffee.today.length === 1 ? 'coffee' : 'coffees',
 			doubles && `${doubles} double${doubles > 1 ? 's' : ''}`,
 			singles && `${singles} single${singles > 1 ? 's' : ''}`
 		]
@@ -62,25 +68,26 @@
 <svelte:head><title>Cup · Split Shot</title></svelte:head>
 
 <div class="flex flex-1 flex-col items-center">
-	<div class="mt-6 flex flex-col items-center gap-1.5">
+	<div class="mt-4 flex flex-col items-center">
+		<span class="text-xs font-medium tracking-[0.08em] text-muted uppercase">Today</span>
 		<span
-			class="font-display text-[88px] leading-[0.95] font-extrabold tracking-[-0.05em] tabular-nums"
+			class="mt-1 font-display text-[88px] leading-[0.95] font-bold tracking-[-0.05em] tabular-nums"
 		>
 			{coffee.today.length}
 		</span>
-		<span class="text-sm text-muted">{summary}</span>
+		<span class="mt-2 text-sm text-muted">{summary}</span>
 		{#if coffee.balance}
-			<a
-				href={resolve('/(app)/pot')}
-				class={[
-					'mt-1 pill px-3 py-1 text-sm font-semibold no-underline',
-					credit < 0 ? 'bg-surface2 text-warn' : 'bg-surface2 text-accent-text'
-				]}
-			>
-				{credit < 0
-					? `${formatMoney(-credit, currency)} to top up`
-					: `${formatMoney(credit, currency)} credit`}
-			</a>
+			<p class="mt-2 text-sm text-muted">
+				{#if credit < 0}
+					You owe the pot
+					<span class="font-medium text-text tabular-nums">{formatMoney(-credit, currency)}</span>
+				{:else}
+					<span class="font-medium text-text tabular-nums">{formatMoney(credit, currency)}</span>
+					credit
+				{/if}
+				·
+				<a href={resolve('/(app)/pot')} class={[ui.link, 'text-sm']}>Top up</a>
+			</p>
 		{/if}
 	</div>
 
@@ -97,41 +104,23 @@
 	</div>
 
 	<div class="mt-6 flex items-center gap-2.5">
-		<div
-			role="group"
-			aria-label="Shot size"
-			class="grid w-[200px] grid-cols-2 pill bg-surface2 p-1"
-		>
-			<button
-				type="button"
-				aria-pressed={units === 1}
-				onclick={() => (units = 1)}
-				class={[
-					'min-h-11 pill text-sm font-semibold',
-					units === 1 ? 'bg-accent text-on-accent' : 'text-muted'
-				]}
-			>
-				Single
-			</button>
-			<button
-				type="button"
-				aria-pressed={units === 2}
-				onclick={() => (units = 2)}
-				class={[
-					'min-h-11 pill text-sm font-semibold',
-					units === 2 ? 'bg-accent text-on-accent' : 'text-muted'
-				]}
-			>
-				Double
-			</button>
+		<div class="w-[200px]">
+			<Segmented
+				label="Shot size"
+				options={SIZES}
+				value={units}
+				onchange={(v) => (units = v as 1 | 2)}
+			/>
 		</div>
 		<button
 			type="button"
 			aria-pressed={milk}
 			onclick={() => (milk = !milk)}
 			class={[
-				'flex min-h-13 items-center gap-1.5 pill border px-4 text-sm font-semibold',
-				milk ? 'border-porcelain bg-porcelain text-on-accent' : 'border-line text-muted'
+				'flex min-h-13 press items-center gap-1.5 pill border px-4 text-sm transition-colors',
+				milk
+					? 'border-raised bg-raised font-semibold text-text'
+					: 'border-line font-medium text-muted'
 			]}
 		>
 			<svg
@@ -157,7 +146,7 @@
 		{#if error}<p class={ui.error} role="alert">{error}</p>{/if}
 		{#if bag}
 			<a href={resolve('/(app)/bags')} class="text-sm text-muted no-underline">
-				<span class="font-semibold text-text">{bag.name}</span>
+				<span class="font-medium text-text">{bag.name}</span>
 				· ~{shotsLeft} shot{shotsLeft === 1 ? '' : 's'} left
 			</a>
 		{:else if coffee.loaded}
@@ -169,7 +158,7 @@
 		{#if coffee.today.length > 0}
 			<button
 				type="button"
-				class={[ui.link, 'text-sm text-muted']}
+				class={[ui.link, 'text-sm font-medium text-muted']}
 				onclick={undo}
 				disabled={undoing}
 			>

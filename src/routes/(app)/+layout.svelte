@@ -33,14 +33,14 @@
 		<header
 			class="flex items-center justify-between gap-4 px-6 pt-[max(1.25rem,env(safe-area-inset-top))]"
 		>
-			<span class="truncate font-display text-lg font-bold">{group.group.name}</span>
+			<span class="truncate font-display text-lg font-semibold">{group.group.name}</span>
 			<a
 				href={resolve('/(app)/me')}
-				class="-mr-1 flex size-11 shrink-0 items-center justify-center rounded-full"
+				class="-mr-1 flex size-11 shrink-0 press items-center justify-center rounded-full"
 				aria-label="Profile and group"
 			>
 				<span
-					class="flex size-9 items-center justify-center rounded-full bg-accent text-[13px] font-semibold text-on-accent"
+					class="flex size-10 items-center justify-center rounded-full border border-line font-display text-[15px] font-semibold"
 				>
 					{initials(group.me.display_name)}
 				</span>

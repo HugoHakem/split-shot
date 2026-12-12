@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Treasurer from './Treasurer.svelte';
+	import Segmented from '#lib/components/Segmented.svelte';
 	import { coffee } from '#lib/coffee.svelte.js';
 	import { errorMessage, formatMoney, parseMoney, paypalLink } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
@@ -25,6 +26,7 @@
 	let notice = $state<string | null>(null);
 
 	const chosen = $derived(custom ? parseMoney(custom) : amount);
+	const amountOptions = $derived(AMOUNTS.map((a) => ({ value: a, label: money(a) })));
 
 	// Fresh numbers every time the page opens (others may have topped up meanwhile).
 	onMount(() => {
@@ -78,75 +80,69 @@
 
 <div class="flex flex-col gap-7 py-6">
 	<header class="flex flex-col gap-1">
-		<h1 class="font-display text-[34px] leading-none font-extrabold tracking-[-0.03em]">Pot</h1>
+		<h1 class="font-display text-[34px] leading-none font-bold tracking-[-0.03em]">Pot</h1>
 		<p class="text-sm text-muted">
-			Run by <span class="font-semibold text-text">{treasurerName}</span>
+			Kept by <span class="font-medium text-text">{treasurerName}</span>
 			{#if pot.status}· holds {money(pot.status.cash_cents)}{/if}
 		</p>
 	</header>
 
 	<!-- Your balance -->
-	<section class={[ui.card, 'flex flex-col gap-1']} aria-labelledby="balance">
-		<h2 id="balance" class={ui.label}>Your balance</h2>
-		<p
-			class={[
-				'font-display text-5xl font-extrabold tracking-tight tabular-nums',
-				credit < 0 && 'text-warn'
-			]}
-		>
-			{credit < 0 ? `−${money(-credit)}` : money(credit)}
+	<section class="flex flex-col gap-1" aria-labelledby="balance">
+		<h2 id="balance" class={ui.label}>
+			{credit < 0 ? 'You owe the pot' : credit > 0 ? 'Your credit' : 'Your balance'}
+		</h2>
+		<p class="font-display text-[52px] leading-[1.05] font-bold tracking-[-0.04em] tabular-nums">
+			{money(Math.abs(credit))}
 		</p>
 		<p class="text-sm leading-relaxed text-muted">
 			{#if credit < 0}
-				You've drunk more than you've put in. Top up when you can.
+				Top up when you can.
 			{:else if credit > 0}
 				Credit left for your next coffees.
 			{:else}
 				All square.
 			{/if}
 			{#if coffee.balance && coffee.balance.estimate_cents > 0}
-				Includes about {money(coffee.balance.estimate_cents)} for the open bag, fixed when it's finished.
+				About {money(coffee.balance.estimate_cents)} of it is for the open bag. It's settled once the
+				bag is finished.
 			{/if}
 		</p>
 	</section>
 
+	<div class={ui.rule}></div>
+
 	<!-- Top up -->
 	<section class="flex flex-col gap-4" aria-labelledby="topup">
 		<h2 id="topup" class={ui.label}>Top up</h2>
-		<div role="group" aria-label="Amount" class="grid grid-cols-4 gap-2">
-			{#each AMOUNTS as a (a)}
-				<button
-					type="button"
-					aria-pressed={!custom && amount === a}
-					onclick={() => ((amount = a), (custom = ''))}
-					class={[
-						'min-h-12 pill border text-sm font-semibold',
-						!custom && amount === a ? 'border-accent bg-accent text-on-accent' : 'border-line'
-					]}
-				>
-					{money(a)}
-				</button>
-			{/each}
+		<Segmented
+			label="Amount"
+			options={amountOptions}
+			value={custom ? null : amount}
+			onchange={(v) => ((amount = Number(v)), (custom = ''))}
+		>
 			<label>
 				<span class="sr-only">Other amount</span>
 				<input
-					class="min-h-12 w-full pill border border-line bg-surface px-3 text-center text-sm text-text focus:border-accent focus:outline-none"
+					class={[
+						'min-h-11 w-full pill bg-transparent px-2 text-center text-sm text-text placeholder:text-muted focus:bg-raised focus:outline-none',
+						custom && 'bg-raised font-semibold'
+					]}
 					name="amount"
 					inputmode="decimal"
 					placeholder="Other"
 					bind:value={custom}
 				/>
 			</label>
-		</div>
+		</Segmented>
 
 		{#if paypalHandle}
 			<p class="text-sm leading-relaxed text-muted">
 				PayPal opens with the amount filled in. Your top-up counts once {treasurerName} confirms it arrived.
 			</p>
 		{:else}
-			<div class="squircle-box bg-surface2 p-4 text-sm leading-relaxed">
-				<p class="font-semibold">How to pay</p>
-				<p class="mt-1 whitespace-pre-line text-muted">
+			<div class="text-sm leading-relaxed">
+				<p class="whitespace-pre-line text-muted">
 					{group.group?.pot_instructions ||
 						`Pay ${treasurerName} the way your group agreed (cash, bank transfer…), then record it here.`}
 				</p>

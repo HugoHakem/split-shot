@@ -2,6 +2,7 @@
 	import { coffeesLabel, errorMessage, formatMoney } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
 	import { supabase } from '#lib/supabase.js';
+	import Segmented from '#lib/components/Segmented.svelte';
 	import { ui } from '#lib/ui.js';
 	import type { Database } from '#lib/database.types.js';
 
@@ -81,37 +82,28 @@
 
 <div class="flex flex-col gap-7 py-6">
 	<header class="flex flex-col gap-4">
-		<h1 class="font-display text-[34px] leading-none font-extrabold tracking-[-0.03em]">League</h1>
-		<div role="group" aria-label="Period" class="grid grid-cols-3 pill bg-surface2 p-1">
-			{#each PERIODS as option (option.value)}
-				<button
-					type="button"
-					aria-pressed={period === option.value}
-					onclick={() => (period = option.value)}
-					class={[
-						'min-h-11 pill text-sm font-semibold',
-						period === option.value ? 'bg-accent text-on-accent' : 'text-muted'
-					]}
-				>
-					{option.label}
-				</button>
-			{/each}
-		</div>
+		<h1 class="font-display text-[34px] leading-none font-bold tracking-[-0.03em]">League</h1>
+		<Segmented
+			label="Period"
+			options={PERIODS}
+			value={period}
+			onchange={(v) => (period = v as Period)}
+		/>
 	</header>
 
 	{#if error}<p class={ui.error} role="alert">{error}</p>{/if}
 
 	{#if loaded}
 		{#if leader}
-			<section class={[ui.card, 'flex flex-col gap-1']} aria-labelledby="leader">
+			<section class="flex flex-col gap-1" aria-labelledby="leader">
 				<p class={ui.label}>Head barista {when}</p>
-				<h2 id="leader" class="font-display text-4xl font-extrabold tracking-tight">
+				<h2 id="leader" class="font-display text-[40px] leading-tight font-bold tracking-[-0.03em]">
 					{leader.display_name}{#if leader.is_me}&nbsp;<span class="text-muted">(you)</span>{/if}
 				</h2>
 				<p class="text-muted">{coffeesLabel(leader.coffees, leader.shots)}</p>
 			</section>
 		{:else}
-			<section class={[ui.card, 'flex flex-col gap-1']}>
+			<section class="flex flex-col gap-1">
 				{#if period === 'last_month'}
 					<p class="font-semibold">No coffees {when}</p>
 				{:else}
@@ -137,13 +129,13 @@
 									{coffeesLabel(row.coffees, row.shots, true)}
 								</span>
 							</div>
-							<div class="ml-7 h-2 overflow-hidden rounded-full bg-surface2" aria-hidden="true">
+							<div class="ml-7 h-1.5 overflow-hidden rounded-full bg-surface2" aria-hidden="true">
 								<div
 									class={[
-										'h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none',
+										'bar h-full origin-left rounded-full',
 										row.is_me ? 'bg-accent' : 'bg-muted/40'
 									]}
-									style:width="{(row.coffees / top) * 100}%"
+									style:transform="scaleX({row.coffees / top})"
 								></div>
 							</div>
 						</li>
@@ -154,13 +146,13 @@
 
 		<section class="flex flex-col gap-3" aria-labelledby="awards">
 			<h2 id="awards" class={ui.label}>Awards</h2>
-			<ul class="grid gap-2">
+			<ul class="flex flex-col">
 				{#each Object.entries(AWARDS) as [key, info] (key)}
 					{@const a = award(key as keyof typeof AWARDS)}
-					<li class="flex flex-col squircle-box bg-surface2 px-4 py-3">
+					<li class="flex flex-col border-b border-line py-3 last:border-0">
 						<span class="text-sm text-muted">{info.title}</span>
 						{#if a}
-							<span class="font-semibold">{a.display_name}</span>
+							<span class="font-medium">{a.display_name}</span>
 							<span class="text-sm text-muted">{info.text(a)}</span>
 						{:else}
 							<span class="text-sm text-muted">Nobody yet</span>
@@ -171,3 +163,14 @@
 		</section>
 	{/if}
 </div>
+
+<style>
+	.bar {
+		transition: transform 400ms var(--ease-out);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.bar {
+			transition: none;
+		}
+	}
+</style>

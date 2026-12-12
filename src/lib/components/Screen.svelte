@@ -39,7 +39,7 @@
 	{#if eyebrow}<span class="mt-6 text-[15px] text-muted">{eyebrow}</span>{/if}
 	<h1
 		class={[
-			'font-display text-[44px] leading-[1] font-extrabold tracking-[-0.04em]',
+			'font-display text-[44px] leading-[1] font-bold tracking-[-0.04em]',
 			eyebrow ? 'mt-2' : 'mt-6'
 		]}
 	>

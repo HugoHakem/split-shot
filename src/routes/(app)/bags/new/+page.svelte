@@ -81,9 +81,7 @@
 			</svg>
 			<span class="sr-only">Back to bags</span>
 		</a>
-		<h1 class="font-display text-[34px] leading-none font-extrabold tracking-[-0.03em]">
-			Add a bag
-		</h1>
+		<h1 class="font-display text-[34px] leading-none font-bold tracking-[-0.03em]">Add a bag</h1>
 	</div>
 
 	<label class="flex flex-col gap-2">

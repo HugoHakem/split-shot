@@ -76,7 +76,7 @@
 				aria-hidden="true"
 				class="float pointer-events-none absolute inset-x-0 -top-2 flex items-baseline justify-center gap-1.5 text-accent-text"
 			>
-				<span class="font-display text-[28px] font-extrabold">+1</span>
+				<span class="font-display text-[28px] font-bold">+1</span>
 				<span class="text-sm font-semibold">{lastUnits === 2 ? 'double' : 'single'}</span>
 			</span>
 		{/if}
@@ -89,7 +89,7 @@
 		onclick={tap}
 		{disabled}
 		aria-label={label}
-		class="saucer relative block size-[260px] rounded-full bg-saucer transition-transform active:scale-[0.98] disabled:opacity-60"
+		class="saucer relative block size-[260px] press rounded-full bg-saucer disabled:opacity-60"
 	>
 		<span
 			class="handle absolute top-[117px] left-[196px] h-[26px] w-[56px] rounded-full bg-porcelain"
@@ -184,8 +184,11 @@
 			#4a230c 100%
 		);
 		box-shadow: inset 0 0 22px rgb(40 16 4 / 0.6);
-		transform: scale(0);
-		transition: transform 0.5s ease-in;
+		opacity: 0;
+		transform: scale(0.9);
+		transition:
+			transform 200ms var(--ease-out),
+			opacity 200ms var(--ease-out);
 	}
 	.coffee.latte {
 		background: radial-gradient(
@@ -198,6 +201,7 @@
 		);
 	}
 	.coffee.filled {
+		opacity: 1;
 		transform: scale(1);
 	}
 	/* Filling: the surface widens from where the stream lands. */
@@ -291,7 +295,7 @@
 		}
 	}
 	.drain {
-		animation: drain 0.28s ease-in forwards;
+		animation: drain 200ms var(--ease-out) forwards;
 	}
 	@keyframes drain {
 		to {

@@ -61,7 +61,7 @@
 
 <div class="flex flex-col gap-6 py-6">
 	<div class="flex items-center justify-between gap-4">
-		<h1 class="font-display text-[34px] leading-none font-extrabold tracking-[-0.03em]">Bags</h1>
+		<h1 class="font-display text-[34px] leading-none font-bold tracking-[-0.03em]">Bags</h1>
 		<a
 			href={resolve('/(app)/bags/new')}
 			class="flex min-h-11 items-center pill bg-accent px-4 text-sm font-semibold text-on-accent no-underline"
@@ -97,7 +97,7 @@
 			<div class="flex items-start justify-between gap-3">
 				<div class="min-w-0">
 					<span class={ui.label}>{bag.id === coffee.openBag?.id ? 'Now brewing' : 'Open'}</span>
-					<h2 class="mt-1 truncate font-display text-2xl font-extrabold tracking-tight">
+					<h2 class="mt-1 truncate font-display text-2xl font-bold tracking-tight">
 						{bag.name}
 					</h2>
 					{#if bag.roaster || bag.origin}
@@ -121,8 +121,8 @@
 					aria-valuenow={left}
 				>
 					<div
-						class="h-full rounded-full bg-accent transition-[width] duration-500 motion-reduce:transition-none"
-						style:width={`${level(bag) * 100}%`}
+						class="h-full origin-left rounded-full bg-accent transition-transform duration-400 ease-(--ease-out) motion-reduce:transition-none"
+						style:transform="scaleX({level(bag)})"
 					></div>
 				</div>
 				<p class="mt-2 flex justify-between text-sm text-muted">

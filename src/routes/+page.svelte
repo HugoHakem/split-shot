@@ -38,7 +38,7 @@
 	</div>
 
 	<div class="mt-11 flex flex-col gap-3.5">
-		<h1 class="font-display text-5xl leading-[0.98] font-extrabold tracking-[-0.04em]">
+		<h1 class="font-display text-5xl leading-[0.98] font-bold tracking-[-0.04em]">
 			Your lab's coffee, fairly split.
 		</h1>
 		<p class="leading-relaxed text-muted">
