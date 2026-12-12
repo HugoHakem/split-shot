@@ -2,12 +2,13 @@
 	import { resolve } from '$app/paths';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import Wordmark from '#lib/components/Wordmark.svelte';
+	import { DOCS_URL, REPO_URL } from '#lib/links.js';
 	import { ui } from '#lib/ui.js';
 
 	// Self-hosting, configuration, upgrading, architecture and contributing: the
 	// developer docs site (docs-site/, published to GitHub Pages).
-	const REPO = 'https://github.com/HugoHakem/split-shot';
-	const DEV_DOCS = 'https://hugohakem.github.io/split-shot/';
+	const REPO = REPO_URL;
+	const DEV_DOCS = DOCS_URL;
 </script>
 
 <svelte:head>
@@ -24,12 +25,14 @@
 		</a>
 		<div class="flex items-center">
 			<ThemeToggle />
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- external URL (#lib/links) -->
 			<a
 				href={DEV_DOCS}
 				class="-mr-3 flex min-h-11 press items-center px-3 text-[15px] font-medium text-muted no-underline"
 			>
 				Developer docs
 			</a>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		</div>
 	</header>
 
@@ -138,9 +141,11 @@
 				Split Shot is free and open source. The developer docs explain how to run your own copy, how
 				it is built, and how to contribute, report a problem or suggest an idea.
 			</p>
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external URL (#lib/links) -->
 			<a href={DEV_DOCS} class={[ui.secondary, 'mt-2 no-underline']}>Developer docs</a>
 			<p class="text-center text-sm">
 				Useful to your group? Consider
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external URL (#lib/links) -->
 				<a href={REPO} class="font-medium text-accent-text underline underline-offset-4">
 					giving it a star
 				</a>.

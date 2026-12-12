@@ -1,8 +1,7 @@
 // @ts-check
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
-
-const repo = 'https://github.com/HugoHakem/split-shot';
+import { REPO_URL as repo } from './site.config.mjs';
 
 // Published to GitHub Pages at https://hugohakem.github.io/split-shot/
 // (.github/workflows/docs.yml). Forks: change `site` and `base`.
@@ -20,6 +19,8 @@ export default defineConfig({
 			},
 			favicon: '/favicon.svg',
 			social: [{ icon: 'github', label: 'GitHub', href: repo }],
+			// Adds "Open the app" in front of the GitHub link.
+			components: { SocialIcons: './src/components/SocialIcons.astro' },
 			editLink: { baseUrl: `${repo}/edit/main/docs-site/` },
 			lastUpdated: true,
 			customCss: [

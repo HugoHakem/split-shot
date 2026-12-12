@@ -34,6 +34,7 @@ src/
     coffee.svelte.ts     # supplies (beans, milk), today's logs, my balance; log coffee/milk, undo
     pot.svelte.ts        # pot cash, everyone's balance, top-ups
     format.ts, ui.ts     # helpers (money, PayPal links, errors) and shared class lists
+    links.ts             # repository and docs URLs (the Guide, the start page when groups are restricted)
     theme.svelte.ts      # light / dark: follows the phone; the toggle overrides only while it differs; pre-paint script in app.html
     pour.ts, milk.ts     # the coffee stream's path; the milk pour's timeline
     art.ts               # the latte art (an upright leaf with a heart), in pouring order

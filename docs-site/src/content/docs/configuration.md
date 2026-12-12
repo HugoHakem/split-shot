@@ -40,6 +40,18 @@ set group_creation = 'allowlist',
 update public.settings set group_creation = 'open';
 ```
 
+### Letting someone start a group
+
+With `allowlist`, you can add people without any SQL, from the Supabase dashboard:
+
+1. Open **Table Editor** and pick the `settings` table (one row).
+2. Edit the `group_creation_allowlist` cell: add their email (`friend@gmail.com`) or a whole
+   domain (`@example.org`), and save.
+
+They then tap **Start a group** in the app. As the list is checked against a *confirmed* email,
+the app asks them to confirm theirs first, with a 6-digit code, and creates the group right
+after. Anyone not on the list is told how to join a group by invite link or run their own copy.
+
 ## Each group
 
 Set in the app by the group's owner or whoever runs the pot:
