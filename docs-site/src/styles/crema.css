@@ -79,3 +79,17 @@ h1#_top,
 .hero .actions {
 	justify-content: center;
 }
+
+/* Search centred in the header, between the wordmark and the links (the
+   wordmark is narrow, so Starlight's default left it hugging the logo). */
+@media (min-width: 50rem) {
+	.header {
+		grid-template-columns: 1fr minmax(auto, 28rem) 1fr;
+	}
+	.header > :nth-child(2) {
+		justify-content: center;
+	}
+	.header > .right-group {
+		justify-self: end;
+	}
+}
