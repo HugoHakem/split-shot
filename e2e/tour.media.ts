@@ -337,14 +337,26 @@ test('record the app tour', async ({ browser }) => {
 		shots.push(name);
 	};
 
-	await page.goto('/cup');
-	await expect(page.getByRole('button', { name: 'Log a double' })).toBeVisible();
+	// It opens on the loading screen (the wordmark pouring): locally the database
+	// answers at once, so hold its replies back for a moment.
+	const holdUntil = Date.now() + 2600;
+	await page.route(`${stack.url}/**`, async (route) => {
+		const wait = holdUntil - Date.now();
+		if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+		await route.continue();
+	});
 	await cdp.send('Page.startScreencast', {
 		format: 'jpeg',
 		quality: 92,
 		maxWidth: 780,
 		maxHeight: 1688
 	});
+	await page.goto('/cup');
+	await page.locator('.loading').waitFor();
+	await page.waitForTimeout(400); // its fade-in
+	const firstFrame = Math.max(0, frames.length - 1);
+	await expect(page.getByRole('button', { name: 'Log a double' })).toBeVisible();
+	await page.unrouteAll();
 	await page.waitForTimeout(1200);
 	await page.getByRole('button', { name: 'Log a double' }).click();
 	await page.waitForTimeout(3200);
@@ -372,34 +384,81 @@ test('record the app tour', async ({ browser }) => {
 	await scrollTo(page, 1500, 1300);
 	await scrollTo(page, 99999, 1800);
 
-	// The ending: a stream of coffee falls from the top, the screen floods with
-	// coffee from the bottom up, and it settles to dark before the loop restarts.
-	// (The coffee colours are the cup illustration's.)
+	// The ending: a stream of coffee falls from the top and fills the screen from
+	// the bottom up, as one shape (the stream runs into the rising surface), then
+	// it settles to dark before the loop restarts. (The colours are the cup's.)
 	await page.evaluate(() => {
-		const layer = (css: string) => {
-			const el = document.createElement('div');
-			el.style.cssText = `position: fixed; pointer-events: none; ${css}`;
-			document.body.append(el);
-			return el;
+		const W = innerWidth;
+		const H = innerHeight;
+		const NS = 'http://www.w3.org/2000/svg';
+		const svg = document.createElementNS(NS, 'svg');
+		svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+		svg.style.cssText =
+			'position: fixed; inset: 0; width: 100%; height: 100%; z-index: 9999; pointer-events: none';
+		svg.innerHTML = `
+			<defs>
+				<linearGradient id="end-coffee" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${H}">
+					<stop offset="0" stop-color="#4a230c" />
+					<stop offset="0.45" stop-color="#7a4119" />
+					<stop offset="0.8" stop-color="#9a5a28" />
+					<stop offset="1" stop-color="#b9763c" />
+				</linearGradient>
+				<linearGradient id="end-sheen" x1="0" y1="0" x2="1" y2="0">
+					<stop offset="0" stop-color="#fff" stop-opacity="0" />
+					<stop offset="0.45" stop-color="#ffe2b8" stop-opacity="0.35" />
+					<stop offset="1" stop-color="#fff" stop-opacity="0" />
+				</linearGradient>
+			</defs>
+			<path id="end-pour" fill="url(#end-coffee)" />
+			<rect id="end-dark" width="${W}" height="${H}" fill="#160903" opacity="0" />`;
+		document.body.append(svg);
+		const pour = svg.querySelector('#end-pour') as SVGPathElement;
+		const dark = svg.querySelector('#end-dark') as SVGRectElement;
+
+		const cx = W / 2;
+		const FALL = 480; // the stream reaches the bottom
+		const FILL = 1250; // then the surface rises to the top
+		const DARK = 800;
+		const easeIn = (x: number) => x * x * x;
+		const easeInOut = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
+
+		const draw = (t: number) => {
+			const half = 9 + 5 * Math.min(1, Math.max(0, (t - FALL) / FILL)); // the stream thickens a little
+			if (t < FALL) {
+				// Falling: a stream with a round tip.
+				const tip = H * easeIn(t / FALL);
+				pour.setAttribute(
+					'd',
+					`M${cx - half} 0 V${Math.max(0, tip - half)} A${half} ${half} 0 0 0 ${cx + half} ${Math.max(0, tip - half)} V0 Z`
+				);
+				return;
+			}
+			// Filling: the surface rises with a gentle wave, and where the stream meets
+			// it the coffee heaps up into a mound, so stream and surface are one shape.
+			const k = Math.min(1, (t - FALL) / FILL);
+			const surface = H - (H + 60) * easeInOut(k);
+			const mound = 26 * (1 - k * 0.6);
+			const spread = 46;
+			const wave = (x: number) => 5 * Math.sin(x / 38 + t / 140) * (1 - k);
+			let d = `M${cx - half} 0 V${surface - mound} `;
+			d += `C${cx - half} ${surface - mound * 0.35} ${cx - spread * 0.6} ${surface} ${cx - spread} ${surface + wave(cx - spread)} `;
+			for (let x = cx - spread - 12; x > 0; x -= 12) d += `L${x} ${surface + wave(x)} `;
+			d += `L0 ${surface + wave(0)} V${H} H${W} V${surface + wave(W)} `;
+			for (let x = W - 12; x > cx + spread; x -= 12) d += `L${x} ${surface + wave(x)} `;
+			d += `L${cx + spread} ${surface + wave(cx + spread)} `;
+			d += `C${cx + spread * 0.6} ${surface} ${cx + half} ${surface - mound * 0.35} ${cx + half} ${surface - mound} V0 Z`;
+			pour.setAttribute('d', d);
 		};
-		const flood = layer(`inset: 0; z-index: 9998;
-			background: radial-gradient(circle at 50% 100%, #c7864a 0%, #9a5a28 30%, #6b3714 60%, #2e1306 100%);
-			clip-path: circle(0% at 50% 100%);
-			transition: clip-path 1100ms cubic-bezier(0.4, 0, 0.2, 1)`);
-		const stream = layer(`top: 0; left: calc(50% - 10px); width: 20px; height: 0; z-index: 9999;
-			border-radius: 0 0 10px 10px;
-			background: linear-gradient(90deg, #4a230c, #9a5a28 45%, #5a2a0e);
-			transition: height 520ms cubic-bezier(0.55, 0, 1, 0.45), opacity 400ms ease`);
-		const dark = layer(`inset: 0; z-index: 10000; background: #160903; opacity: 0;
-			transition: opacity 800ms ease`);
-		requestAnimationFrame(() => {
-			stream.style.height = '100%';
-			setTimeout(() => (flood.style.clipPath = 'circle(150% at 50% 100%)'), 420);
-			setTimeout(() => {
-				stream.style.opacity = '0';
-				dark.style.opacity = '1';
-			}, 1450);
-		});
+
+		const start = performance.now();
+		const frame = (now: number) => {
+			const t = now - start;
+			draw(Math.min(t, FALL + FILL));
+			if (t > FALL + FILL)
+				dark.setAttribute('opacity', String(Math.min(1, (t - FALL - FILL) / DARK)));
+			if (t < FALL + FILL + DARK) requestAnimationFrame(frame);
+		};
+		requestAnimationFrame(frame);
 	});
 	await page.waitForTimeout(3000);
 
@@ -407,16 +466,18 @@ test('record the app tour', async ({ browser }) => {
 	await tour.close();
 	if (frames.length < 10) throw new Error('Too few frames captured.');
 
-	// Each frame lasts until the next one; the last for a second.
-	const list = frames
+	// Each frame lasts until the next one; the last for a second. The video starts
+	// once the loading screen has faded in.
+	const shown = frames.slice(firstFrame);
+	const list = shown
 		.map((f, i) => {
-			const next = frames[i + 1]?.at ?? f.at + 1;
+			const next = shown[i + 1]?.at ?? f.at + 1;
 			return `file '${f.file.replace('test-results/tour/', '')}'\nduration ${(next - f.at).toFixed(3)}`;
 		})
 		.join('\n');
 	writeFileSync(
 		'test-results/tour/frames.txt',
-		`${list}\nfile '${frames.at(-1)?.file.replace('test-results/tour/', '')}'\n`
+		`${list}\nfile '${shown.at(-1)?.file.replace('test-results/tour/', '')}'\n`
 	);
 
 	// ── Into the formats the pages use: MP4 for every phone, WebP stills ──
