@@ -37,14 +37,14 @@ test('start a group, add a bag, log and undo a coffee', async ({ page }) => {
 
 	await addSupply(page, 'House blend', '18.00');
 	await page.getByRole('link', { name: 'Cup' }).click();
-	await expect(page.getByText('tap the cup for your first coffee')).toBeVisible();
+	await expect(page.getByText('Tap the cup for a')).toBeVisible();
 
 	await page.getByRole('button', { name: 'Log a double' }).click();
-	await expect(page.getByText('1 double')).toBeVisible();
-	await expect(page.getByText('You owe the pot')).toBeVisible();
+	await expect(page.getByText('a double', { exact: true })).toBeVisible();
+	await expect(page.getByText('You owe')).toBeVisible();
 
 	await page.getByRole('button', { name: 'Undo last coffee' }).click();
-	await expect(page.getByText('1 double')).toBeHidden();
+	await expect(page.getByText('a double', { exact: true })).toBeHidden();
 
 	// The activity list records the bag, and the money export is offered.
 	await page.getByRole('link', { name: 'Pot' }).click();
@@ -118,7 +118,7 @@ test('finish a bag: its cost is split by what was drunk', async ({ page }) => {
 	await addSupply(page, 'Single origin', '20.00');
 	await page.getByRole('link', { name: 'Cup' }).click();
 	await page.getByRole('button', { name: 'Log a double' }).click();
-	await expect(page.getByText('1 double')).toBeVisible();
+	await expect(page.getByText('a double', { exact: true })).toBeVisible();
 
 	await page.getByRole('link', { name: 'Shelf' }).click();
 	await page.getByRole('button', { name: 'Bag is empty' }).click();

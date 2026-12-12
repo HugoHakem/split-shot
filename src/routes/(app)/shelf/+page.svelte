@@ -371,10 +371,10 @@
 		transform: translateY(calc(min(var(--i), 3) * 0.7rem)) rotate(var(--tilt))
 			scale(calc(1 - min(var(--i), 3) * 0.015));
 	}
-	/* The cards behind: a shade lighter, with a hairline, so their edges read. */
+	/* The cards behind (--c-pile): lighter than the page in the dark, with a hairline, so their edges read. */
 	.stack.piled > .stack-item:not(:first-child) :global(article) {
-		background: var(--c-surface2);
-		box-shadow: inset 0 0 0 1px var(--c-line);
+		background: var(--c-pile);
+		box-shadow: inset 0 0 0 1px var(--c-pile-line);
 	}
 	.stack.piled > .stack-item:not(:first-child) :global(article > *) {
 		visibility: hidden;

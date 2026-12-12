@@ -1,8 +1,9 @@
 <script lang="ts">
 	/**
-	 * The stream of milk from a jug above the cup. Drawn in the saucer's own
-	 * coordinates (0–260), from a jug held just above the rim. It falls in, follows where
-	 * the milk lands (milkLanding), thins for the pull-through, then lifts away.
+	 * The stream of milk from a jug held above the screen, a little to the right
+	 * (the coffee comes from the left). Like the coffee, it is drawn over the
+	 * whole page: it falls in from the top edge, follows where the milk lands
+	 * (milkLanding), thins for the pull-through, then its tail drops into the cup.
 	 */
 	import { onMount } from 'svelte';
 	import type { Art } from '#lib/art.js';
@@ -19,19 +20,20 @@
 	let { offset, art, ondone }: Props = $props();
 	const path = $derived(milkPath(art));
 
+	/** Marks the saucer's top-left corner, to place the stream on the page. */
+	let corner = $state<HTMLSpanElement>();
 	let d = $state('');
-	let width = $state(6);
+	let width = $state(11);
 
-	// The jug is held just above the rim: the stream fades in from there.
-	const TOP = -64;
-	const STEPS = 28;
+	const STEPS = 36;
 	const ease = (x: number) => 1 - (1 - x) ** 3;
 
-	function draw(t: number) {
+	function draw(t: number, origin: Point) {
 		const land = milkLanding(path, t);
-		const head = { x: land.x + offset.x, y: land.y + offset.y };
-		const top = { x: head.x + 34, y: TOP };
-		const bend = { x: head.x + 30, y: head.y - 70 };
+		const head = { x: origin.x + offset.x + land.x, y: origin.y + offset.y + land.y };
+		// The jug, just above the top edge; the stream curves a little as it falls.
+		const top = { x: head.x + 48, y: -16 };
+		const bend = { x: head.x + 40, y: head.y - Math.min(150, (head.y - top.y) * 0.4) };
 		// The stream grows down while falling, and its top end drops after it when lifting.
 		const from = t > MILK.lift ? ease(Math.min(1, (t - MILK.lift) / (MILK.end - MILK.lift))) : 0;
 		const to = t < MILK.fall ? ease(t / MILK.fall) : 1;
@@ -40,16 +42,18 @@
 			points.push(quad(top, bend, head, from + ((to - from) * i) / STEPS));
 		d = points.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('');
 		// Thinner on the pull-through, as the jug is raised.
-		width = t > MILK.pull - 40 && t < MILK.lift ? 4.5 : 9;
+		width = t > MILK.pull - 40 && t < MILK.lift ? 5.5 : 11;
 	}
 
 	onMount(() => {
+		const box = corner?.getBoundingClientRect();
+		const origin = { x: box?.left ?? 0, y: box?.top ?? 0 };
 		let alive = true;
 		const start = performance.now();
 		const frame = (now: number) => {
 			if (!alive) return;
 			const t = now - start;
-			draw(t);
+			draw(t, origin);
 			if (t < MILK.end) requestAnimationFrame(frame);
 			else ondone();
 		};
@@ -60,33 +64,11 @@
 	});
 </script>
 
-<svg
-	aria-hidden="true"
-	class="pointer-events-none absolute top-[-240px] left-0 overflow-visible"
-	width="260"
-	height="500"
-	viewBox="0 -240 260 500"
->
-	<defs>
-		<linearGradient
-			id="milk-fade"
-			gradientUnits="userSpaceOnUse"
-			x1="0"
-			y1={TOP}
-			x2="0"
-			y2={TOP + 60}
-		>
-			<stop offset="0" stop-color="white" stop-opacity="0" />
-			<stop offset="1" stop-color="white" />
-		</linearGradient>
-		<mask id="milk-mask" maskUnits="userSpaceOnUse" x="-100" y={TOP} width="460" height="400">
-			<rect x="-100" y={TOP} width="460" height="400" fill="url(#milk-fade)" />
-		</mask>
-	</defs>
-	<g mask="url(#milk-mask)">
-		<path {d} class="shadow" fill="none" stroke-width={width + 3} stroke-linecap="round" />
-		<path {d} class="milk" fill="none" stroke-width={width} stroke-linecap="round" />
-	</g>
+<span bind:this={corner} class="pointer-events-none absolute top-0 left-0" aria-hidden="true"
+></span>
+<svg aria-hidden="true" class="pointer-events-none fixed inset-0 z-50 size-full">
+	<path {d} class="shadow" fill="none" stroke-width={width + 3} stroke-linecap="round" />
+	<path {d} class="milk" fill="none" stroke-width={width} stroke-linecap="round" />
 </svg>
 
 <style>

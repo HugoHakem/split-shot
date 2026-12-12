@@ -14,6 +14,9 @@
 	--c-surface: #231812;
 	--c-surface2: #2a1d16;
 	--c-line: #3a2a20;
+	/* The cards behind a pile (Shelf, Cup): lighter than the page in the dark, so their edges show. */
+	--c-pile: #36271d;
+	--c-pile-line: #533c2d;
 	--c-text: #f6e7d2;
 	--c-muted: #b9a797;
 	--c-accent: #e9b97a;
@@ -35,6 +38,8 @@
 		--c-surface: #efe4d6;
 		--c-surface2: #e6d7c4;
 		--c-line: #d6c3ad;
+		--c-pile: #e6d7c4;
+		--c-pile-line: #d6c3ad;
 		--c-text: #24170f;
 		--c-muted: #6b5646;
 		--c-accent: #d99a55;
@@ -54,6 +59,8 @@
 	--c-surface: #efe4d6;
 	--c-surface2: #e6d7c4;
 	--c-line: #d6c3ad;
+	--c-pile: #e6d7c4;
+	--c-pile-line: #d6c3ad;
 	--c-text: #24170f;
 	--c-muted: #6b5646;
 	--c-accent: #d99a55;

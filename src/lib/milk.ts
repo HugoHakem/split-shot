@@ -8,15 +8,15 @@
 import { toBox, type Art } from './art.js';
 
 export const MILK = {
-	/** The stream falls into the cup. */
-	fall: 180,
+	/** The stream falls into the cup, from above the top of the screen. */
+	fall: 300,
 	/** The first push of foam, and the heart at the tip. */
-	a: 200,
-	c: 1060,
+	a: 320,
+	c: 1180,
 	/** The pull-through, and the stream lifting off. */
-	pull: 1320,
-	lift: 1620,
-	end: 1880
+	pull: 1440,
+	lift: 1740,
+	end: 2000
 } as const;
 
 export interface Point {
