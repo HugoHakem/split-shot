@@ -199,6 +199,11 @@
 			return credit === 0
 				? 'You run the pot: hand it to someone from the Pot page before you leave.'
 				: `You run the pot: hand it to someone from the Pot page before you leave, and settle your ${money} with them.`;
+		if (!group.hasPot) {
+			if (credit < 0) return `You owe ${money}. Settle up from the Settle tab before you leave.`;
+			if (credit > 0) return `You're owed ${money}. Ask to be paid back before you leave.`;
+			return "You're all square.";
+		}
 		if (credit < 0) return `You owe the pot ${money}. Settle up with ${keeper} when you leave.`;
 		if (credit > 0) return `The pot owes you ${money}. Ask ${keeper} to pay you back.`;
 		return "You're all square with the pot.";
@@ -457,7 +462,9 @@
 							{:else if confirming === 'remove'}
 								<p class="text-sm leading-relaxed">
 									Remove {member.display_name}? Their share of the open bag is fixed at today's
-									estimate, and they can settle up with whoever runs the pot.
+									estimate, and they can settle up {group.hasPot
+										? 'with whoever runs the pot'
+										: 'with the others'}.
 								</p>
 							{/if}
 							{#if memberError}<p class={ui.error} role="alert">{memberError}</p>{/if}

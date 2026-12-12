@@ -297,51 +297,57 @@
 		</div>
 	</label>
 
-	<fieldset class="flex flex-col gap-2">
-		<legend class={[ui.label, 'mb-2']}>Paid with</legend>
-		<label
-			class={[
-				'flex min-h-14 items-center gap-3 squircle border px-4',
-				fromPot ? 'border-accent bg-surface2' : 'border-line',
-				!group.isTreasurer && 'opacity-50'
-			]}
-		>
-			<input
-				type="radio"
-				name="paid"
-				checked={fromPot}
-				disabled={!group.isTreasurer}
-				onchange={() => (fromPot = true)}
-				class="accent-(--c-accent)"
-			/>
-			<span class="flex-1">
-				<span class="font-medium">Money from the pot</span>
-				{#if !group.isTreasurer}
-					<span class="block text-xs text-muted">
-						Only {group.treasurer?.display_name ?? 'whoever runs the pot'} can spend pot money
-					</span>
-				{/if}
-			</span>
-		</label>
-		<label
-			class={[
-				'flex min-h-14 items-center gap-3 squircle border px-4',
-				!fromPot ? 'border-accent bg-surface2' : 'border-line'
-			]}
-		>
-			<input
-				type="radio"
-				name="paid"
-				checked={!fromPot}
-				onchange={() => (fromPot = false)}
-				class="accent-(--c-accent)"
-			/>
-			<span class="flex-1">
-				<span class="font-medium">I paid for it myself</span>
-				<span class="block text-xs text-muted">You get it back as credit</span>
-			</span>
-		</label>
-	</fieldset>
+	{#if group.hasPot}
+		<fieldset class="flex flex-col gap-2">
+			<legend class={[ui.label, 'mb-2']}>Paid with</legend>
+			<label
+				class={[
+					'flex min-h-14 items-center gap-3 squircle border px-4',
+					fromPot ? 'border-accent bg-surface2' : 'border-line',
+					!group.isTreasurer && 'opacity-50'
+				]}
+			>
+				<input
+					type="radio"
+					name="paid"
+					checked={fromPot}
+					disabled={!group.isTreasurer}
+					onchange={() => (fromPot = true)}
+					class="accent-(--c-accent)"
+				/>
+				<span class="flex-1">
+					<span class="font-medium">Money from the pot</span>
+					{#if !group.isTreasurer}
+						<span class="block text-xs text-muted">
+							Only {group.treasurer?.display_name ?? 'whoever runs the pot'} can spend pot money
+						</span>
+					{/if}
+				</span>
+			</label>
+			<label
+				class={[
+					'flex min-h-14 items-center gap-3 squircle border px-4',
+					!fromPot ? 'border-accent bg-surface2' : 'border-line'
+				]}
+			>
+				<input
+					type="radio"
+					name="paid"
+					checked={!fromPot}
+					onchange={() => (fromPot = false)}
+					class="accent-(--c-accent)"
+				/>
+				<span class="flex-1">
+					<span class="font-medium">I paid for it myself</span>
+					<span class="block text-xs text-muted">You get it back as credit</span>
+				</span>
+			</label>
+		</fieldset>
+	{:else}
+		<p class="text-sm leading-relaxed text-muted">
+			You paid for it: whoever drinks from it pays you back once it's finished (Settle up).
+		</p>
+	{/if}
 
 	{#if error}<p class={ui.error} role="alert">{error}</p>{/if}
 

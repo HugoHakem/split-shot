@@ -113,6 +113,24 @@ test('top up the pot, and the person running it confirms', async ({ page }) => {
 	await expect(page.getByText('Your credit')).toBeVisible();
 });
 
+test('a group without a pot settles up, and can start one', async ({ page }) => {
+	await page.goto('/');
+	await page.getByRole('link', { name: 'Start a group' }).first().click();
+	await page.locator('input[name=group]').fill('E2E No pot');
+	await page.locator('input[name=name]').fill('Kim');
+	await page.getByText('We pay each other back').click();
+	await page.getByRole('button', { name: 'Create group' }).click();
+	await skipWelcome(page);
+
+	await page.getByRole('link', { name: 'Settle', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Settle up' })).toBeVisible();
+	await expect(page.getByText('Nothing for you to pay or receive right now.')).toBeVisible();
+
+	await page.getByRole('button', { name: /Start one/ }).click();
+	await page.getByRole('button', { name: 'Start a pot' }).click();
+	await expect(page.getByRole('heading', { name: 'Pot', exact: true })).toBeVisible();
+});
+
 test('finish a bag: its cost is split by what was drunk', async ({ page }) => {
 	await startGroup(page, 'E2E Finish', 'Hal');
 	await addSupply(page, 'Single origin', '20.00');

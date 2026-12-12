@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { slide } from 'svelte/transition';
 	import Treasurer from './Treasurer.svelte';
+	import Settle from './Settle.svelte';
 	import Segmented from '#lib/components/Segmented.svelte';
 	import { coffee } from '#lib/coffee.svelte.js';
 	import { errorMessage, formatMoney, parseMoney, paypalLink } from '#lib/format.js';
@@ -79,119 +80,132 @@
 
 <svelte:head><title>Pot · Split Shot</title></svelte:head>
 
-<div class="flex flex-col gap-7 py-6">
-	<header class="flex flex-col gap-1">
-		<h1 class="font-display text-[34px] leading-none font-bold tracking-[-0.03em]">Pot</h1>
-		<p class="text-sm text-muted">
-			Kept by <span class="font-medium text-text">{group.isTreasurer ? 'you' : treasurerName}</span>
-			{#if pot.status}· holds {money(pot.status.cash_cents)}{/if}
-		</p>
-	</header>
-
-	<!-- Your balance -->
-	<section class="flex flex-col gap-1" aria-labelledby="balance">
-		<h2 id="balance" class={ui.label}>
-			{credit < 0 ? 'You owe the pot' : credit > 0 ? 'Your credit' : 'Your balance'}
-		</h2>
-		<p class="font-display text-[52px] leading-[1.05] font-bold tracking-[-0.04em] tabular-nums">
-			{money(Math.abs(credit))}
-		</p>
-		<p class="text-sm leading-relaxed text-muted">
-			{#if credit < 0}
-				Top up when you can.
-			{:else if credit > 0}
-				Credit left for your next coffees.
-			{:else}
-				All square.
-			{/if}
-			{#if coffee.balance && coffee.balance.estimate_cents > 0}
-				About {money(coffee.balance.estimate_cents)} of it is for the open bag. It's settled once the
-				bag is finished.
-			{/if}
-		</p>
-	</section>
-
-	<div class={ui.rule}></div>
-
-	<!-- Top up -->
-	<section class="flex flex-col gap-4" aria-labelledby="topup">
-		<h2 id="topup" class={ui.label}>Top up</h2>
-		<Segmented
-			label="Amount"
-			options={amountOptions}
-			value={custom ? null : amount}
-			onchange={(v) => ((amount = Number(v)), (custom = ''))}
-		>
-			<label>
-				<span class="sr-only">Other amount</span>
-				<input
-					class={[
-						'min-h-11 w-full pill bg-transparent px-2 text-center text-sm text-text placeholder:text-muted focus:bg-raised focus:outline-none',
-						custom && 'bg-raised font-semibold'
-					]}
-					name="amount"
-					inputmode="decimal"
-					placeholder="Other"
-					bind:value={custom}
-				/>
-			</label>
-		</Segmented>
-
-		{#if paypalHandle}
-			<p class="text-sm leading-relaxed text-muted">
-				PayPal opens with the amount filled in. Your top-up counts once {treasurerName} confirms it arrived.
-			</p>
-		{:else}
-			<div class="text-sm leading-relaxed">
-				<p class="whitespace-pre-line text-muted">
-					{group.group?.pot_instructions ||
-						`Pay ${treasurerName} the way your group agreed (cash, bank transfer…), then record it here.`}
-				</p>
-			</div>
-		{/if}
-
-		{#if error}<p class={ui.error} role="alert">{error}</p>{/if}
-
-		<button type="button" class={ui.primary} disabled={busy || !chosen} onclick={topUp}>
-			{#if paypalHandle}
-				Pay {chosen ? money(chosen) : ''} with PayPal
-			{:else}
-				I paid {chosen ? money(chosen) : ''}
-			{/if}
-		</button>
-
-		<!-- Your top-ups waiting to be confirmed: each slides in under the button as you record it. -->
-		{#if pot.myPending.length > 0}
-			<ul class="flex flex-col" aria-label="Your top-ups waiting" transition:slide={fold()}>
-				{#each pot.myPending as entry (entry.id)}
-					<li
-						class="flex min-h-14 items-center gap-3 border-b border-line last:border-0"
-						transition:slide={fold()}
-					>
-						<span class="min-w-0 flex-1 text-sm text-muted">
-							<span class="text-base font-semibold text-text">{money(entry.amount_cents)}</span>
-							· {when.format(new Date(entry.created_at))} · waiting for {group.isTreasurer
-								? 'you to confirm it'
-								: treasurerName}
-						</span>
-						<button
-							type="button"
-							class={[ui.link, 'text-sm text-muted']}
-							onclick={() => cancel(entry.id)}
-						>
-							Cancel
-						</button>
-					</li>
-				{/each}
-			</ul>
-		{/if}
-	</section>
-
-	{#if group.isTreasurer || group.isOwner}
-		<Treasurer />
-	{/if}
-
-	<a href={resolve('/(app)/activity')} class={[ui.link, 'self-center text-sm text-muted']}>
+{#if !group.hasPot}
+	<Settle />
+	<a
+		href={resolve('/(app)/activity')}
+		class={[ui.link, '-mt-2 block text-center text-sm text-muted']}
+	>
 		Activity and export
 	</a>
-</div>
+{:else}
+	<div class="flex flex-col gap-7 py-6">
+		<header class="flex flex-col gap-1">
+			<h1 class="font-display text-[34px] leading-none font-bold tracking-[-0.03em]">Pot</h1>
+			<p class="text-sm text-muted">
+				Kept by <span class="font-medium text-text">
+					{group.isTreasurer ? 'you' : treasurerName}
+				</span>
+				{#if pot.status}· holds {money(pot.status.cash_cents)}{/if}
+			</p>
+		</header>
+
+		<!-- Your balance -->
+		<section class="flex flex-col gap-1" aria-labelledby="balance">
+			<h2 id="balance" class={ui.label}>
+				{credit < 0 ? 'You owe the pot' : credit > 0 ? 'Your credit' : 'Your balance'}
+			</h2>
+			<p class="font-display text-[52px] leading-[1.05] font-bold tracking-[-0.04em] tabular-nums">
+				{money(Math.abs(credit))}
+			</p>
+			<p class="text-sm leading-relaxed text-muted">
+				{#if credit < 0}
+					Top up when you can.
+				{:else if credit > 0}
+					Credit left for your next coffees.
+				{:else}
+					All square.
+				{/if}
+				{#if coffee.balance && coffee.balance.estimate_cents > 0}
+					About {money(coffee.balance.estimate_cents)} of it is for the open bag. It's settled once the
+					bag is finished.
+				{/if}
+			</p>
+		</section>
+
+		<div class={ui.rule}></div>
+
+		<!-- Top up -->
+		<section class="flex flex-col gap-4" aria-labelledby="topup">
+			<h2 id="topup" class={ui.label}>Top up</h2>
+			<Segmented
+				label="Amount"
+				options={amountOptions}
+				value={custom ? null : amount}
+				onchange={(v) => ((amount = Number(v)), (custom = ''))}
+			>
+				<label>
+					<span class="sr-only">Other amount</span>
+					<input
+						class={[
+							'min-h-11 w-full pill bg-transparent px-2 text-center text-sm text-text placeholder:text-muted focus:bg-raised focus:outline-none',
+							custom && 'bg-raised font-semibold'
+						]}
+						name="amount"
+						inputmode="decimal"
+						placeholder="Other"
+						bind:value={custom}
+					/>
+				</label>
+			</Segmented>
+
+			{#if paypalHandle}
+				<p class="text-sm leading-relaxed text-muted">
+					PayPal opens with the amount filled in. Your top-up counts once {treasurerName} confirms it
+					arrived.
+				</p>
+			{:else}
+				<div class="text-sm leading-relaxed">
+					<p class="whitespace-pre-line text-muted">
+						{group.group?.pot_instructions ||
+							`Pay ${treasurerName} the way your group agreed (cash, bank transfer…), then record it here.`}
+					</p>
+				</div>
+			{/if}
+
+			{#if error}<p class={ui.error} role="alert">{error}</p>{/if}
+
+			<button type="button" class={ui.primary} disabled={busy || !chosen} onclick={topUp}>
+				{#if paypalHandle}
+					Pay {chosen ? money(chosen) : ''} with PayPal
+				{:else}
+					I paid {chosen ? money(chosen) : ''}
+				{/if}
+			</button>
+
+			<!-- Your top-ups waiting to be confirmed: each slides in under the button as you record it. -->
+			{#if pot.myPending.length > 0}
+				<ul class="flex flex-col" aria-label="Your top-ups waiting" transition:slide={fold()}>
+					{#each pot.myPending as entry (entry.id)}
+						<li
+							class="flex min-h-14 items-center gap-3 border-b border-line last:border-0"
+							transition:slide={fold()}
+						>
+							<span class="min-w-0 flex-1 text-sm text-muted">
+								<span class="text-base font-semibold text-text">{money(entry.amount_cents)}</span>
+								· {when.format(new Date(entry.created_at))} · waiting for {group.isTreasurer
+									? 'you to confirm it'
+									: treasurerName}
+							</span>
+							<button
+								type="button"
+								class={[ui.link, 'text-sm text-muted']}
+								onclick={() => cancel(entry.id)}
+							>
+								Cancel
+							</button>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</section>
+
+		{#if group.isTreasurer || group.isOwner}
+			<Treasurer />
+		{/if}
+
+		<a href={resolve('/(app)/activity')} class={[ui.link, 'self-center text-sm text-muted']}>
+			Activity and export
+		</a>
+	</div>
+{/if}

@@ -88,6 +88,8 @@
   - **Bag paid from the pot**: kind `bag`, paid by the pot. Shares = each member's units from that bag, filled in when the bag is finished.
   - **Bag bought by a member**: same, paid by the member.
   - **Top-up**: kind `top_up`, paid by the member, one share for the pot. `pending` until the treasurer confirms.
+  - **Payment** (groups without a pot): kind `payment`, paid by the member paying, one share for the member paid. `pending` until the one paid confirms it, with the amount that arrived (only that is settled).
+- **Pot or no pot** (`groups.has_pot`, chosen at creation, pot by default): without one, members pay each other back like Splitwise. Settle-up suggestions are the fewest payments that square everyone (exact for up to 16 people with a position, then largest-to-largest), from finished supplies only (`settled_cents`), counting waiting payments as on their way. Any member can start a pot (they keep it); its keeper can retire it once it holds no cash, has no top-up waiting and no open bag bought from it. One keeper at a time for now (co-keepers later, as a new migration).
   - **Refund / paying a member back**: kind `refund`, paid by the pot, one share for the member.
   - **Leaver**: kind `leaver_settlement` at the estimate; when the bag is finished, the leaver's units are excluded from the split and the price is reduced by what they paid.
 - Only `confirmed`, non-reversed entries count in balances. `bag` entries confirm automatically.

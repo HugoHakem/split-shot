@@ -114,10 +114,12 @@
 					<span class="font-semibold tabular-nums">{formatMoney(-credit, currency)}</span>
 				{:else}
 					<span class="font-semibold text-text tabular-nums">{formatMoney(credit, currency)}</span>
-					credit
+					{group.hasPot ? 'credit' : 'owed to you'}
 				{/if}
 				<span aria-hidden="true">·</span>
-				<span class={['font-semibold', credit >= 0 && 'text-accent-text']}>Top up</span>
+				<span class={['font-semibold', credit >= 0 && 'text-accent-text']}>
+					{group.hasPot ? 'Top up' : 'Settle up'}
+				</span>
 			</a>
 		{/if}
 	</div>

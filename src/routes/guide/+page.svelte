@@ -91,7 +91,7 @@
 				When a bag is empty or the milk is finished, mark it on the shelf. Its price is then
 				<strong>split by what each person logged</strong> from it: if you had a quarter of the shots,
 				you pay a quarter of the bag. Until then, the app shows an estimate. Marked it by mistake? You
-				can reopen it within a day; after that, ask the treasurer.
+				can reopen it within a day; after that, ask whoever runs the pot.
 			</p>
 			<p>
 				<strong>Rate the beans</strong> and say what you taste: tap the
@@ -140,8 +140,15 @@
 				leaving, an owner chooses who takes over.
 			</p>
 			<p>
-				The person who <strong>runs the pot</strong> confirms top-ups, buys supplies with pot money and
-				pays people back. They can hand the pot to someone else too.
+				The person who <strong>runs the pot</strong> confirms top-ups (with the amount that actually arrived),
+				buys supplies with pot money and pays people back. They can hand the pot to someone else, or retire
+				it once it's empty.
+			</p>
+			<p>
+				<strong>No pot?</strong> A group can also pay each other back, like Splitwise: whoever buys a
+				bag is paid back by those who drink it. The Settle tab shows the fewest payments that square everyone,
+				from finished bags, and a payment counts once whoever receives it confirms the amount that arrived.
+				Anyone can start a pot later.
 			</p>
 			<p>
 				<strong>Owner gone quiet?</strong> If the owner hasn't opened Split Shot for 30 days, the person

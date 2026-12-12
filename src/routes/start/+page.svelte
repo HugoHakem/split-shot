@@ -14,6 +14,8 @@
 	let groupName = $state('');
 	let yourName = $state('');
 	let currency = $state<string>(guessCurrency());
+	/** Keep a pot (the usual for a lab's tin), or pay each other back directly. */
+	let withPot = $state(true);
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 	/** This copy doesn't let the caller start a group (public.settings, enforced by the database). */
@@ -32,7 +34,8 @@
 			const { data: groupId, error: rpcError } = await supabase.rpc('create_group', {
 				p_name: groupName,
 				p_display_name: yourName,
-				p_currency: currency
+				p_currency: currency,
+				p_pot: withPot
 			});
 			if (rpcError?.code === '42501') {
 				if (rpcError.message.includes('turned off')) return void (blocked = 'closed');
@@ -88,8 +91,7 @@
 
 <Screen title="Start a group" back={resolve('/')}>
 	<p class="mt-4 leading-relaxed text-muted">
-		You'll run the pot to begin with, and can hand it over later. Then share the invite link with
-		everyone.
+		Name the group and choose how you share costs. Then share the invite link with everyone.
 	</p>
 
 	{#if blocked}
@@ -193,6 +195,32 @@
 					You can change it until the first purchase or top-up.
 				</span>
 			</label>
+
+			<!-- How the group shares costs: a pot kept by someone, or paying each other back. -->
+			<fieldset class="flex flex-col gap-2">
+				<legend class={[ui.label, 'mb-2']}>How you share costs</legend>
+				{#each [{ value: true, title: 'We keep a pot', text: 'Everyone tops it up; you keep it to begin with, and can hand it over.' }, { value: false, title: 'We pay each other back', text: 'Whoever buys a bag is paid back by those who drink it, like Splitwise.' }] as option (option.title)}
+					<label
+						class={[
+							'flex min-h-14 items-center gap-3 squircle border px-4 py-3',
+							withPot === option.value ? 'border-accent bg-surface2' : 'border-line'
+						]}
+					>
+						<input
+							type="radio"
+							name="pot"
+							checked={withPot === option.value}
+							onchange={() => (withPot = option.value)}
+							class="accent-(--c-accent)"
+						/>
+						<span class="flex-1">
+							<span class="font-medium">{option.title}</span>
+							<span class="block text-xs leading-relaxed text-muted">{option.text}</span>
+						</span>
+					</label>
+				{/each}
+				<span class="text-sm text-muted">Either way, you can switch later.</span>
+			</fieldset>
 
 			{#if error}<p class={ui.error} role="alert">{error}</p>{/if}
 

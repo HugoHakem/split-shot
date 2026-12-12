@@ -103,6 +103,18 @@ function describe(
 			return `${who} declined ${payer === 'You' ? 'your' : `${payer}’s`} top-up of ${money(amount)}`;
 		case 'pot.pay_back':
 			return `${who} paid ${name(str(details.participant))} back ${money(details.cents)}`;
+		case 'pot.start':
+			return `${who} started a pot, and keeps it`;
+		case 'pot.retire':
+			return `${who} retired the pot: people pay each other back`;
+		case 'payment.record':
+			return `${who} paid ${name(str(details.to))} back ${money(details.cents)}`;
+		case 'payment.cancel':
+			return `${who} cancelled a payment`;
+		case 'payment.confirm':
+			return `${who} confirmed ${payer === 'You' ? 'your' : `${payer}’s`} payment of ${money(amount)}`;
+		case 'payment.reject':
+			return `${who} didn’t receive ${payer === 'You' ? 'your' : `${payer}’s`} payment`;
 		case 'entry.reverse':
 			return `${who} reversed a payment of ${money(amount)}`;
 		case 'supply.add': {

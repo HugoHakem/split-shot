@@ -69,7 +69,10 @@ create table public.groups (
   pot_method text not null default 'paypal' check (pot_method in ('paypal', 'other')),
   paypal_handle text check (paypal_handle ~ '^[A-Za-z0-9._-]{1,40}$'),
   pot_instructions text check (char_length(pot_instructions) <= 280),
-  treasurer_id uuid, -- participant; foreign key added below
+  treasurer_id uuid, -- participant (the pot's keeper); foreign key added below
+  -- Whether the group keeps a pot. Without one, members pay each other back
+  -- directly (entries of kind payment), as in Splitwise.
+  has_pot boolean not null default true,
   created_at timestamptz not null default now(),
   -- Deleted groups can be restored for 30 days, then they are purged.
   deleted_at timestamptz
@@ -86,7 +89,10 @@ create table public.participants (
   role text not null default 'member' check (role in ('owner', 'member')),
   joined_at timestamptz not null default now(),
   left_at timestamptz,
-  check (kind = 'member' or user_id is null)
+  -- A member's own PayPal.me username, so others can pay them directly (groups without a pot).
+  paypal_handle text check (paypal_handle ~ '^[A-Za-z0-9._-]{1,40}$'),
+  check (kind = 'member' or user_id is null),
+  check (kind = 'member' or paypal_handle is null)
 );
 create unique index participants_one_pot_per_group on public.participants (group_id) where kind = 'pot';
 create unique index participants_once_per_group on public.participants (user_id, group_id)
@@ -109,10 +115,12 @@ create table internal.last_seen (
 --           member); split by units when it is finished
 --   top_up  a member puts money in the pot (pending until the treasurer confirms)
 --   refund  the pot pays a member back
+--   payment a member pays another back directly (groups without a pot); pending
+--           until the one receiving it confirms, with the amount that arrived
 create table public.entries (
   id uuid primary key default gen_random_uuid(),
   group_id uuid not null references public.groups (id) on delete cascade,
-  kind text not null check (kind in ('supply', 'top_up', 'refund')),
+  kind text not null check (kind in ('supply', 'top_up', 'refund', 'payment')),
   paid_by uuid not null references public.participants (id),
   amount_cents integer not null check (amount_cents > 0 and amount_cents <= 1000000),
   method text check (method in ('paypal', 'other')),
@@ -297,15 +305,20 @@ returns uuid
 language sql stable security definer set search_path = ''
 as $$ select id from public.participants where group_id = p_group and kind = 'pot' $$;
 
--- Treasurer, or the owner when nobody is treasurer.
+-- The pot's keeper (treasurer_id), or the owner when nobody keeps it. Refused
+-- when the group has no pot.
 create function internal.assert_treasurer(p_me public.participants)
 returns void
 language plpgsql stable security definer set search_path = ''
 as $$
 declare
   v_treasurer uuid;
+  v_has_pot boolean;
 begin
-  select treasurer_id into v_treasurer from public.groups where id = p_me.group_id;
+  select treasurer_id, has_pot into v_treasurer, v_has_pot from public.groups where id = p_me.group_id;
+  if not v_has_pot then
+    raise exception 'This group has no pot: people pay each other back.' using errcode = '22023';
+  end if;
   if p_me.id = v_treasurer or (v_treasurer is null and p_me.role = 'owner') then
     return;
   end if;
@@ -476,6 +489,51 @@ as $$
   where p.group_id = p_group
 $$;
 
+-- Balances on finished supplies only (what settling up goes by): an open
+-- supply is left out entirely, its buyer not yet credited and its drinkers not
+-- yet charged. They add up to zero across the group.
+create function internal.settled_balances(p_group uuid)
+returns table (participant_id uuid, cents bigint)
+language sql stable security definer set search_path = ''
+as $$
+  with open_entries as (
+    select s.entry_id from public.supplies s
+    where s.group_id = p_group and s.finished_at is null and s.voided_at is null
+  ),
+  paid as (
+    select e.paid_by as participant_id, sum(e.amount_cents)::bigint as cents
+    from public.entries e
+    where e.group_id = p_group and e.status = 'confirmed' and e.reversed_at is null
+      and e.id not in (select entry_id from open_entries)
+    group by e.paid_by
+  ),
+  consumed as (
+    select a.participant_id, sum(a.cents)::bigint as cents
+    from internal.allocations(p_group) a
+    where a.entry_id not in (select entry_id from open_entries)
+    group by a.participant_id
+  )
+  select p.id, coalesce(pd.cents, 0) - coalesce(c.cents, 0)
+  from public.participants p
+  left join paid pd on pd.participant_id = p.id
+  left join consumed c on c.participant_id = p.id
+  where p.group_id = p_group
+$$;
+
+-- The pot's cash: what came in (confirmed top-ups) minus what it paid out
+-- (bags bought from it, pay-backs). A bag bought from the pot counts as paid
+-- at once, even while open.
+create function internal.pot_cash(p_group uuid)
+returns bigint
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce((select sum(a.cents) from internal.allocations(p_group) a
+                   where a.participant_id = internal.pot_of(p_group)), 0)::bigint
+       - coalesce((select sum(e.amount_cents) from public.entries e
+                   where e.group_id = p_group and e.paid_by = internal.pot_of(p_group)
+                     and e.status = 'confirmed' and e.reversed_at is null), 0)::bigint
+$$;
+
 revoke all on all functions in schema internal from public;
 
 -- ───────────────────────────────────────────────────────────────────────────
@@ -543,7 +601,11 @@ create policy audit_events_read on public.audit_events for select to authenticat
 -- 5. Group functions
 -- ───────────────────────────────────────────────────────────────────────────
 
-create function public.create_group(p_name text, p_display_name text, p_currency text default 'GBP')
+-- p_pot: whether the group keeps a pot (its creator keeps it), or members pay
+-- each other back directly.
+create function public.create_group(
+  p_name text, p_display_name text, p_currency text default 'GBP', p_pot boolean default true
+)
 returns uuid
 language plpgsql security definer set search_path = ''
 as $$
@@ -568,8 +630,9 @@ begin
   ) then
     raise exception 'Only allowed email addresses can create groups on this server.' using errcode = '42501';
   end if;
-  insert into public.groups (name, invite_code, currency)
-  values (internal.clean_name(p_name, 60), internal.new_invite_code(), internal.clean_currency(p_currency))
+  insert into public.groups (name, invite_code, currency, has_pot)
+  values (internal.clean_name(p_name, 60), internal.new_invite_code(), internal.clean_currency(p_currency),
+          coalesce(p_pot, true))
   returning id into v_group;
 
   insert into public.participants (group_id, kind, display_name) values (v_group, 'pot', 'Pot');
@@ -577,7 +640,7 @@ begin
   values (v_group, 'member', auth.uid(), internal.clean_name(p_display_name, 40), 'owner')
   returning id into v_me;
 
-  update public.groups set treasurer_id = v_me where id = v_group;
+  update public.groups set treasurer_id = v_me where id = v_group and has_pot;
   perform internal.audit(v_group, v_me, 'group.create', v_group);
   return v_group;
 end;
@@ -971,6 +1034,9 @@ declare
   v_treasurer uuid;
 begin
   select treasurer_id into v_treasurer from public.groups where id = v_me.group_id;
+  if not (select has_pot from public.groups where id = v_me.group_id) then
+    raise exception 'This group has no pot.' using errcode = '22023';
+  end if;
   if v_me.role <> 'owner' and v_me.id is distinct from v_treasurer then
     raise exception 'Only the owner or the treasurer can hand over the pot.' using errcode = '42501';
   end if;
@@ -1019,6 +1085,9 @@ declare
   v_method text;
   v_entry uuid;
 begin
+  if not (select has_pot from public.groups where id = v_me.group_id) then
+    raise exception 'This group has no pot: pay people back directly.' using errcode = '22023';
+  end if;
   if p_amount_cents is null or p_amount_cents <= 0 or p_amount_cents > 100000 then
     raise exception 'Top-ups must be between 0.01 and 1000.' using errcode = '22023';
   end if;
@@ -1055,7 +1124,9 @@ begin
 end;
 $$;
 
-create function public.decide_top_up(p_entry uuid, p_confirm boolean)
+-- The keeper confirms a top-up once the money is there, with the amount that
+-- actually arrived when it differs (p_received_cents), or turns it down.
+create function public.decide_top_up(p_entry uuid, p_confirm boolean, p_received_cents integer default null)
 returns void
 language plpgsql security definer set search_path = ''
 as $$
@@ -1063,8 +1134,12 @@ declare
   v_me public.participants := internal.me();
 begin
   perform internal.assert_treasurer(v_me);
+  if p_confirm and p_received_cents is not null and (p_received_cents <= 0 or p_received_cents > 100000) then
+    raise exception 'Amounts must be between 0.01 and 1000.' using errcode = '22023';
+  end if;
   update public.entries
   set status = case when p_confirm then 'confirmed' else 'rejected' end,
+      amount_cents = case when p_confirm then coalesce(p_received_cents, amount_cents) else amount_cents end,
       decided_by = v_me.id, decided_at = now()
   where id = p_entry and group_id = v_me.group_id and kind = 'top_up' and status = 'pending';
   if not found then
@@ -1104,23 +1179,187 @@ begin
 end;
 $$;
 
--- Undo a confirmed top-up or refund recorded by mistake.
+-- Undo a confirmed top-up, pay-back or payment recorded by mistake: top-ups
+-- and pay-backs by the pot's keeper; a payment by whoever received it, or the
+-- group's owner. It stays in the activity as reversed.
 create function public.reverse_entry(p_entry uuid, p_note text default null)
 returns void
 language plpgsql security definer set search_path = ''
 as $$
 declare
   v_me public.participants := internal.me();
+  v_entry public.entries;
 begin
-  perform internal.assert_treasurer(v_me);
-  update public.entries
-  set reversed_at = now(), reversed_by = v_me.id, reversal_note = nullif(btrim(p_note), '')
-  where id = p_entry and group_id = v_me.group_id and kind in ('top_up', 'refund')
+  select * into v_entry from public.entries
+  where id = p_entry and group_id = v_me.group_id and kind in ('top_up', 'refund', 'payment')
     and status = 'confirmed' and reversed_at is null;
-  if not found then
+  if v_entry.id is null then
     raise exception 'Nothing to reverse.' using errcode = 'P0002';
   end if;
+  if v_entry.kind = 'payment' then
+    if v_me.role <> 'owner' and not exists (
+      select 1 from public.entry_shares where entry_id = p_entry and participant_id = v_me.id
+    ) then
+      raise exception 'Only whoever received it, or the owner, can reverse a payment.' using errcode = '42501';
+    end if;
+  else
+    perform internal.assert_treasurer(v_me);
+  end if;
+  update public.entries
+  set reversed_at = now(), reversed_by = v_me.id, reversal_note = nullif(btrim(p_note), '')
+  where id = p_entry;
   perform internal.audit(v_me.group_id, v_me.id, 'entry.reverse', p_entry);
+end;
+$$;
+
+-- ── Starting and retiring a pot ──
+
+-- Any member of a group without a pot starts one, and keeps it: they set up
+-- how people pay them, and can hand it over later. Balances carry over.
+create function public.start_pot()
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+begin
+  update public.groups
+  set has_pot = true, treasurer_id = v_me.id, pot_method = 'paypal', paypal_handle = null, pot_instructions = null
+  where id = v_me.group_id and not has_pot;
+  if not found then
+    raise exception 'This group already has a pot.' using errcode = '22023';
+  end if;
+  perform internal.audit(v_me.group_id, v_me.id, 'pot.start', v_me.group_id);
+end;
+$$;
+
+-- The keeper retires the pot once it is empty: no cash left (spent, or paid
+-- back), no top-up waiting, no open bag bought from it. Its own balance is then
+-- zero, and members go back to paying each other directly.
+create function public.retire_pot()
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_pot uuid := internal.pot_of(v_me.group_id);
+begin
+  perform internal.assert_treasurer(v_me);
+  if internal.pot_cash(v_me.group_id) <> 0 then
+    raise exception 'The pot still holds money: spend it on a bag, or pay it back first.' using errcode = '22023';
+  end if;
+  if exists (select 1 from public.entries
+             where group_id = v_me.group_id and kind = 'top_up' and status = 'pending') then
+    raise exception 'Confirm or turn down the top-ups waiting first.' using errcode = '22023';
+  end if;
+  if exists (select 1 from public.supplies s join public.entries e on e.id = s.entry_id
+             where s.group_id = v_me.group_id and e.paid_by = v_pot
+               and s.finished_at is null and s.voided_at is null) then
+    raise exception 'Finish the bags bought from the pot first.' using errcode = '22023';
+  end if;
+  update public.groups
+  set has_pot = false, treasurer_id = null, pot_method = 'paypal', paypal_handle = null, pot_instructions = null
+  where id = v_me.group_id;
+  perform internal.audit(v_me.group_id, v_me.id, 'pot.retire', v_me.group_id);
+end;
+$$;
+
+-- ── Paying each other back (groups without a pot) ──
+
+-- The caller's own PayPal.me username (or none), so others can pay them directly.
+create function public.set_my_paypal(p_handle text)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_handle text := nullif(btrim(coalesce(p_handle, '')), '');
+begin
+  if v_handle !~ '^[A-Za-z0-9._-]{1,40}$' then
+    raise exception 'A PayPal.me username: letters, numbers, dots and dashes, up to 40.' using errcode = '22023';
+  end if;
+  update public.participants set paypal_handle = v_handle where id = v_me.id;
+end;
+$$;
+
+-- The caller says they paid another member back. Pending until that member
+-- confirms it, with the amount that arrived.
+create function public.record_payment(p_to uuid, p_amount_cents integer, p_note text default null)
+returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_entry uuid;
+begin
+  if (select has_pot from public.groups where id = v_me.group_id) then
+    raise exception 'This group keeps a pot: top it up instead.' using errcode = '22023';
+  end if;
+  if p_to is null or p_to = v_me.id or not exists (
+    select 1 from public.participants
+    where id = p_to and group_id = v_me.group_id and kind = 'member' and left_at is null
+  ) then
+    raise exception 'Member not found.' using errcode = 'P0002';
+  end if;
+  if p_amount_cents is null or p_amount_cents <= 0 or p_amount_cents > 100000 then
+    raise exception 'Amounts must be between 0.01 and 1000.' using errcode = '22023';
+  end if;
+  if (select count(*) from public.entries
+      where paid_by = v_me.id and kind = 'payment' and status = 'pending') >= 3 then
+    raise exception 'You have three payments waiting: wait for them, or cancel one.' using errcode = '22023';
+  end if;
+  insert into public.entries (group_id, kind, paid_by, amount_cents, note, status, created_by)
+  values (v_me.group_id, 'payment', v_me.id, p_amount_cents, nullif(btrim(p_note), ''), 'pending', v_me.id)
+  returning id into v_entry;
+  insert into public.entry_shares (entry_id, participant_id, shares) values (v_entry, p_to, 1);
+  perform internal.audit(v_me.group_id, v_me.id, 'payment.record', v_entry,
+    jsonb_build_object('cents', p_amount_cents, 'to', p_to));
+  return v_entry;
+end;
+$$;
+
+-- The payer withdraws their payment while it is still waiting.
+create function public.cancel_payment(p_entry uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+begin
+  update public.entries set status = 'rejected', decided_by = v_me.id, decided_at = now()
+  where id = p_entry and paid_by = v_me.id and kind = 'payment' and status = 'pending';
+  if not found then
+    raise exception 'No waiting payment to cancel.' using errcode = 'P0002';
+  end if;
+  perform internal.audit(v_me.group_id, v_me.id, 'payment.cancel', p_entry);
+end;
+$$;
+
+-- Whoever a payment is for confirms it with the amount that arrived (only that
+-- is settled, whatever the balances do meanwhile), or, without an amount, says
+-- it never came.
+create function public.decide_payment(p_entry uuid, p_received_cents integer default null)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+begin
+  if p_received_cents is not null and (p_received_cents <= 0 or p_received_cents > 100000) then
+    raise exception 'Amounts must be between 0.01 and 1000.' using errcode = '22023';
+  end if;
+  update public.entries e
+  set status = case when p_received_cents is null then 'rejected' else 'confirmed' end,
+      amount_cents = coalesce(p_received_cents, e.amount_cents),
+      decided_by = v_me.id, decided_at = now()
+  where e.id = p_entry and e.group_id = v_me.group_id and e.kind = 'payment' and e.status = 'pending'
+    and exists (select 1 from public.entry_shares s where s.entry_id = e.id and s.participant_id = v_me.id);
+  if not found then
+    raise exception 'No waiting payment to you found.' using errcode = 'P0002';
+  end if;
+  perform internal.audit(v_me.group_id, v_me.id,
+    case when p_received_cents is null then 'payment.reject' else 'payment.confirm' end, p_entry,
+    jsonb_build_object('cents', p_received_cents));
 end;
 $$;
 
@@ -1504,11 +1743,12 @@ $$;
 --   balance_cents   confirmed ledger balance (paid − consumed)
 --   estimate_cents  running estimate of shots on open bags
 --   credit_cents    balance − estimate: what the Cup screen shows
+--   settled_cents   balance on finished supplies only (internal.settled_balances): what settling up goes by
 create function public.get_balances()
 returns table (
   participant_id uuid, kind text, display_name text, active boolean,
   paid_cents bigint, consumed_cents bigint, balance_cents bigint,
-  open_units bigint, estimate_cents bigint, credit_cents bigint
+  open_units bigint, estimate_cents bigint, credit_cents bigint, settled_cents bigint
 )
 language plpgsql stable security definer set search_path = ''
 as $$
@@ -1521,9 +1761,10 @@ begin
   return query
   select p.id, p.kind, p.display_name, p.left_at is null,
          b.paid_cents, b.consumed_cents, b.balance_cents,
-         coalesce(o.units, 0), coalesce(o.cents, 0), b.balance_cents - coalesce(o.cents, 0)
+         coalesce(o.units, 0), coalesce(o.cents, 0), b.balance_cents - coalesce(o.cents, 0), sb.cents
   from public.participants p
   join internal.balances(v_group) b on b.participant_id = p.id
+  join internal.settled_balances(v_group) sb on sb.participant_id = p.id
   left join internal.open_estimates(v_group) o on o.participant_id = p.id
   where p.group_id = v_group
   order by p.kind desc, p.display_name;
@@ -1851,12 +2092,7 @@ begin
   end if;
   return query
   select
-    -- Cash in = confirmed top-ups to the pot; cash out = what the pot paid.
-    coalesce((select sum(a.cents) from internal.allocations(v_group) a
-              where a.participant_id = internal.pot_of(v_group)), 0)::bigint
-      - coalesce((select sum(e.amount_cents) from public.entries e
-                  where e.group_id = v_group and e.paid_by = internal.pot_of(v_group)
-                    and e.status = 'confirmed' and e.reversed_at is null), 0)::bigint,
+    internal.pot_cash(v_group),
     coalesce((select sum(e.amount_cents) from public.entries e
               where e.group_id = v_group and e.kind = 'top_up' and e.status = 'pending'), 0)::bigint,
     (select count(*) from public.entries e

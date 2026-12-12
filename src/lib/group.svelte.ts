@@ -54,10 +54,15 @@ class GroupState {
 		return this.me?.role === 'owner';
 	}
 
-	/** Can spend pot money: the treasurer, or the owner when nobody runs the pot (as in the database). */
+	/** Whether the group keeps a pot; without one, members pay each other back. */
+	get hasPot(): boolean {
+		return this.group?.has_pot ?? true;
+	}
+
+	/** Can spend pot money: its keeper, or the owner when nobody keeps it (as in the database). */
 	get isTreasurer(): boolean {
 		const me = this.me;
-		if (!me || !this.group) return false;
+		if (!me || !this.group || !this.group.has_pot) return false;
 		return this.group.treasurer_id ? me.id === this.group.treasurer_id : me.role === 'owner';
 	}
 

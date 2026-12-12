@@ -311,6 +311,7 @@ export type Database = {
 					currency: string;
 					deleted_at: string | null;
 					grams_per_unit: number;
+					has_pot: boolean;
 					id: string;
 					invite_code: string;
 					ml_per_portion: number;
@@ -327,6 +328,7 @@ export type Database = {
 					currency?: string;
 					deleted_at?: string | null;
 					grams_per_unit?: number;
+					has_pot?: boolean;
 					id?: string;
 					invite_code: string;
 					ml_per_portion?: number;
@@ -342,6 +344,7 @@ export type Database = {
 					currency?: string;
 					deleted_at?: string | null;
 					grams_per_unit?: number;
+					has_pot?: boolean;
 					id?: string;
 					invite_code?: string;
 					ml_per_portion?: number;
@@ -426,6 +429,7 @@ export type Database = {
 					joined_at: string;
 					kind: string;
 					left_at: string | null;
+					paypal_handle: string | null;
 					role: string;
 					user_id: string | null;
 				};
@@ -437,6 +441,7 @@ export type Database = {
 					joined_at?: string;
 					kind: string;
 					left_at?: string | null;
+					paypal_handle?: string | null;
 					role?: string;
 					user_id?: string | null;
 				};
@@ -447,6 +452,7 @@ export type Database = {
 					joined_at?: string;
 					kind?: string;
 					left_at?: string | null;
+					paypal_handle?: string | null;
 					role?: string;
 					user_id?: string | null;
 				};
@@ -578,13 +584,18 @@ export type Database = {
 				};
 				Returns: string;
 			};
+			cancel_payment: { Args: { p_entry: string }; Returns: undefined };
 			cancel_top_up: { Args: { p_entry: string }; Returns: undefined };
 			claim_ownership: { Args: Record<PropertyKey, never>; Returns: undefined };
 			create_group: {
-				Args: { p_currency?: string; p_display_name: string; p_name: string };
+				Args: { p_currency?: string; p_display_name: string; p_name: string; p_pot?: boolean };
 				Returns: string;
 			};
-			decide_top_up: { Args: { p_confirm: boolean; p_entry: string }; Returns: undefined };
+			decide_payment: { Args: { p_entry: string; p_received_cents?: number }; Returns: undefined };
+			decide_top_up: {
+				Args: { p_confirm: boolean; p_entry: string; p_received_cents?: number };
+				Returns: undefined;
+			};
 			delete_group: { Args: Record<PropertyKey, never>; Returns: undefined };
 			delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
 			finish_supply: { Args: { p_supply: string }; Returns: undefined };
@@ -601,6 +612,7 @@ export type Database = {
 					open_units: number;
 					paid_cents: number;
 					participant_id: string;
+					settled_cents: number;
 				}[];
 			};
 			get_invite_members: {
@@ -723,6 +735,10 @@ export type Database = {
 			ping: { Args: Record<PropertyKey, never>; Returns: boolean };
 			rate_bean_bag: { Args: { p_bag: string; p_rating?: number }; Returns: undefined };
 			reclaim_member: { Args: { p_invite_code: string; p_participant: string }; Returns: string };
+			record_payment: {
+				Args: { p_amount_cents: number; p_note?: string; p_to: string };
+				Returns: string;
+			};
 			refresh_invite_code: { Args: Record<PropertyKey, never>; Returns: string };
 			remove_bean_note: { Args: { p_bag: string; p_note: string }; Returns: undefined };
 			remove_member: { Args: { p_participant: string }; Returns: undefined };
@@ -730,10 +746,13 @@ export type Database = {
 			reopen_supply: { Args: { p_supply: string }; Returns: undefined };
 			request_top_up: { Args: { p_amount_cents: number; p_note?: string }; Returns: string };
 			restore_group: { Args: Record<PropertyKey, never>; Returns: string };
+			retire_pot: { Args: Record<PropertyKey, never>; Returns: undefined };
 			reverse_entry: { Args: { p_entry: string; p_note?: string }; Returns: undefined };
 			set_currency: { Args: { p_currency: string }; Returns: undefined };
 			set_display_name: { Args: { p_display_name: string }; Returns: undefined };
+			set_my_paypal: { Args: { p_handle: string }; Returns: undefined };
 			set_treasurer: { Args: { p_participant: string }; Returns: undefined };
+			start_pot: { Args: Record<PropertyKey, never>; Returns: undefined };
 			toggle_bean_note: { Args: { p_bag: string; p_note: string }; Returns: boolean };
 			transfer_ownership: { Args: { p_participant: string }; Returns: undefined };
 			undo_last_log: { Args: Record<PropertyKey, never>; Returns: string };

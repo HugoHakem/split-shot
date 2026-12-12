@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { group } from '#lib/group.svelte.js';
 
 	// Stroke icons, 24×24: a cup, a bag, a pot (jar with a coin slot), bars.
 	const tabs = [
@@ -74,7 +75,8 @@
 					{#each tab.paths as d (d)}<path {d} />{/each}
 				</svg>
 			</span>
-			{tab.label}
+			<!-- Without a pot, its tab is where people settle up. -->
+			{tab.label === 'Pot' && !group.hasPot ? 'Settle' : tab.label}
 		</a>
 	{/each}
 </nav>

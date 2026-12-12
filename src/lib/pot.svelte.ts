@@ -1,12 +1,21 @@
 import type { Balance } from './coffee.svelte.js';
 import type { Database, Tables } from './database.types.js';
 import { clearOnSwitch, group } from './group.svelte.js';
+import { settle, type Transfer } from './settle.js';
 import { supabase } from './supabase.js';
 
 export type PotStatus = Database['public']['Functions']['get_pot_status']['Returns'][number];
 export type Entry = Tables<'entries'> & { entry_shares: { participant_id: string }[] };
 
-/** The pot: its cash, everyone's balance and the recent top-ups and pay-backs. */
+/** Who a payment (or pay-back) is for. */
+export function paymentTo(entry: Entry): string {
+	return entry.entry_shares[0]?.participant_id ?? '';
+}
+
+/**
+ * The group's money: the pot (its cash, top-ups, pay-backs) or, in a group
+ * without one, the payments members make each other; and everyone's balance.
+ */
 class PotState {
 	status = $state<PotStatus | null>(null);
 	balances = $state<Balance[]>([]);
@@ -19,11 +28,45 @@ class PotState {
 
 	/** Confirmed top-ups and pay-backs, newest first: the treasurer can reverse one recorded by mistake. */
 	get settled(): Entry[] {
-		return this.payments.filter((e) => e.status === 'confirmed' && !e.reversed_at);
+		return this.payments.filter(
+			(e) => e.kind !== 'payment' && e.status === 'confirmed' && !e.reversed_at
+		);
 	}
 
 	get myPending(): Entry[] {
 		return this.pending.filter((e) => e.paid_by === group.me?.id);
+	}
+
+	// ── Without a pot ──
+
+	/** Payments waiting for whoever they're for to confirm. */
+	get waiting(): Entry[] {
+		return this.payments.filter((e) => e.kind === 'payment' && e.status === 'pending');
+	}
+
+	/** Confirmed payments to the caller: they can reverse one recorded by mistake. */
+	get receivedByMe(): Entry[] {
+		return this.payments.filter(
+			(e) =>
+				e.kind === 'payment' &&
+				e.status === 'confirmed' &&
+				!e.reversed_at &&
+				paymentTo(e) === group.me?.id
+		);
+	}
+
+	/**
+	 * The fewest payments that square everyone, from finished bags only (an open
+	 * bag's cost is still an estimate), counting waiting payments as on their way.
+	 */
+	get suggestions(): Transfer[] {
+		const cents: Record<string, number> = {};
+		for (const b of this.balances) cents[b.participant_id] = Number(b.settled_cents);
+		for (const e of this.waiting) {
+			cents[e.paid_by] = (cents[e.paid_by] ?? 0) + e.amount_cents;
+			cents[paymentTo(e)] = (cents[paymentTo(e)] ?? 0) - e.amount_cents;
+		}
+		return settle(Object.entries(cents).map(([id, c]) => ({ id, cents: c })));
 	}
 
 	/** Active members with their balance, most owed first. */
@@ -39,24 +82,24 @@ class PotState {
 	}
 
 	async load(): Promise<void> {
-		const [status, balances, topUps] = await Promise.all([
+		const [status, balances, money] = await Promise.all([
 			supabase.rpc('get_pot_status'),
 			supabase.rpc('get_balances'),
 			supabase
 				.from('entries')
 				.select('*, entry_shares(participant_id)')
-				.in('kind', ['top_up', 'refund'])
+				.in('kind', ['top_up', 'refund', 'payment'])
 				.order('created_at', { ascending: false })
-				.limit(50)
+				.limit(80)
 		]);
-		if (status.error || balances.error || topUps.error) {
-			const failed = status.error ?? balances.error ?? topUps.error;
+		if (status.error || balances.error || money.error) {
+			const failed = status.error ?? balances.error ?? money.error;
 			if (group.lost(failed)) return this.clear();
 			throw failed ?? new Error('Could not load.');
 		}
 		this.status = status.data[0] ?? null;
 		this.balances = balances.data;
-		this.payments = topUps.data;
+		this.payments = money.data;
 		this.loaded = true;
 	}
 
