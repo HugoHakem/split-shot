@@ -31,7 +31,7 @@ export interface Leaf {
 	at: number;
 }
 
-const ROWS = 6;
+const ROWS = 7;
 // The wings take the first step, then one per row; the heart lands at c.
 const STEP = (MILK.c - MILK.a) / (ROWS + 1);
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -42,69 +42,72 @@ export const spineX = (y: number) => 84 + 1.4 * Math.sin(((y - 50) * Math.PI) / 
 type V = [number, number];
 
 /**
- * One leaf of a rosetta row, as a sideways V opening towards the middle line.
- * From a sharp point by the middle line at (x, y), a thick lower band runs out
- * and up to the leaf's pointed tip (w out, h up); from the tip a thinner upper
- * arm comes back towards the middle but stops short of it. Between the two, a
- * narrow wedge of coffee points out into the leaf: the slit that makes a
- * rosetta look feathered. `side` is 1 for the right leaf, -1 for the left;
- * `tilt` leans the leaf a little about its inner point.
+ * Places a point given in a leaf's own frame (u along its axis from the base,
+ * v across it, positive on the outer side) into the coffee's box: the leaf's
+ * base at (x, y), its axis rising at `angle` from horizontal, mirrored for the
+ * left side.
  */
-function leaf(x: number, y: number, w: number, h: number, side: 1 | -1, tilt = 0): string {
-	const [cos, sin] = [Math.cos(tilt), Math.sin(tilt)];
-	const P = ([dx, dy]: V) => {
-		const sx = side * dx;
-		return `${r1(x + sx * cos - dy * sin * side)} ${r1(y - (sx * sin * side + dy * cos))}`;
+function frame(x: number, y: number, angle: number, side: 1 | -1, len: number) {
+	const [c, s] = [Math.cos(angle), Math.sin(angle)];
+	return ([u, v0]: V) => {
+		// The axis is not straight but a gentle S, as poured milk flows: it bows
+		// outward through the middle and curls back in towards the tip.
+		const t = Math.min(1, Math.max(0, u / len));
+		const v = v0 + len * (0.13 * Math.sin(Math.PI * t) - 0.1 * Math.sin(2 * Math.PI * t));
+		return `${r1(x + side * (u * c + v * s))} ${r1(y - (u * s - v * c))}`;
 	};
+}
+
+/**
+ * One leaf of a rosetta row, shaped like a flame: from a sharp point at its
+ * base by the middle line it rises steeply (`angle`) to a sharp tip, `len`
+ * long and `wid` wide. The outer edge is one smooth convex sweep. A slit of
+ * coffee opens near the base, on the side facing the middle, and runs up the
+ * leaf's axis for about 60% of its length to a rounded end, leaving a thin arm
+ * on the inner side and a full body on the outer side.
+ */
+function leaf(x: number, y: number, len: number, wid: number, angle: number, side: 1 | -1): string {
+	const P = frame(x, y, angle, side, len);
 	const C = (c1: V, c2: V, end: V) => `C${P(c1)} ${P(c2)} ${P(end)}`;
 	const Q = (c: V, end: V) => `Q${P(c)} ${P(end)}`;
-	const inner: V = [1, 0];
-	const tip: V = [w, h];
-	const armEnd: V = [w * 0.28, h * 0.6];
-	const bandTop: V = [1.8, h * 0.11];
+	const [L, W] = [len, wid];
 	return [
-		`M${P(inner)}`,
-		// Lower edge: out from the middle, rising, then steeply up into the tip.
-		C([w * 0.4, h * 0.1], [w * 0.96, h * 0.34], tip),
-		// Upper edge of the arm, back towards the middle, tapering to a fine point…
-		C([w * 0.84, h * 0.84], [w * 0.5, h * 0.66], armEnd),
-		// …its underside leaving that point along the same line, out to the slit,
-		C([w * 0.44, h * 0.6], [w * 0.6, h * 0.55], [w * 0.72, h * 0.56]),
-		// whose end is rounded, like a groove dragged through the milk;
-		Q([w * 0.8, h * 0.54], [w * 0.7, h * 0.48]),
-		// then along the top of the band back to the middle, capped with a curve.
-		C([w * 0.56, h * 0.38], [w * 0.28, h * 0.2], bandTop),
-		Q([0, h * 0.06], inner),
+		`M${P([0, 0])}`,
+		// The outer edge: one convex sweep from the base to the tip.
+		C([L * 0.18, W * 0.5], [L * 0.74, W * 0.56], [L, 0]),
+		// The arm's edge, back down the inner side towards the base…
+		C([L * 0.78, -W * 0.2], [L * 0.36, -W * 0.32], [L * 0.07, -W * 0.24]),
+		// …turning into the slit, up along the arm's underside…
+		C([L * 0.24, -W * 0.12], [L * 0.46, -W * 0.06], [L * 0.6, -W * 0.02]),
+		// …round its end…
+		Q([L * 0.68, W * 0.04], [L * 0.58, W * 0.08]),
+		// …and back down the body's side of the slit to the base.
+		C([L * 0.4, W * 0.06], [L * 0.14, W * 0.0], [L * 0.03, -W * 0.03]),
+		Q([0, -W * 0.03], [0, 0]),
 		'Z'
 	].join(' ');
 }
 
 /**
  * The darker crema between a row's two leaves: a V pointing down at the middle
- * line, its arms running out into both leaves' slits. Drawn under the milk, so
+ * line, its arms running up into both leaves' slits. Drawn under the milk, so
  * it shows only in the slits and the gap between the leaves.
  */
-function chevron(x: number, y: number, w: number, h: number, tilt = 0): string {
-	const [cos, sin] = [Math.cos(tilt), Math.sin(tilt)];
-	const P = ([dx, dy]: V) => `${r1(x + dx * cos - dy * sin)} ${r1(y - (dx * sin + dy * cos))}`;
-	// A curved V: each arm swells from the point, then tapers out into the slit.
-	const arm = (side: 1 | -1) => {
-		const X = ([dx, dy]: V): V => [side * dx, dy];
-		return {
-			lower: X([w * 0.2, h * 0.24]),
-			tip: X([w * 0.5, h * 0.52]),
-			upper: X([w * 0.22, h * 0.44])
-		};
-	};
-	const [R, L] = [arm(1), arm(-1)];
-	const apex: V = [0, h * 0.02];
-	const notch: V = [0, h * 0.38];
+function chevron(x: number, y: number, len: number, wid: number, angle: number): string {
+	const R = frame(x, y, angle, 1, len);
+	const Lf = frame(x, y, angle, -1, len);
+	const [L, W] = [len, wid];
+	const arm: V[] = [
+		[L * 0.02, -W * 0.02],
+		[L * 0.5, -W * 0.0],
+		[L * 0.1, -W * 0.22]
+	];
 	return [
-		`M${P(apex)}`,
-		`Q${P(R.lower)} ${P(R.tip)}`,
-		`Q${P(R.upper)} ${P(notch)}`,
-		`Q${P(L.upper)} ${P(L.tip)}`,
-		`Q${P(L.lower)} ${P(apex)}Z`
+		`M${R([0, W * 0.04])}`,
+		`Q${R(arm[0])} ${R(arm[1])}`,
+		`Q${R(arm[2])} ${R([0, -W * 0.3])}`,
+		`Q${Lf(arm[2])} ${Lf(arm[1])}`,
+		`Q${Lf(arm[0])} ${Lf([0, W * 0.04])}Z`
 	].join(' ');
 }
 
@@ -117,26 +120,26 @@ export interface Row extends Leaf {
 }
 
 /**
- * The rows, in the coffee's own 168 × 168 box, widest first, each sitting just
- * above the arm of the row below. The left leaf sits a touch lower than the
- * right, and each row varies a little in width, balance and lean, so it reads
- * poured rather than stamped.
+ * The rows, in the coffee's own 168 × 168 box, longest first, each just above
+ * the one below. The left leaf sits a touch lower than the right, and each row
+ * varies a little in length, balance and angle, so it reads poured rather than
+ * stamped.
  */
 const LAYOUT = (() => {
 	const rows: Row[] = [];
-	let y = 142;
+	let y = 148;
 	let top = 0;
 	for (let i = 0; i < ROWS; i++) {
 		const k = i / (ROWS - 1);
-		const w = (42 - 24 * k) * (1 + 0.08 * wobble(i, 1));
-		const h = w * 0.8 + 3;
-		const lean = 0.07 * wobble(i, 2);
-		const tilt = 0.05 * wobble(i, 3);
+		const len = (54 - 34 * k) * (1 + 0.07 * wobble(i, 1));
+		const wid = len * 0.48;
+		const lean = 0.08 * wobble(i, 2);
+		const angle = (48 + 6 * wobble(i, 3) + 6 * k) * (Math.PI / 180);
 		const x = spineX(y);
-		const d = `${leaf(x, y, w * (1 + lean), h, 1, tilt)} ${leaf(x, y + 1.6, w * (1 - lean), h * (1 + lean), -1, tilt)}`;
-		rows.push({ d, chevron: chevron(x, y, w, h, tilt), y, at: MILK.a + STEP + i * STEP });
-		top = y - h * 0.6;
-		y -= h * 0.64;
+		const d = `${leaf(x + 0.8, y, len * (1 + lean), wid, angle, 1)} ${leaf(x - 0.8, y + 1.6, len * (1 - lean), wid, angle + 0.04, -1)}`;
+		rows.push({ d, chevron: chevron(x, y, len, wid, angle), y, at: MILK.a + STEP + i * STEP });
+		top = y - len * Math.sin(angle) * 0.55;
+		y -= len * 0.44;
 	}
 	return { rows, notch: top };
 })();
