@@ -1,7 +1,8 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { resolve } from '$app/paths';
 	import Rating from '#lib/components/Rating.svelte';
-	import { coffee, type Supply } from '#lib/coffee.svelte.js';
+	import { coffee, type Supply, type SupplyKind } from '#lib/coffee.svelte.js';
 	import { errorMessage, formatMoney } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
 	import { supabase } from '#lib/supabase.js';
@@ -15,7 +16,35 @@
 
 	const dateFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
 
-	const open = $derived([...coffee.open('beans'), ...coffee.open('milk')]);
+	/** Open supplies by kind, the one in use first (the top of its stack). */
+	const stacks = $derived(
+		(['beans', 'milk'] as const).map((kind) => {
+			const current = coffee.current(kind);
+			const items = coffee.open(kind);
+			return {
+				kind,
+				items: current ? [current, ...items.filter((s) => s.id !== current.id)] : items
+			};
+		})
+	);
+
+	// ── Stacks: the cards behind the top one sit rotated, like a pile ──
+	/** Tilt of the card at each depth, alternating sides. */
+	const TILTS = [0, -3.5, 3, -2, 1.5];
+	let fanned = $state<Record<SupplyKind, boolean>>({ beans: false, milk: false });
+
+	/** Spread a stack into a list, or gather it back; the cards glide between the two. */
+	function toggleStack(kind: SupplyKind) {
+		const flip = async () => {
+			fanned[kind] = !fanned[kind];
+			await tick();
+		};
+		if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			void flip();
+		} else {
+			document.startViewTransition(flip);
+		}
+	}
 	const finished = $derived(coffee.supplies.filter((s) => s.finished_at));
 
 	const isBeans = (s: Supply) => s.kind === 'beans';
@@ -102,108 +131,44 @@
 		</div>
 	{/if}
 
-	{#each open as s (s.id)}
-		{@const left = Math.max(0, s.expected_units - Number(s.units_logged))}
-		<article class={[ui.card, 'flex flex-col gap-4']} aria-label={s.name}>
-			<div class="flex items-start justify-between gap-3">
-				<div class="min-w-0">
-					<span class={ui.label}>
-						{#if isBeans(s)}
-							{s.id === coffee.current('beans')?.id ? 'Now brewing' : 'Beans · open'}
-						{:else}
-							{s.id === coffee.current('milk')?.id ? 'Milk · in use' : 'Milk · open'}
-						{/if}
-					</span>
-					<h2 class="mt-1 truncate font-display text-2xl font-bold tracking-tight">{s.name}</h2>
-					{#if s.roaster || s.origin}
-						<p class="truncate text-sm text-muted">
-							{[s.roaster, s.origin].filter(Boolean).join(' · ')}
-						</p>
-					{/if}
-				</div>
-				<span class="shrink-0 text-right text-sm text-muted">
-					{formatMoney(s.price_cents, currency)}<br />{size(s)}
-				</span>
-			</div>
-
-			<div>
-				<div
-					class="h-2.5 overflow-hidden rounded-full bg-surface2"
-					role="meter"
-					aria-label={isBeans(s) ? 'Beans left' : 'Milk left'}
-					aria-valuemin={0}
-					aria-valuemax={s.expected_units}
-					aria-valuenow={left}
-				>
-					<div
-						class={[
-							'h-full origin-left rounded-full transition-transform duration-400 ease-(--ease-out) motion-reduce:transition-none',
-							isBeans(s) ? 'bg-accent' : 'bg-porcelain'
-						]}
-						style:transform="scaleX({level(s)})"
-					></div>
-				</div>
-				<p class="mt-2 flex justify-between text-sm text-muted">
-					<span>~{left} {unit(s, left)} left</span>
-					<span>≈ {perUnit(s)} per {unit(s, 1)}</span>
-				</p>
-			</div>
-
-			<dl class="grid grid-cols-2 gap-3 text-sm">
-				<div>
-					<dt class="text-muted">{isBeans(s) ? 'Your coffees' : 'Your milks'}</dt>
-					<dd class="font-medium">{mine(s)}</dd>
-				</div>
-				<div>
-					<dt class="text-muted">Paid by</dt>
-					<dd class="font-medium">{paidBy(s)}</dd>
-				</div>
-			</dl>
-
-			{#if isBeans(s)}
-				<Rating
-					value={s.my_rating}
-					average={s.avg_rating}
-					label={`Rate ${s.name}`}
-					onrate={(r: number) => rate(s, r)}
-				/>
-			{/if}
-
-			{#if confirming === s.id}
-				<div class="flex flex-col gap-3 squircle-box bg-surface2 p-4">
-					<p class="text-sm leading-relaxed">
-						Is it finished? Its cost is then split by what each person logged, and the price per {unit(
-							s,
-							1
-						)} is fixed.
-					</p>
-					<div class="flex gap-2">
-						<button type="button" class={ui.secondary} onclick={() => (confirming = null)}>
-							Not yet
-						</button>
-						<button type="button" class={ui.primary} disabled={busy} onclick={() => finish(s)}>
-							Finish it
-						</button>
-					</div>
-				</div>
-			{:else}
-				<div class="flex flex-wrap items-center gap-x-4">
-					<button type="button" class={ui.link} onclick={() => (confirming = s.id)}>
-						{isBeans(s) ? 'Bag is empty' : 'Milk is finished'}
-					</button>
-					{#if Number(s.units_logged) === 0 && (s.paid_by_me || group.isTreasurer)}
-						<button
-							type="button"
-							class={[ui.link, 'text-muted']}
-							disabled={busy}
-							onclick={() => remove(s)}
+	{#each stacks as stack (stack.kind)}
+		{#if stack.items.length > 0}
+			{@const many = stack.items.length > 1}
+			{@const open = fanned[stack.kind] || !many}
+			<section class="flex flex-col gap-3" aria-label={stack.kind === 'beans' ? 'Beans' : 'Milk'}>
+				<h2 class={ui.label}>
+					{stack.kind === 'beans' ? 'Beans' : 'Milk'}{#if many}&nbsp;· {stack.items.length} open{/if}
+				</h2>
+				<div class={['stack', open ? 'fanned' : 'piled']} style:--behind={stack.items.length - 1}>
+					{#each stack.items as s, i (s.id)}
+						<div
+							class="stack-item"
+							style:--i={i}
+							style:--tilt="{TILTS[Math.min(i, TILTS.length - 1)]}deg"
+							style:view-transition-name="supply-{s.id}"
+							inert={!open && i > 0}
 						>
-							Remove (added by mistake)
-						</button>
-					{/if}
+							{@render supplyCard(s)}
+						</div>
+					{/each}
 				</div>
-			{/if}
-		</article>
+				{#if many}
+					<button
+						type="button"
+						class="flex min-h-11 press items-center justify-center gap-2 self-center pill border border-line px-4 text-sm font-medium"
+						aria-expanded={open}
+						onclick={() => toggleStack(stack.kind)}
+					>
+						{#if open}
+							Stack them
+						{:else}
+							Show all {stack.items.length}
+							{stack.kind === 'beans' ? 'bags' : 'milks'}
+						{/if}
+					</button>
+				{/if}
+			</section>
+		{/if}
 	{/each}
 
 	{#if finished.length > 0}
@@ -240,3 +205,150 @@
 		</section>
 	{/if}
 </div>
+
+{#snippet supplyCard(s: Supply)}
+	{@const left = Math.max(0, s.expected_units - Number(s.units_logged))}
+	<article class={[ui.card, 'flex flex-col gap-4']} aria-label={s.name}>
+		<div class="flex items-start justify-between gap-3">
+			<div class="min-w-0">
+				<span class={ui.label}>
+					{#if isBeans(s)}
+						{s.id === coffee.current('beans')?.id ? 'Now brewing' : 'Beans · open'}
+					{:else}
+						{s.id === coffee.current('milk')?.id ? 'Milk · in use' : 'Milk · open'}
+					{/if}
+				</span>
+				<h2 class="mt-1 truncate font-display text-2xl font-bold tracking-tight">{s.name}</h2>
+				{#if s.roaster || s.origin}
+					<p class="truncate text-sm text-muted">
+						{[s.roaster, s.origin].filter(Boolean).join(' · ')}
+					</p>
+				{/if}
+			</div>
+			<span class="shrink-0 text-right text-sm text-muted">
+				{formatMoney(s.price_cents, currency)}<br />{size(s)}
+			</span>
+		</div>
+
+		<div>
+			<div
+				class="h-2.5 overflow-hidden rounded-full bg-surface2"
+				role="meter"
+				aria-label={isBeans(s) ? 'Beans left' : 'Milk left'}
+				aria-valuemin={0}
+				aria-valuemax={s.expected_units}
+				aria-valuenow={left}
+			>
+				<div
+					class={[
+						'h-full origin-left rounded-full transition-transform duration-400 ease-(--ease-out) motion-reduce:transition-none',
+						isBeans(s) ? 'bg-accent' : 'bg-porcelain'
+					]}
+					style:transform="scaleX({level(s)})"
+				></div>
+			</div>
+			<p class="mt-2 flex justify-between text-sm text-muted">
+				<span>~{left} {unit(s, left)} left</span>
+				<span>≈ {perUnit(s)} per {unit(s, 1)}</span>
+			</p>
+		</div>
+
+		<dl class="grid grid-cols-2 gap-3 text-sm">
+			<div>
+				<dt class="text-muted">{isBeans(s) ? 'Your coffees' : 'Your milks'}</dt>
+				<dd class="font-medium">{mine(s)}</dd>
+			</div>
+			<div>
+				<dt class="text-muted">Paid by</dt>
+				<dd class="font-medium">{paidBy(s)}</dd>
+			</div>
+		</dl>
+
+		{#if isBeans(s)}
+			<Rating
+				value={s.my_rating}
+				average={s.avg_rating}
+				label={`Rate ${s.name}`}
+				onrate={(r: number) => rate(s, r)}
+			/>
+		{/if}
+
+		{#if confirming === s.id}
+			<div class="flex flex-col gap-3 squircle-box bg-surface2 p-4">
+				<p class="text-sm leading-relaxed">
+					Is it finished? Its cost is then split by what each person logged, and the price per {unit(
+						s,
+						1
+					)} is fixed.
+				</p>
+				<div class="flex gap-2">
+					<button type="button" class={ui.secondary} onclick={() => (confirming = null)}>
+						Not yet
+					</button>
+					<button type="button" class={ui.primary} disabled={busy} onclick={() => finish(s)}>
+						Finish it
+					</button>
+				</div>
+			</div>
+		{:else}
+			<div class="flex flex-wrap items-center gap-x-4">
+				<button type="button" class={ui.link} onclick={() => (confirming = s.id)}>
+					{isBeans(s) ? 'Bag is empty' : 'Milk is finished'}
+				</button>
+				{#if Number(s.units_logged) === 0 && (s.paid_by_me || group.isTreasurer)}
+					<button
+						type="button"
+						class={[ui.link, 'text-muted']}
+						disabled={busy}
+						onclick={() => remove(s)}
+					>
+						Remove (added by mistake)
+					</button>
+				{/if}
+			</div>
+		{/if}
+	</article>
+{/snippet}
+
+<style>
+	/*
+	 * A stack of supplies: piled, the cards behind the top one sit a little
+	 * lower, smaller and tilted, alternating sides, with their content hidden so
+	 * only their edges show. Fanned, a plain list. The switch between the two is
+	 * a view transition (each card is named), so the cards glide.
+	 */
+	.stack.piled {
+		display: grid;
+		padding-bottom: calc(min(var(--behind), 3) * 0.7rem + 0.5rem);
+	}
+	.stack.piled > .stack-item {
+		grid-area: 1 / 1;
+		transform-origin: 50% 50%;
+		transform: translateY(calc(min(var(--i), 3) * 0.7rem)) rotate(var(--tilt))
+			scale(calc(1 - min(var(--i), 3) * 0.015));
+	}
+	/* The cards behind: a shade lighter, with a hairline, so their edges read. */
+	.stack.piled > .stack-item:not(:first-child) :global(article) {
+		background: var(--c-surface2);
+		box-shadow: inset 0 0 0 1px var(--c-line);
+	}
+	.stack.piled > .stack-item:not(:first-child) :global(article > *) {
+		visibility: hidden;
+	}
+	.stack.piled > .stack-item:first-child :global(article) {
+		box-shadow:
+			0 1px 2px rgb(30 14 4 / 0.12),
+			0 10px 24px rgb(30 14 4 / 0.18);
+	}
+	.stack.fanned {
+		display: flex;
+		flex-direction: column;
+		gap: 1.5rem;
+	}
+	/* The top card stays on top in both layouts, so while the cards glide the
+	   others tuck under it (the transition keeps this painting order). */
+	.stack-item {
+		z-index: calc(10 - var(--i));
+		view-transition-class: shelf-card;
+	}
+</style>

@@ -210,3 +210,9 @@
 	animation: none;
 	mix-blend-mode: normal;
 }
+
+/* Shelf stacks (shelf/+page.svelte): cards glide between piled and fanned. */
+::view-transition-group(*.shelf-card) {
+	animation-duration: 380ms;
+	animation-timing-function: var(--ease-out);
+}
