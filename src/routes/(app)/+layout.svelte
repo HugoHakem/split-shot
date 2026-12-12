@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import GroupSwitcher from '#lib/components/GroupSwitcher.svelte';
 	import TabBar from '#lib/components/TabBar.svelte';
+	import Wordmark from '#lib/components/Wordmark.svelte';
 	import { coffee } from '#lib/coffee.svelte.js';
 	import { connection } from '#lib/connection.svelte.js';
 	import { initials } from '#lib/format.js';
@@ -73,7 +74,25 @@
 		<TabBar />
 	</div>
 {:else}
-	<div class="flex min-h-dvh items-center justify-center text-muted" aria-busy="true">
+	<!-- Loading: the wordmark pouring, shown only if it takes more than a moment. -->
+	<div class="loading flex min-h-dvh items-center justify-center" aria-busy="true">
+		<Wordmark pouring class="w-44" />
 		<span class="sr-only">Loading</span>
 	</div>
 {/if}
+
+<style>
+	.loading {
+		animation: appear 300ms var(--ease-out) 250ms both;
+	}
+	@keyframes appear {
+		from {
+			opacity: 0;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.loading {
+			animation: none;
+		}
+	}
+</style>

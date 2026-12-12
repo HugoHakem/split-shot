@@ -31,9 +31,11 @@
 	interface Props {
 		class?: string;
 		intro?: boolean;
+		/** The streams pour on a loop: the app's loading screen. */
+		pouring?: boolean;
 	}
 
-	let { class: className = '', intro = false }: Props = $props();
+	let { class: className = '', intro = false, pouring = false }: Props = $props();
 
 	/** The I and the spout bar: the machine's head, in both views. */
 	const MACHINE =
@@ -62,7 +64,7 @@
 <svg
 	bind:this={svg}
 	viewBox="120 361 1013 606"
-	class={[className, intro && 'intro']}
+	class={[className, intro && 'intro', pouring && 'pouring']}
 	role="img"
 	aria-label="Split Shot"
 >
@@ -378,6 +380,29 @@
 		}
 		to {
 			clip-path: inset(0 0 0 0);
+		}
+	}
+
+	/* Loading: the streams fall from the spout, run a moment, then stop at the
+	   top and drain into the cup, again and again. */
+	@media (prefers-reduced-motion: no-preference) {
+		.pouring .stream {
+			animation: pour-loop 1800ms cubic-bezier(0.45, 0, 0.55, 1) infinite;
+		}
+		.pouring .stream.right {
+			animation-delay: 60ms;
+		}
+	}
+	@keyframes pour-loop {
+		0% {
+			clip-path: inset(0 0 100% 0);
+		}
+		35%,
+		65% {
+			clip-path: inset(0 0 0 0);
+		}
+		100% {
+			clip-path: inset(100% 0 0 0);
 		}
 	}
 	@keyframes rise {
