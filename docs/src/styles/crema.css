@@ -94,12 +94,11 @@ h1#_top,
 	}
 }
 
-/* The home page's app tour: the video beside three stills, each in a phone-like frame. */
+/* The home page's app tour: the video, centred, above three stills, each in a phone-like frame. */
 .tour {
 	display: flex;
-	flex-wrap: wrap;
-	justify-content: center;
-	align-items: flex-start;
+	flex-direction: column;
+	align-items: center;
 	gap: 1.25rem;
 	margin-block: 1rem 2.5rem;
 }

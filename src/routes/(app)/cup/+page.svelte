@@ -52,6 +52,8 @@
 	const credit = $derived(coffee.balance?.credit_cents ?? 0);
 	const shotsLeft = $derived(bag ? Math.max(0, bag.expected_units - bag.units_logged) : 0);
 	const portionsLeft = $derived(milk ? Math.max(0, milk.expected_units - milk.units_logged) : 0);
+	/** Only worth a mention when it is nearly gone: time to buy the next one. */
+	const LOW = 5;
 
 	const label = $derived(`Log a ${units === 1 ? 'single' : 'double'}`);
 
@@ -201,7 +203,9 @@
 			{#if bag}
 				<a href={resolve('/(app)/shelf')} class="text-sm text-muted no-underline">
 					<span class="font-medium text-text">{bag.name}</span>
-					· ~{shotsLeft} shot{shotsLeft === 1 ? '' : 's'} left
+					{#if shotsLeft <= LOW}
+						· nearly finished (~{shotsLeft} left)
+					{/if}
 				</a>
 			{:else if coffee.loaded}
 				<p class="text-sm text-muted">
@@ -218,7 +222,9 @@
 			{#if milk}
 				<a href={resolve('/(app)/shelf')} class="text-sm text-muted no-underline">
 					<span class="font-medium text-text">{milk.name}</span>
-					· ~{portionsLeft} milk{portionsLeft === 1 ? '' : 's'} left
+					{#if portionsLeft <= LOW}
+						· nearly finished (~{portionsLeft} left)
+					{/if}
 				</a>
 			{/if}
 			{#if latest}

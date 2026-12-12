@@ -5,11 +5,13 @@
  * other members straight into the local database, then records the tour.
  *
  * Writes static/media/ (the app serves it) and copies it to docs/public/media/.
+ * The video is captured frame by frame from Chrome at the phone's pixel density
+ * (Playwright's own recording is limited to CSS pixels, which looks soft).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { execFileSync, execSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import type { Database } from '../src/lib/database.types.js';
 
 const GROUP = 'Third floor lab';
@@ -317,11 +319,18 @@ test('record the app tour', async ({ browser }) => {
 
 	// ── The tour, recorded ──
 	rmSync('test-results/tour', { recursive: true, force: true });
-	const tour = await browser.newContext({
-		storageState: state,
-		recordVideo: { dir: 'test-results/tour', size: { width: 390, height: 844 } }
-	});
+	mkdirSync('test-results/tour/frames', { recursive: true });
+	const tour = await browser.newContext({ storageState: state });
 	const page = await tour.newPage();
+	// Chrome sends a frame whenever the screen changes, with its time.
+	const cdp = await tour.newCDPSession(page);
+	const frames: { file: string; at: number }[] = [];
+	cdp.on('Page.screencastFrame', ({ data, metadata, sessionId }) => {
+		const file = `test-results/tour/frames/${String(frames.length).padStart(5, '0')}.jpg`;
+		writeFileSync(file, Buffer.from(data, 'base64'));
+		frames.push({ file, at: metadata.timestamp ?? Date.now() / 1000 });
+		void cdp.send('Page.screencastFrameAck', { sessionId });
+	});
 	const shots: string[] = [];
 	const shot = async (name: string) => {
 		await page.screenshot({ path: `test-results/tour/${name}.png` });
@@ -330,6 +339,12 @@ test('record the app tour', async ({ browser }) => {
 
 	await page.goto('/cup');
 	await expect(page.getByRole('button', { name: 'Log a double' })).toBeVisible();
+	await cdp.send('Page.startScreencast', {
+		format: 'jpeg',
+		quality: 92,
+		maxWidth: 780,
+		maxHeight: 1688
+	});
 	await page.waitForTimeout(1200);
 	await page.getByRole('button', { name: 'Log a double' }).click();
 	await page.waitForTimeout(3200);
@@ -357,17 +372,49 @@ test('record the app tour', async ({ browser }) => {
 	await scrollTo(page, 1500, 1300);
 	await scrollTo(page, 99999, 1800);
 
-	const video = page.video();
+	await cdp.send('Page.stopScreencast');
 	await tour.close();
-	const raw = await video?.path();
-	if (!raw) throw new Error('No video recorded.');
+	if (frames.length < 10) throw new Error('Too few frames captured.');
+
+	// Each frame lasts until the next one; the last for a second.
+	const list = frames
+		.map((f, i) => {
+			const next = frames[i + 1]?.at ?? f.at + 1;
+			return `file '${f.file.replace('test-results/tour/', '')}'\nduration ${(next - f.at).toFixed(3)}`;
+		})
+		.join('\n');
+	writeFileSync(
+		'test-results/tour/frames.txt',
+		`${list}\nfile '${frames.at(-1)?.file.replace('test-results/tour/', '')}'\n`
+	);
 
 	// ── Into the formats the pages use: MP4 for every phone, WebP stills ──
 	rmSync(OUT, { recursive: true, force: true });
 	mkdirSync(OUT, { recursive: true });
 	execFileSync('ffmpeg', [
-		...['-y', '-loglevel', 'error', '-i', raw],
-		...['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '28', '-preset', 'slow'],
+		...[
+			'-y',
+			'-loglevel',
+			'error',
+			'-f',
+			'concat',
+			'-safe',
+			'0',
+			'-i',
+			'test-results/tour/frames.txt'
+		],
+		...[
+			'-vf',
+			'fps=30,scale=780:-2',
+			'-c:v',
+			'libx264',
+			'-pix_fmt',
+			'yuv420p',
+			'-crf',
+			'27',
+			'-preset',
+			'slow'
+		],
 		...['-movflags', '+faststart', '-an', `${OUT}/tour.mp4`]
 	]);
 	for (const name of shots)
