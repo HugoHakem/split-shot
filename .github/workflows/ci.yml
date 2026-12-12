@@ -42,3 +42,26 @@ jobs:
       - run: pnpm db:start
       - run: pnpm test:db
       - run: pnpm exec supabase db lint --level warning --fail-on error
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.17
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:start
+      - name: Point the app at the local database
+        # Only the public URL and publishable key, which the app uses in the browser anyway.
+        run: |
+          pnpm exec supabase status -o env \
+            | grep -E '^(API_URL|PUBLISHABLE_KEY)=' \
+            | sed -e 's/^API_URL=/PUBLIC_SUPABASE_URL=/' -e 's/^PUBLISHABLE_KEY=/PUBLIC_SUPABASE_PUBLISHABLE_KEY=/' -e 's/"//g' \
+            > .env.local
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+        env:
+          CI: 'true'
