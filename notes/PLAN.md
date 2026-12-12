@@ -103,7 +103,7 @@
 
 ### 4.8 League
 
-- `league(group_id, period)`: units per member, leader title, awards — **Most generous** (top-ups / bags bought), **Best taste** (highest-rated bags they bought; open question for pot-bought bags), **Early bird** (most first-shot-of-the-day logs). Monthly by default.
+- `league(group_id, period)`: coffees per member; the leader is **Top shot**. Awards (2026-12-12, replacing Most generous and Best taste, which rewarded pre-paying and whoever runs the pot): **Early bird**, **Snooze button** (latest first coffee), **Double trouble**, **Latte lover**, **Back-to-back** (shortest gap, a minute or more), **One and done**, **Coffee deprived** (fewest, only people in the group the whole month; not all time), **Comeback kid** (back after a week or more). Only once two people have had coffee. Monthly by default; a **trophy cabinet** counts each person's wins over finished months, computed from the logs like balances. Definitions in `internal.awards`, wording in `src/lib/awards.ts`.
 
 ### 4.9 Activity and export
 
@@ -186,7 +186,7 @@
 
 ## 11. Open questions (decided 2026-12-12)
 
-- **Best taste** award with pot-bought bags: credit goes to whoever added the bag (they picked it), whoever paid. Unchanged.
+- **Best taste** award with pot-bought bags: dropped with the awards revision (§4.8), as whoever runs the pot picks most bags.
 - **Currency**: per group, chosen when starting it (guessed from the browser's region), changeable by the owner until the first ledger entry. Currencies with cents only. Done.
 - **Leftover credit on leave**: whoever runs the pot decides, with the existing pay-back tool. Unchanged.
 - **Translations**: English only for launch.

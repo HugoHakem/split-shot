@@ -598,7 +598,6 @@ export type Database = {
 				Args: { p_period?: string };
 				Returns: {
 					award: string;
-					detail: string;
 					display_name: string;
 					participant_id: string;
 					value: number;
@@ -657,6 +656,18 @@ export type Database = {
 					size: number;
 					unit_cents: number;
 					units_logged: number;
+				}[];
+			};
+			get_trophies: {
+				Args: Record<PropertyKey, never>;
+				Returns: {
+					active: boolean;
+					award: string;
+					display_name: string;
+					is_me: boolean;
+					months: string[];
+					participant_id: string;
+					wins: number;
 				}[];
 			};
 			join_group: { Args: { p_display_name: string; p_invite_code: string }; Returns: string };

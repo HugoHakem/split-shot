@@ -113,6 +113,22 @@
 			</p>
 		</section>
 
+		<section id="league">
+			<h2>The League</h2>
+			<p>
+				Each month crowns a <strong>top shot</strong>, the one with the most coffees, and hands out
+				a few playful awards: <strong>early bird</strong>, <strong>snooze button</strong>,
+				<strong>double trouble</strong>, <strong>latte lover</strong>,
+				<strong>back-to-back</strong>,
+				<strong>one and done</strong>, <strong>coffee deprived</strong> and
+				<strong>comeback kid</strong>. Awards start once two people have had a coffee that month.
+			</p>
+			<p>
+				When a month ends, its winners go into the <strong>trophy cabinet</strong>, so everyone
+				keeps what they won.
+			</p>
+		</section>
+
 		<section id="roles">
 			<h2>Who does what</h2>
 			<p>

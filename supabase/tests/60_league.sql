@@ -1,7 +1,7 @@
 -- The League: coffees per member by month, and the month's awards.
 
 begin;
-select plan(8);
+select plan(10);
 
 create temp table ids (name text primary key, id uuid);
 grant all on ids to authenticated;
@@ -64,6 +64,11 @@ join (values
   ('Carol', 'coffee', 1, interval '3 days 8 hours')  -- first of day 4
 ) as x(name, kind, units, at) on true
 join public.participants p on p.display_name = x.name and p.group_id = g.id;
+-- Everyone has been in the group for months (for Coffee deprived and the cabinet).
+update public.participants set joined_at = now() - interval '90 days'
+where group_id = (select group_id from public.participants where display_name = 'Bob');
+update public.groups set created_at = now() - interval '90 days'
+where id = (select group_id from public.participants where display_name = 'Bob');
 
 select tests.login((select id from ids where name = 'bob'));
 
@@ -83,15 +88,36 @@ select results_eq(
   'all time: a tie on coffees goes to more shots');
 select throws_ok($$ select * from public.get_league('week') $$, '22023', null, 'unknown period');
 
+-- This month: Bob and Carol had coffee, so there are awards.
 select results_eq(
-  $$ select award, display_name, value, detail from public.get_league_awards() order by award $$,
-  $$ values ('early_bird'::text, 'Carol'::text, 2::numeric, null::text),
-            ('generous', 'Bob', 1500, null),
-            ('taste', 'Alice', 4.5, 'Pot bag') $$,
-  'awards: first coffee of the day; own bag + confirmed top-ups; picked the best-rated bag (2+ ratings)');
+  $$ select award, display_name, value from public.get_league_awards() order by award $$,
+  $$ values ('back_to_back'::text, 'Carol'::text, 75600::numeric), -- 21 hours, day 2 to day 3
+            ('coffee_deprived', 'Bob', 2),        -- fewest coffees, in the group all month
+            ('comeback_kid', 'Bob', 11),          -- 11 days since last month
+            ('double_trouble', 'Bob', 1),
+            ('early_bird', 'Carol', 2),           -- first coffee on days 2 and 4
+            ('latte_lover', 'Bob', 1),            -- a tie on milks goes by name
+            ('one_and_done', 'Carol', 3),
+            ('snooze_button', 'Carol', 540),      -- the only one with 3+ days: 9:00 on average
+            ('top_shot', 'Carol', 3) $$,
+  'awards this month');
+select is((select count(*) from public.get_league_awards('last_month')), 0::bigint,
+  'last month: only Bob had coffee, and a league of one has no awards');
+select is((select count(*) from public.get_league_awards('all') where award = 'coffee_deprived'), 0::bigint,
+  'all time: no Coffee deprived');
+
+-- The cabinet counts finished months only: give Carol a coffee last month too.
+select tests.logout();
+insert into public.logs (group_id, participant_id, kind, supply_id, units, logged_at)
+select p.group_id, p.id, 'coffee', (select id from ids where name = 'pot_bag'), 1,
+       ((select start from m) - interval '5 days') at time zone 'Europe/London'
+from public.participants p where p.display_name = 'Carol';
+select tests.login((select id from ids where name = 'bob'));
 select results_eq(
-  $$ select award, display_name from public.get_league_awards('last_month') $$,
-  $$ values ('early_bird'::text, 'Bob'::text) $$, 'last month: only the early bird');
+  $$ select display_name, award, wins from public.get_trophies() order by display_name, award $$,
+  $$ values ('Bob'::text, 'coffee_deprived'::text, 1::bigint), ('Bob', 'early_bird', 1),
+            ('Bob', 'one_and_done', 1), ('Bob', 'top_shot', 1) $$,
+  'the cabinet: last month, ties going by name; this month is not over');
 
 select * from finish();
 rollback;

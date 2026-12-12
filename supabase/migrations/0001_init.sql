@@ -1561,62 +1561,160 @@ begin
 end;
 $$;
 
--- The period's awards, one row each when someone earned it:
---   generous    most money put in: confirmed top-ups and supplies bought themselves (value: cents)
---   taste       picked the best-rated bag in use in the period, at least 2 ratings;
---               whoever added the bag, from the pot or not (value: average, detail: bag)
---   early_bird  most days with the group's first coffee (value: days)
+-- A period's coffees, with their day and time of day in the group's timezone.
+create function internal.award_coffees(p_group uuid, p_from timestamptz, p_to timestamptz)
+returns table (participant_id uuid, logged_at timestamptz, units smallint, day date, at_time time)
+language sql stable security definer set search_path = ''
+as $$
+  select l.participant_id, l.logged_at, l.units,
+         (l.logged_at at time zone g.timezone)::date, (l.logged_at at time zone g.timezone)::time
+  from public.logs l join public.groups g on g.id = l.group_id
+  where l.group_id = p_group and l.kind = 'coffee' and l.voided_at is null
+    and l.logged_at >= p_from and l.logged_at < p_to
+$$;
+
+-- A period's awards, at most one winner each. None at all unless at least two
+-- people had a coffee in the period (a league of one is no league).
+--   top_shot        most coffees (value: coffees)
+--   early_bird      most days with the group's first coffee (value: days)
+--   snooze_button   latest first coffee of their day on average, 3+ days (value: minutes after midnight)
+--   double_trouble  most doubles (value: doubles)
+--   latte_lover     most milks (value: milks)
+--   back_to_back    shortest gap between two of their coffees, a minute or more (value: seconds)
+--   one_and_done    most days with exactly one coffee (value: days)
+--   coffee_deprived fewest coffees, at least one, among people in the group for the
+--                   whole period; not for all time (value: coffees)
+--   comeback_kid    back after the longest break without coffee, a week or more (value: days)
+create function internal.awards(p_group uuid, p_from timestamptz, p_to timestamptz)
+returns table (award text, participant_id uuid, value numeric)
+language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if (select count(distinct c.participant_id) from internal.award_coffees(p_group, p_from, p_to) c) < 2 then
+    return;
+  end if;
+
+  return query
+  select 'top_shot'::text, c.participant_id, count(*)::numeric
+  from internal.award_coffees(p_group, p_from, p_to) c join public.participants p on p.id = c.participant_id
+  group by c.participant_id, p.display_name
+  order by count(*) desc, sum(c.units) desc, p.display_name limit 1;
+
+  return query
+  select 'early_bird'::text, f.participant_id, count(*)::numeric
+  from (select distinct on (c.day) c.participant_id from internal.award_coffees(p_group, p_from, p_to) c order by c.day, c.logged_at) f
+  join public.participants p on p.id = f.participant_id
+  group by f.participant_id, p.display_name
+  order by count(*) desc, p.display_name limit 1;
+
+  return query
+  select 'snooze_button'::text, d.participant_id, round(avg(extract(epoch from d.first_at) / 60))
+  from (select c.participant_id, c.day, min(c.at_time) as first_at
+        from internal.award_coffees(p_group, p_from, p_to) c group by c.participant_id, c.day) d
+  join public.participants p on p.id = d.participant_id
+  group by d.participant_id, p.display_name
+  having count(*) >= 3
+  order by avg(extract(epoch from d.first_at)) desc, p.display_name limit 1;
+
+  return query
+  select 'double_trouble'::text, c.participant_id, count(*)::numeric
+  from internal.award_coffees(p_group, p_from, p_to) c join public.participants p on p.id = c.participant_id
+  where c.units = 2
+  group by c.participant_id, p.display_name
+  order by count(*) desc, p.display_name limit 1;
+
+  return query
+  select 'latte_lover'::text, l.participant_id, count(*)::numeric
+  from public.logs l join public.participants p on p.id = l.participant_id
+  where l.group_id = p_group and l.kind = 'milk' and l.voided_at is null
+    and l.logged_at >= p_from and l.logged_at < p_to
+  group by l.participant_id, p.display_name
+  order by count(*) desc, p.display_name limit 1;
+
+  return query
+  select 'back_to_back'::text, g.participant_id, min(g.gap)
+  from (select c.participant_id,
+               extract(epoch from c.logged_at - lag(c.logged_at) over (partition by c.participant_id order by c.logged_at)) as gap
+        from internal.award_coffees(p_group, p_from, p_to) c) g
+  join public.participants p on p.id = g.participant_id
+  where g.gap >= 60
+  group by g.participant_id, p.display_name
+  order by min(g.gap), p.display_name limit 1;
+
+  return query
+  select 'one_and_done'::text, d.participant_id, count(*)::numeric
+  from (select c.participant_id, c.day from internal.award_coffees(p_group, p_from, p_to) c
+        group by c.participant_id, c.day having count(*) = 1) d
+  join public.participants p on p.id = d.participant_id
+  group by d.participant_id, p.display_name
+  order by count(*) desc, p.display_name limit 1;
+
+  if p_from > '-infinity' then
+    return query
+    select 'coffee_deprived'::text, c.participant_id, count(*)::numeric
+    from internal.award_coffees(p_group, p_from, p_to) c join public.participants p on p.id = c.participant_id
+    where p.joined_at <= p_from and (p.left_at is null or p.left_at >= p_to)
+    group by c.participant_id, p.display_name
+    order by count(*), sum(c.units), p.display_name limit 1;
+  end if;
+
+  return query
+  select 'comeback_kid'::text, g.participant_id, floor(max(g.gap) / 86400)
+  from (select l.participant_id, l.logged_at,
+               extract(epoch from l.logged_at - lag(l.logged_at) over (partition by l.participant_id order by l.logged_at)) as gap
+        from public.logs l
+        where l.group_id = p_group and l.kind = 'coffee' and l.voided_at is null and l.logged_at < p_to) g
+  join public.participants p on p.id = g.participant_id
+  where g.logged_at >= p_from and g.gap >= 7 * 86400
+  group by g.participant_id, p.display_name
+  order by max(g.gap) desc, p.display_name limit 1;
+end;
+$$;
+
+-- The period's awards (see internal.awards), in the order the League shows them.
 create function public.get_league_awards(p_period text default 'month')
-returns table (award text, participant_id uuid, display_name text, value numeric, detail text)
+returns table (award text, participant_id uuid, display_name text, value numeric)
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_from timestamptz;
+  v_to timestamptz;
+begin
+  select b.p_from, b.p_to into v_from, v_to from internal.league_bounds(v_me.group_id, p_period) b;
+  return query
+  select a.award, a.participant_id, p.display_name, a.value
+  from internal.awards(v_me.group_id, v_from, v_to) a
+  join public.participants p on p.id = a.participant_id;
+end;
+$$;
+
+-- The trophy cabinet: every award each person won in the group's finished
+-- months (this month counts once it is over), with the months they won it.
+create function public.get_trophies()
+returns table (
+  participant_id uuid, display_name text, active boolean, is_me boolean,
+  award text, wins bigint, months date[]
+)
 language plpgsql stable security definer set search_path = ''
 as $$
 declare
   v_me public.participants := internal.me();
   v_tz text;
-  v_from timestamptz;
-  v_to timestamptz;
+  v_first timestamp;
+  v_this timestamp;
 begin
-  select timezone into v_tz from public.groups where id = v_me.group_id;
-  select b.p_from, b.p_to into v_from, v_to from internal.league_bounds(v_me.group_id, p_period) b;
-
+  select g.timezone, date_trunc('month', g.created_at at time zone g.timezone)
+  into v_tz, v_first from public.groups g where g.id = v_me.group_id;
+  v_this := date_trunc('month', now() at time zone v_tz);
   return query
-  select 'generous'::text, p.id, p.display_name, sum(e.amount_cents)::numeric, null::text
-  from public.entries e
-  join public.participants p on p.id = e.paid_by and p.kind = 'member'
-  left join public.supplies bb on bb.entry_id = e.id
-  where e.group_id = v_me.group_id and e.kind in ('top_up', 'supply')
-    and e.status = 'confirmed' and e.reversed_at is null and bb.voided_at is null
-    and e.created_at >= v_from and e.created_at < v_to
-  group by p.id
-  order by sum(e.amount_cents) desc, p.display_name
-  limit 1;
-
-  return query
-  select 'taste'::text, p.id, p.display_name, round(avg(v.rating), 1), bb.name
-  from public.supplies bb
-  join public.entries e on e.id = bb.entry_id
-  join public.participants p on p.id = e.created_by
-  join public.bean_votes v on v.supply_id = bb.id
-  where bb.group_id = v_me.group_id and bb.kind = 'beans' and bb.voided_at is null
-    and bb.opened_at < v_to and (bb.finished_at is null or bb.finished_at >= v_from)
-  group by bb.id, p.id
-  having count(v.*) >= 2
-  order by avg(v.rating) desc, count(v.*) desc, bb.opened_at desc
-  limit 1;
-
-  return query
-  select 'early_bird'::text, p.id, p.display_name, count(*)::numeric, null::text
-  from (
-    select distinct on ((l.logged_at at time zone v_tz)::date) l.participant_id
-    from public.logs l
-    where l.group_id = v_me.group_id and l.kind = 'coffee' and l.voided_at is null
-      and l.logged_at >= v_from and l.logged_at < v_to
-    order by (l.logged_at at time zone v_tz)::date, l.logged_at
-  ) firsts
-  join public.participants p on p.id = firsts.participant_id
-  group by p.id
-  order by count(*) desc, p.display_name
-  limit 1;
+  select p.id, p.display_name, p.left_at is null, p.id = v_me.id,
+         a.award, count(*), array_agg(m::date order by m)
+  from generate_series(v_first, v_this - interval '1 month', interval '1 month') m
+  cross join lateral internal.awards(v_me.group_id, m at time zone v_tz, (m + interval '1 month') at time zone v_tz) a
+  join public.participants p on p.id = a.participant_id
+  group by p.id, a.award
+  order by p.display_name, a.award;
 end;
 $$;
 
