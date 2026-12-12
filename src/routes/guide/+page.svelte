@@ -5,7 +5,8 @@
 
 	// Self-hosting, contributing and architecture. Until the developer docs site is
 	// published (plan, phase 9), they live as Markdown in the repository.
-	const DEV_DOCS = 'https://github.com/HugoHakem/coffee-tracker';
+	const REPO = 'https://github.com/HugoHakem/coffee-tracker';
+	const DEV_DOCS = REPO;
 </script>
 
 <svelte:head>
@@ -128,6 +129,13 @@
 				it is built, and how to contribute, report a problem or suggest an idea.
 			</p>
 			<a href={DEV_DOCS} class={[ui.secondary, 'mt-2 no-underline']}>Developer docs</a>
+			<p class="text-center text-sm">
+				If Split Shot is useful to your lab,
+				<a href={REPO} class="font-medium text-accent-text underline underline-offset-4">
+					a star on GitHub
+				</a>
+				helps other labs find it.
+			</p>
 		</section>
 	</main>
 </div>
