@@ -190,6 +190,9 @@
 - **Currency**: GBP only, or a per-group setting (cheap to add now)?
 - **Leftover credit on leave**: automatic refund request, or treasurer decides?
 - **Translations**: English only for now?
+- **Absent owner**: if the owner disappears (lost phone, no email), let whoever runs the pot claim ownership after some weeks of inactivity?
+- **More latte art**: several drawings, picked per pour or per person?
+- **Offline taps**: queue them and send when back online, or keep refusing (today: a notice, nothing queued)?
 
 ## 12. Revision (2026-12-12): Warm craft look, and supplies
 
@@ -219,4 +222,11 @@ As in Spliit or Tricount, a person can be in several groups (a lab and a tea clu
 - **Joining.** Starting or joining a group no longer requires leaving the current one. Joining a group you are already in returns it; a phone already in a group cannot take over someone else in it.
 - **App.** The group name in the header opens a switcher (your groups with your name in each, then *Start a group* and *Join a group*). Each tab keeps its own group, and the device remembers the last one. Leaving a group falls back to another of yours, or to the landing page.
 - **Why a header rather than a group argument on every function:** it keeps one code path for one or several groups, and the database still checks membership on every request.
+
+## 14. Status (2026-12-12)
+
+Phases 1–8 are done in the code; what is left needs the maintainer.
+
+- **Done since §13**: the latte art (an upright leaf with a heart, `src/lib/art.ts`), crema bubbles, the Guide (`/guide`) and developer docs (`docs/self-hosting.md`, `docs/contributing.md`, `docs/architecture.md`), PWA packaging (PNG icons, theme colours, offline notice, error page), activity list and CSV exports, the leaving balance, onboarding (welcome step with home-screen install, first-tap hint), a quick crossfade between tabs, Netlify security headers and deploy-button settings, and end-to-end tests (8 phone flows, also in CI).
+- **Waiting on the maintainer**: create the Netlify site (and a test Supabase for previews), reset the remote Supabase to the new schema, merge `v2`, decide the open questions above, confirm the latte art's licence and credit.
 
