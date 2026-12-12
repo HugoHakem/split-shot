@@ -57,17 +57,34 @@ interface Fluke {
  * contour of the outline: thin by the middle line, full in the belly, running
  * to a point at the tip.
  */
-function tail(x: number, y: number, R: Fluke, L: Fluke, n: number, lift = 0, drop = 0): string {
-	const P = (dx: number, dy: number) => `${r1(x + dx)} ${r1(y - dy)}`;
+function tail(
+	x: number,
+	y: number,
+	R: Fluke,
+	L: Fluke,
+	n: number,
+	lift = 0,
+	drop = 0,
+	tilt = 0
+): string {
+	// The whole tail may lean a little (tilt, in radians) about its lowest point.
+	const [cos, sin] = [Math.cos(tilt), Math.sin(tilt)];
+	const P = (dx: number, dy: number) =>
+		`${r1(x + dx * cos - dy * sin)} ${r1(y - (dx * sin + dy * cos))}`;
 	const half = ({ w, h }: Fluke, side: 1 | -1) => {
 		const X = ([dx, dy]: V): V => [side * dx, dy];
 		return {
-			lower: [X([w * 0.22, h * 0.2 + lift * 0.6]), X([w * 1.2 - lift * 1.6, h * 0.2 + lift * 1.5])],
-			upper: [
-				X([w * 0.92 - drop * 1.4, h * 0.74 - drop * 1.3]),
-				X([w * 0.3, n + h * 0.22 - drop * 0.5])
+			// The lower edge swings out past the tip before rising into it, and the
+			// upper edge swells before dipping into the notch: an S on each side.
+			lower: [
+				X([w * 0.22, h * 0.18 + lift * 0.6]),
+				X([w * 1.26 - lift * 1.7, h * 0.14 + lift * 1.6])
 			],
-			tip: X([w * 0.97, h])
+			upper: [
+				X([w * 0.98 - drop * 1.5, h * 0.72 - drop * 1.3]),
+				X([w * 0.22, n + h * 0.36 - drop * 0.5])
+			],
+			tip: X([w * 0.94, h])
 		};
 	};
 	const r = half(R, 1);
@@ -106,17 +123,18 @@ const LAYOUT = (() => {
 	let notch = 0;
 	for (let i = 0; i < ROWS; i++) {
 		const k = i / (ROWS - 1);
-		const w = (44 - 25 * k) * (1 + 0.08 * wobble(i, 1));
+		const w = (44 - 25 * k) * (1 + 0.1 * wobble(i, 1));
 		const h = w * 0.74 + 4;
 		const lean = 0.07 * wobble(i, 2);
 		const R = { w: w * (1 + lean), h: h * (1 - lean * 0.6) };
 		const L = { w: w * (1 - lean), h: h * (1 + lean * 0.6) };
 		const n = h * 0.55;
-		const t = 3.4 - 1.4 * k;
+		const t = 5.2 - 2.4 * k;
+		const tilt = 0.05 * wobble(i, 3);
 		const x = spineX(y);
-		const d = `${tail(x, y, R, L, n)} ${tail(x, y, R, L, n, t, t * 0.6)}`;
+		const d = `${tail(x, y, R, L, n, 0, 0, tilt)} ${tail(x, y, R, L, n, t, t * 0.7, tilt)}`;
 		const small = (f: Fluke) => ({ w: f.w * 0.5, h: f.h * 0.46 });
-		const chevron = tail(x, y - t - 0.6, small(R), small(L), n * 0.3);
+		const chevron = tail(x, y - t - 0.6, small(R), small(L), n * 0.3, 0, 0, tilt);
 		rows.push({ d, chevron, y, at: MILK.a + STEP + i * STEP });
 		notch = y - n;
 		y -= n + 1.2;
@@ -144,9 +162,11 @@ function wing(base: V, c1: V, c2: V, tip: V, th: number): string {
  */
 export const WINGS: Leaf[] = (() => {
 	const mirror = ([x, y]: V): V => [168 - x, y];
+	// Each wing starts in a little curl by the base of the rosetta, dips, sweeps
+	// out and up along the rim to a pointed tip.
 	const right: [V, V, V, V, number][] = [
-		[[100, 154], [146, 150], [158, 104], [144, 64], 9],
-		[[104, 144], [134, 140], [146, 110], [136, 84], 7]
+		[[112, 146], [110, 168], [166, 150], [146, 64], 11],
+		[[112, 136], [108, 154], [152, 140], [136, 86], 8]
 	];
 	const wings: Leaf[] = [];
 	right.forEach(([b, c1, c2, t, th], i) => {
@@ -177,7 +197,7 @@ function heart(point: number, size: number): string {
  * pull-through starts from it. Like the tails it is a milk outline with coffee
  * inside: a small heart of crema within the milk one (filled even-odd).
  */
-export const HEART = `${heart(POINT, 1)} ${heart(POINT - 6.5, 0.5)}`;
+export const HEART = `${heart(POINT, 1.12)} ${heart(POINT - 7.8, 0.42)}`;
 
 /**
  * The pull-through, as the shape it cuts through the milk (filled, so the crema
