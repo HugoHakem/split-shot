@@ -5,7 +5,7 @@
 -- Bag: £18.50, 250 g, 8 g per single shot → 31 expected units → ~59.68p per unit.
 
 begin;
-select plan(27);
+select plan(28);
 
 create temp table ids (name text primary key, id uuid);
 grant all on ids to authenticated;
@@ -18,6 +18,12 @@ insert into ids values
 -- Alice creates the group and becomes owner and treasurer.
 select tests.login((select id from ids where name = 'alice'));
 insert into ids select 'group', public.create_group('Lab 3', 'Alice');
+select is((select grams_per_unit from public.groups), 9.0, 'a new group counts 9 g a single shot, 18 g a double');
+
+-- The amounts below are worked out for 8 g single shots (new groups count 9 g).
+select tests.logout();
+update public.groups set grams_per_unit = 8;
+select tests.login((select id from ids where name = 'alice'));
 insert into ids select 'alice_p', id from public.participants where display_name = 'Alice';
 insert into ids select 'pot', id from public.participants where kind = 'pot';
 insert into ids select 'code', null;

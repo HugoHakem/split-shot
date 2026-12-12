@@ -79,7 +79,7 @@
 	);
 	const yieldText = $derived(
 		kind === 'beans'
-			? `About ${Math.floor(size / Number(group.group?.grams_per_unit ?? 8))} single shots.`
+			? `About ${Math.floor(size / Number(group.group?.grams_per_unit ?? 9))} single shots.`
 			: `About ${Math.floor(size / (group.group?.ml_per_portion ?? 150))} milky coffees.`
 	);
 

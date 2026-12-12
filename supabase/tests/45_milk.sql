@@ -12,6 +12,11 @@ insert into ids values
 
 select tests.login((select id from ids where name = 'alice'));
 select public.create_group('Lab', 'Alice');
+
+-- The amounts below are worked out for 8 g single shots (new groups count 9 g).
+select tests.logout();
+update public.groups set grams_per_unit = 8;
+select tests.login((select id from ids where name = 'alice'));
 create temp table invite as select invite_code from public.groups;
 grant all on invite to authenticated;
 select public.request_top_up(1000);

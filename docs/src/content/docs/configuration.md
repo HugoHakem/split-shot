@@ -71,13 +71,13 @@ A few rarely changed values have no screen yet; change them in the SQL editor fo
 
 | Column           | Default         | Used for                                                     |
 | ---------------- | --------------- | ------------------------------------------------------------ |
-| `grams_per_unit` | `8`             | Grams of coffee in a single shot, to estimate a bag's yield (4–30) |
+| `grams_per_unit` | `9`             | Grams of coffee in a single shot (a double is twice that), to estimate a bag's yield (4–30) |
 | `ml_per_portion` | `150`           | Millilitres of milk per portion, to estimate a carton's yield (20–500) |
 | `timezone`       | `Europe/London` | Where a day ends (same-day undo) and a month ends (the league) |
 
 ```sql
 update public.groups
-set grams_per_unit = 9, timezone = 'Europe/Paris'
+set grams_per_unit = 8, timezone = 'Europe/Paris'
 where name = 'Your group';
 
 -- Renaming a group:

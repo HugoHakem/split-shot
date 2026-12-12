@@ -60,7 +60,7 @@ create table public.groups (
   invite_code text not null unique,
   currency text not null default 'GBP' check (currency ~ '^[A-Z]{3}$'),
   -- Grams of coffee in a single shot; used to estimate a bag's yield.
-  grams_per_unit numeric(4, 1) not null default 8 check (grams_per_unit between 4 and 30),
+  grams_per_unit numeric(4, 1) not null default 9 check (grams_per_unit between 4 and 30),
   -- Millilitres of milk in one portion; used to estimate a carton's yield.
   ml_per_portion smallint not null default 150 check (ml_per_portion between 20 and 500),
   -- Calendar day boundaries (same-day undo, monthly league).
