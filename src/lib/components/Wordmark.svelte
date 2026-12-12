@@ -5,6 +5,8 @@
 	 * cup shaped like the O. Drawn for the project; the lettering takes the
 	 * page's text colour and the espresso its accent, so it follows the theme.
 	 * .github/assets/wordmark-{light,dark}.svg are fixed-colour copies for the README.
+	 * The wordmark and the opening are reserved to the project (README, "Name and
+	 * visuals"): the code is AGPL, the design is not licensed for other brands.
 	 *
 	 * With `intro`, it plays the landing page's opening, about 2.4 s:
 	 *   0.0 s  an espresso machine, seen from the front

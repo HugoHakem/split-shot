@@ -10,6 +10,7 @@
 	import { auth } from '#lib/session.svelte.js';
 	import { supabase } from '#lib/supabase.js';
 	import { theme, toggleFrom } from '#lib/theme.svelte.js';
+	import { REPO_URL } from '#lib/links.js';
 	import { ui } from '#lib/ui.js';
 
 	/** The theme row's icon: the new theme spreads from here. */
@@ -555,4 +556,11 @@
 			</button>
 		{/if}
 	</section>
+
+	<!-- The source of the running app, as the AGPL asks (section 13). -->
+	<p class="text-center text-sm text-muted">
+		Split Shot is free software (AGPL-3.0).
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external URL (#lib/links) -->
+		<a href={REPO_URL} class="underline underline-offset-4">Source code</a>
+	</p>
 </div>

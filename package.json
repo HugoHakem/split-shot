@@ -52,7 +52,7 @@
 		"vitest": "^5.1.0"
 	},
 	"description": "Share a lab coffee pot: log shots, top up the pot, split each bag fairly.",
-	"license": "MIT",
+	"license": "AGPL-3.0-only",
 	"engines": {
 		"node": ">=24"
 	},

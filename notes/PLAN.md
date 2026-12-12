@@ -15,7 +15,7 @@
 
 | Topic          | Decision                                                                                                                                                                                   |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Repository     | Start a **new public repo** for v2 (MIT license). This repo stays private as the archive.                                                                                                  |
+| Repository     | Start a **new public repo** for v2 (AGPL-3.0, see §14). This repo stays private as the archive.                                                                                                  |
 | Framework      | **SvelteKit static SPA** (Svelte 5 runes) + PWA. Confirm the current SvelteKit major at scaffold time.                                                                                     |
 | Backend        | **Supabase** (Postgres, RLS, auth).                                                                                                                                                        |
 | Hosting        | **Netlify** (static deploy), with a "Deploy to Netlify" button for self-hosters.                                                                                                           |
@@ -153,7 +153,7 @@
 
 ## 8. Open source and self-hosting
 
-- **License**: MIT.
+- **License**: AGPL-3.0-only for the code; the name and visuals reserved (§14).
 - **README**: what it is, features, screenshots, run locally, deploy your own, configuration reference, contributing.
 - **Deploy your own** (documented step by step):
   1. Create a Supabase project; apply `supabase/migrations` (`supabase db push`, or paste `0001_init.sql` in the SQL editor).
@@ -174,7 +174,7 @@
 
 ## 10. Phases
 
-1. **New repo + setup**: SvelteKit static + PWA, MIT license, README skeleton, `.env.example`, CI, Dependabot, Netlify deploy.
+1. **New repo + setup**: SvelteKit static + PWA, open-source license, README skeleton, `.env.example`, CI, Dependabot, Netlify deploy.
 2. **Schema**: `0001_init.sql` (§4), SQL balance functions + tests, cleanup jobs. Reset the dev Supabase project.
 3. **Auth + join**: anonymous sign-in, invite join, display name, optional email linking, `GROUP_CREATION`.
 4. **Cup + Bags**: logging with units/milk, undo, add/finish/reopen/rate bags, estimates.
@@ -229,6 +229,6 @@ Phases 1–8 are done in the code; what is left needs the maintainer.
 - **Done since §13**: the latte art (an upright leaf with a heart, a swan and a layered heart, `src/lib/art.ts`), crema bubbles, the Guide (`/guide`) and developer docs (`docs/`: self-hosting, contributing, architecture), PWA packaging (PNG icons, theme colours, offline notice, error page), activity list and CSV exports, the leaving balance, onboarding (welcome step with home-screen install, first-tap hint), a quick crossfade between tabs, Netlify security headers and deploy-button settings, and end-to-end tests (8 phone flows, also in CI).
 - **Brand round (2026-12-12)**: the reworked app icon (cup from above, crema in two halves; one dark tile everywhere, a separate maskable PNG); the wordmark on the landing (with an opening: machine and cup, the pour, then the letters grow from the cup), the Guide, the screens before the app and the README (light/dark per GitHub theme); a light/dark toggle that follows the phone unless overridden; slogan "Shared coffee, fairly split." and "group" rather than "lab" in the copy.
 - **The opening (2026-12-12)**: front view → a continuous turn (each piece morphs through the drawn turning pose, light following the faces) → cup slides in → pour → the machine bends into P-H and L while S and T pop out from the centre. Drawings in `design/opening/` (front, turning, side), built by `scripts/wordmark-intro.js`; `/dev/opening` (dev server) scrubs the timeline. Considered good enough for launch; further polish deferred.
-- **Decided**: the wordmark, icon and latte art are the project's, under the repo's MIT licence. Hosting stays on Netlify (Vercel's free plan is non-commercial only; Cloudflare Pages is the fallback). Developer docs: a Starlight site in `docs/` (Crema theme, wordmark, light/dark switch, configuration reference and upgrading page), published to GitHub Pages from `main`. Node 24 LTS project-wide.
+- **Decided**: licence switched from MIT to **AGPL-3.0-only** before the first release (2026-12-12): anyone may self-host or build on it, but a hosted modified version must publish its source, so nobody can turn it into a closed paid product. The **name, wordmark, icon, opening drawings and latte art are reserved** (README, "Name and visuals"): a modified version offered beyond one's own group, or any commercial use, must rebrand. A contributor agreement will be needed before outside contributions if the maintainer may ever license the code differently. Hosting stays on Netlify (Vercel's free plan is non-commercial only; Cloudflare Pages is the fallback). Developer docs: a Starlight site in `docs/` (Crema theme, wordmark, light/dark switch, configuration reference and upgrading page), published to GitHub Pages from `main`. Node 24 LTS project-wide.
 - **Waiting on the maintainer**: create the Netlify site (and a test Supabase for previews), reset the remote Supabase to the new schema, turn on GitHub Pages (Settings → Pages → Source: GitHub Actions), merge `v2`.
 

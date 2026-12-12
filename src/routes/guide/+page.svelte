@@ -139,8 +139,9 @@
 		<section id="code">
 			<h2>Open source</h2>
 			<p>
-				Split Shot is free and open source. The developer docs explain how to run your own copy, how
-				it is built, and how to contribute, report a problem or suggest an idea.
+				Split Shot is free and open source, under the AGPL-3.0. The developer docs explain how to
+				run your own copy, how it is built, and how to contribute, report a problem or suggest an
+				idea.
 			</p>
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external URL (#lib/links) -->
 			<a href={DEV_DOCS} class={[ui.secondary, 'mt-2 no-underline']}>Developer docs</a>

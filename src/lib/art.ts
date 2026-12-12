@@ -1,6 +1,8 @@
 /**
  * Split Shot's latte art: an upright leaf with a heart, a swan, and a layered
- * heart. Supplied for the project by its maintainer.
+ * heart. Supplied for the project by its maintainer, and reserved to it (README,
+ * "Name and visuals"): a modified version offered beyond one's own group draws
+ * its own.
  *
  * Each art keeps its shapes in its drawing's own space. `frame` says where the
  * drawing's coffee is centred and how to scale it (and turn it) to fit the

@@ -76,4 +76,14 @@ Sign-in codes sent by email land in the local test mailbox at http://127.0.0.1:5
 
 ## License
 
-[MIT](LICENSE). This covers the whole repository, including the Split Shot wordmark, the app icon and the latte art, which were made for the project and are distributed with it.
+Copyright © 2026 Hugo Hakem.
+
+The code is free software under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0-only). You may use, change and share it, including for a fee, as long as you pass on the same freedoms: if you run a modified version that other people use, over the web too, you must offer them its source code under the same licence.
+
+### Name and visuals
+
+The AGPL covers the code, not the brand. The **Split Shot** name, the wordmark, the app icon, the drawings of the opening animation and the latte art are reserved: all rights reserved, and no trademark rights are granted (AGPL section 7e).
+
+- **Fine without asking:** running Split Shot, as it is or modified, for your own group; saying your app is based on Split Shot, with a link here.
+- **Rename and redraw:** if you offer a modified version to people outside your group, or use it commercially, give it another name and replace the wordmark, icon, opening drawings and latte art.
+- **Anything else** (a partnership, a hosted offer under this name): [open an issue](https://github.com/HugoHakem/split-shot/issues) to ask.

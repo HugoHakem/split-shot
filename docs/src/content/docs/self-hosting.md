@@ -60,7 +60,13 @@ By default anyone with the link can start a group. To restrict it to listed emai
 turn it off, see [Configuration](../configuration/#who-can-create-groups-server). The database
 enforces it; the website cannot override it.
 
-## 5. Keep it running
+## 5. If you change the code
+
+Split Shot is under the [AGPL-3.0](https://github.com/HugoHakem/split-shot/blob/main/LICENSE): running a modified copy is fine, but its users must be able to get the source of what they use. Publish your copy (a public fork is enough) and point `REPO_URL` in `src/lib/links.ts` at it, since the app links there as its source code.
+
+The name and visuals are not part of the licence: if you offer a modified version beyond your own group, or use it commercially, rename it and replace the wordmark, icon, opening drawings and latte art. See [Name and visuals](https://github.com/HugoHakem/split-shot#name-and-visuals).
+
+## 6. Keep it running
 
 Taking new versions, applying database changes, backups, and keeping a free project from pausing
 are covered in [Upgrading](../upgrading/).
