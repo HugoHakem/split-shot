@@ -32,3 +32,5 @@
 [template.environment]
   PUBLIC_SUPABASE_URL = "Your Supabase project's API URL (Project Settings → API)"
   PUBLIC_SUPABASE_PUBLISHABLE_KEY = "Your Supabase project's publishable (anon) key"
+  PUBLIC_PRIVACY_CONTACT = "Optional: who runs this copy and how to reach them, for the privacy page"
+  PUBLIC_DATA_REGION = "Optional: where your Supabase project stores data, e.g. the EU (Frankfurt)"

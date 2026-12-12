@@ -10,6 +10,7 @@
 	import { auth } from '#lib/session.svelte.js';
 	import { supabase } from '#lib/supabase.js';
 	import { theme, toggleFrom } from '#lib/theme.svelte.js';
+	import { setActiveGroup } from '#lib/active-group.js';
 	import { REPO_URL } from '#lib/links.js';
 	import { ui } from '#lib/ui.js';
 
@@ -227,6 +228,29 @@
 			confirmLeave = false;
 			return;
 		}
+		group.clear();
+		coffee.clear();
+		pot.clear();
+		await goto(resolve('/'), { replace: true });
+	}
+
+	// ── Delete my account ──
+	let confirmDelete = $state(false);
+	let deleting = $state(false);
+	let deleteError = $state<string | null>(null);
+
+	async function deleteAccount() {
+		deleting = true;
+		deleteError = null;
+		const { error } = await supabase.rpc('delete_my_account');
+		if (error) {
+			deleteError = errorMessage(error);
+			deleting = false;
+			return;
+		}
+		// The account is gone on the server: forget it on this phone too.
+		await auth.signOut().catch(() => {});
+		setActiveGroup(null);
 		group.clear();
 		coffee.clear();
 		pot.clear();
@@ -557,10 +581,51 @@
 		{/if}
 	</section>
 
-	<!-- The source of the running app, as the AGPL asks (section 13). -->
+	<!-- Delete my account: the right to erasure. -->
+	<section class="flex flex-col gap-3" aria-label="Delete my account">
+		{#if deleteError}<p class={ui.error} role="alert">{deleteError}</p>{/if}
+		{#if !confirmDelete}
+			<button
+				type="button"
+				class={[ui.link, 'self-center text-sm text-muted']}
+				onclick={() => (confirmDelete = true)}
+			>
+				Delete my account
+			</button>
+		{:else}
+			<div class={[ui.card, 'flex flex-col gap-3']}>
+				<p class="text-sm leading-relaxed">
+					<span class="font-semibold">Delete your account?</span>
+					You leave {group.mine.length > 1 ? 'all your groups' : group.group?.name}, and your
+					sign-in{auth.email ? ' and email are' : ' is'} deleted. Your past coffees and payments stay
+					under "Former member", so everyone's balances stay right. This can't be undone.
+				</p>
+				{#if credit !== 0}
+					<p class="text-sm leading-relaxed text-muted">{settle}</p>
+				{/if}
+				<div class="flex gap-2">
+					<button type="button" class={ui.secondary} onclick={() => (confirmDelete = false)}>
+						Keep it
+					</button>
+					<button
+						type="button"
+						class="flex min-h-14 w-full items-center justify-center pill bg-warn px-6 font-semibold text-bg"
+						disabled={deleting}
+						onclick={deleteAccount}
+					>
+						Delete
+					</button>
+				</div>
+			</div>
+		{/if}
+	</section>
+
+	<!-- The source of the running app, as the AGPL asks (section 13), and the privacy page. -->
 	<p class="text-center text-sm text-muted">
 		Split Shot is free software (AGPL-3.0).
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external URL (#lib/links) -->
 		<a href={REPO_URL} class="underline underline-offset-4">Source code</a>
+		·
+		<a href={resolve('/privacy')} class="underline underline-offset-4">Privacy</a>
 	</p>
 </div>

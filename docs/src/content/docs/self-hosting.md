@@ -7,7 +7,7 @@ Any group can run its own copy of Split Shot: a static website plus a Supabase p
 
 ## 1. Create the database
 
-1. Create a project at [supabase.com](https://supabase.com). Pick a region close to your group.
+1. Create a project at [supabase.com](https://supabase.com). Pick a region close to your group; for a group in Europe or the UK, an EU or UK region keeps personal data under the same rules (GDPR).
 2. Apply the database setup. Either:
    - with the [Supabase CLI](https://supabase.com/docs/guides/local-development): `supabase link --project-ref <your-ref>` then `supabase db push`, or
    - in the dashboard's **SQL editor**, paste the whole of [`supabase/migrations/0001_init.sql`](https://github.com/HugoHakem/split-shot/blob/main/supabase/migrations/0001_init.sql) and run it.
@@ -23,7 +23,7 @@ In the Supabase dashboard, under **Authentication**:
 - **URL Configuration**: set the **Site URL** to your app's address (for example `https://coffee.example.org`), and add it to **Redirect URLs** as `https://coffee.example.org/**`.
 - **Emails → Templates**: replace **Magic link** and **Change email address** with the templates in [`supabase/templates/`](https://github.com/HugoHakem/split-shot/blob/main/supabase/templates). They send a 6-digit code instead of a link: a link would open in the browser, not in the app installed on the phone's home screen.
 
-For more than a handful of emails a day, set up your own SMTP server under **Emails → SMTP settings** (Supabase's built-in sender is rate-limited).
+For real use, set up your own email provider under **Emails → SMTP settings**: Supabase's built-in sender is meant for testing and allows only a few emails an hour.
 
 ## 3. Deploy the app
 
@@ -60,13 +60,17 @@ By default anyone with the link can start a group. To restrict it to listed emai
 turn it off, see [Configuration](../configuration/#who-can-create-groups-server). The database
 enforces it; the website cannot override it.
 
-## 5. If you change the code
+## 5. Your privacy page
+
+The app has a privacy page (`/privacy`) explaining what is kept and how people can delete their account. As whoever runs the copy, you are responsible for the data under rules like the GDPR, so set `PUBLIC_PRIVACY_CONTACT` (your name and an email) and `PUBLIC_DATA_REGION` (your Supabase region) so the page names you and says where the data lives ([Configuration](../configuration/)). If you set up an email provider, it handles members' email addresses too: mention it to your group.
+
+## 6. If you change the code
 
 Split Shot is under the [AGPL-3.0](https://github.com/HugoHakem/split-shot/blob/main/LICENSE): running a modified copy is fine, but its users must be able to get the source of what they use. Publish your copy (a public fork is enough) and point `REPO_URL` in `src/lib/links.ts` at it, since the app links there as its source code.
 
 The name and visuals are not part of the licence: if you offer a modified version beyond your own group, or use it commercially, rename it and replace the wordmark, icon, opening drawings and latte art. See [Name and visuals](https://github.com/HugoHakem/split-shot#name-and-visuals).
 
-## 6. Keep it running
+## 7. Keep it running
 
 Taking new versions, applying database changes, backups, and keeping a free project from pausing
 are covered in [Upgrading](../upgrading/).

@@ -683,6 +683,43 @@ begin
 end;
 $$;
 
+-- Delete the caller's account (the right to erasure): leave every group as
+-- leave_group does, keep the history under "Former member" so the money still
+-- adds up, then delete the sign-in account and its email. Cannot be undone.
+-- An owner hands each group with other members to someone first.
+create function public.delete_my_account()
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_member public.participants;
+  v_group text;
+begin
+  if v_uid is null then
+    raise exception 'Not signed in.' using errcode = '28000';
+  end if;
+  select g.name into v_group
+  from public.participants p join public.groups g on g.id = p.group_id
+  where p.user_id = v_uid and p.kind = 'member' and p.left_at is null and p.role = 'owner'
+    and exists (select 1 from public.participants o
+                where o.group_id = p.group_id and o.kind = 'member' and o.left_at is null and o.id <> p.id)
+  limit 1;
+  if v_group is not null then
+    raise exception 'Hand over % to someone before deleting your account.', v_group using errcode = '42501';
+  end if;
+
+  for v_member in
+    select * from public.participants where user_id = v_uid and kind = 'member' and left_at is null
+  loop
+    perform internal.depart(v_member, v_member.id, 'member.leave');
+  end loop;
+  update public.participants set display_name = 'Former member' where user_id = v_uid;
+  -- Unlinks the participants (on delete set null) and removes the email.
+  delete from auth.users where id = v_uid;
+end;
+$$;
+
 create function public.remove_member(p_participant uuid)
 returns void
 language plpgsql security definer set search_path = ''

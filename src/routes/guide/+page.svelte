@@ -132,8 +132,10 @@
 				Split Shot stores your display name, the last day you opened it, your taps, and the group's
 				purchases and payments. An email is optional and only used to sign you in. Only the members
 				of a group can see it. Leaving a group keeps the history (so the money still adds up) but
-				you no longer appear as a member; a group with nobody left is deleted after 30 days.
+				you no longer appear as a member; a group with nobody left is deleted after 30 days. You can
+				delete your account from your Profile. No cookies, no tracking.
 			</p>
+			<a href={resolve('/privacy')} class={[ui.link, 'self-start']}>Privacy details</a>
 		</section>
 
 		<section id="code">

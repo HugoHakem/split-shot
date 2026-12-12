@@ -170,7 +170,7 @@
 - **Database tests**: local Supabase via CLI + Docker, run in CI.
 - **End-to-end tests** (Playwright, phone viewport): join via invite, log shots, top up + confirm, finish a bag, leave a group, PWA installability.
 - **Dependabot** for npm and GitHub Actions.
-- Optional, off by default: privacy-friendly analytics (Plausible/Umami), never sending group IDs.
+- No analytics: each group runs its own copy and knows its users (decided 2026-12-12). If a public instance ever needs them, follow Spliit: off by default, cookieless, no group names or IDs.
 
 ## 10. Phases
 
@@ -230,5 +230,6 @@ Phases 1–8 are done in the code; what is left needs the maintainer.
 - **Brand round (2026-12-12)**: the reworked app icon (cup from above, crema in two halves; one dark tile everywhere, a separate maskable PNG); the wordmark on the landing (with an opening: machine and cup, the pour, then the letters grow from the cup), the Guide, the screens before the app and the README (light/dark per GitHub theme); a light/dark toggle that follows the phone unless overridden; slogan "Shared coffee, fairly split." and "group" rather than "lab" in the copy.
 - **The opening (2026-12-12)**: front view → a continuous turn (each piece morphs through the drawn turning pose, light following the faces) → cup slides in → pour → the machine bends into P-H and L while S and T pop out from the centre. Drawings in `design/opening/` (front, turning, side), built by `scripts/wordmark-intro.js`; `/dev/opening` (dev server) scrubs the timeline. Considered good enough for launch; further polish deferred.
 - **Decided**: licence switched from MIT to **AGPL-3.0-only** before the first release (2026-12-12): anyone may self-host or build on it, but a hosted modified version must publish its source, so nobody can turn it into a closed paid product. The **name, wordmark, icon, opening drawings and latte art are reserved** (README, "Name and visuals"): a modified version offered beyond one's own group, or any commercial use, must rebrand. A contributor agreement will be needed before outside contributions if the maintainer may ever license the code differently. Hosting stays on Netlify (Vercel's free plan is non-commercial only; Cloudflare Pages is the fallback). Developer docs: a Starlight site in `docs/` (Crema theme, wordmark, light/dark switch, configuration reference and upgrading page), published to GitHub Pages from `main`. Node 24 LTS project-wide.
+- **Privacy (2026-12-12)**: no cookies or trackers; browser storage only for sign-in and settings, so no consent banner. "Delete my account" (Profile) leaves every group, deletes the sign-in and email, and keeps the history under "Former member". A `/privacy` page names whoever runs the copy and where data lives (`PUBLIC_PRIVACY_CONTACT`, `PUBLIC_DATA_REGION`).
 - **Waiting on the maintainer**: create the Netlify site (and a test Supabase for previews), reset the remote Supabase to the new schema, turn on GitHub Pages (Settings → Pages → Source: GitHub Actions), merge `v2`.
 

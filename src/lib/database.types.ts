@@ -514,6 +514,7 @@ export type Database = {
 			};
 			decide_top_up: { Args: { p_confirm: boolean; p_entry: string }; Returns: undefined };
 			delete_group: { Args: Record<PropertyKey, never>; Returns: undefined };
+			delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
 			finish_supply: { Args: { p_supply: string }; Returns: undefined };
 			get_balances: {
 				Args: Record<PropertyKey, never>;
