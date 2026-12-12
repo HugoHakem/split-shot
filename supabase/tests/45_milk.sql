@@ -63,12 +63,12 @@ select tests.login((select id from ids where name = 'alice'));
 select public.finish_supply((select id from ids where name = 'oat'));
 select is((select unit_cents from public.get_supplies() where name = 'Oat'), 200.00::numeric, 'Bob pays the whole carton');
 
--- With no milk open, milk is still logged, at no cost.
+-- With no milk open, milk cannot be logged (as coffee needs a bag).
 select public.void_supply((select id from ids where name = 'whole'));
 select tests.login((select id from ids where name = 'bob'));
-select lives_ok($$ select public.log_milk() $$, 'milk with none open');
-select is((select count(*) from public.logs where kind = 'milk' and supply_id is null and voided_at is null), 1::bigint,
-  'logged without a supply');
+select throws_ok($$ select public.log_milk() $$, 'P0002', 'There is no open milk to log from.', 'no milk open');
+select is((select count(*) from public.logs where kind = 'milk' and supply_id is null), 0::bigint,
+  'nothing logged without a supply');
 
 select throws_ok($$ select public.rate_bean_bag((select id from ids where name = 'oat'), 5) $$, 'P0002', null,
   'milk is not rated');

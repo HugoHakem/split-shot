@@ -33,10 +33,11 @@ src/
     coffee.svelte.ts     # supplies (beans, milk), today's logs, my balance; log coffee/milk, undo
     pot.svelte.ts        # pot cash, everyone's balance, top-ups
     format.ts, ui.ts     # helpers (money, PayPal links, errors) and shared class lists
-    pour.ts, milk.ts     # the coffee stream's path; the milk pour and tulip timeline
-    components/          # Cup (pour, milk, tulip), PourStream, MilkStream, Segmented, TabBar, Screen, Rating
+    pour.ts, milk.ts     # the coffee stream's path; the milk pour and rosetta timeline
+    components/          # Cup (pour, milk, rosetta), PourStream, MilkStream, Logo, Segmented, TabBar, Screen, Rating
   routes/
     +page.svelte         # landing (prerendered)
+    docs/                # how it works + link to the repo (prerendered)
     (app)/               # members only (redirects otherwise): header + tab bar
       cup/ shelf/ shelf/new/ pot/ league/ me/   # pot/Treasurer.svelte: treasurer-only tools
     start/               # create a group
@@ -59,7 +60,7 @@ Tokens are `--c-*` custom properties in `src/routes/layout.css` (dark default, l
 ## Data and money rules
 
 - Balances are always derived from the ledger, never stored; corrections are reversing entries.
-- Supplies are bags of beans or milk. Coffee logs: single = 1 unit, double = 2 units; milk is its own log (1 portion). Each supply's cost is split by units once finished.
+- Supplies are bags of beans or milk. Coffee logs: single = 1 unit, double = 2 units; milk is its own log (1 portion). Both need an open supply. Each supply's cost is split by units once finished.
 - Money follows Spliit's model: entries with a payer and a split by shares; the pot is a participant. Details in the plan, §4.
 
 ## Commands

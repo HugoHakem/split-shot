@@ -17,6 +17,8 @@
 	let milkPour = $state(0);
 	let error = $state<string | null>(null);
 	let undoing = $state(false);
+	// Milk with none on the shelf: say so where the tap happened, instead of nagging up front.
+	let noMilk = $state(false);
 
 	const currency = $derived(group.group?.currency ?? 'GBP');
 	const bag = $derived(coffee.current('beans'));
@@ -64,6 +66,11 @@
 	}
 
 	function logMilk() {
+		if (!milk) {
+			noMilk = true;
+			return;
+		}
+		noMilk = false;
 		milkPour += 1;
 		void act(() => coffee.logMilk());
 	}
@@ -132,8 +139,11 @@
 		<button
 			type="button"
 			onclick={logMilk}
-			aria-label={milk ? `Add milk (${milk.name})` : 'Add milk'}
-			class="flex min-h-13 press items-center gap-1.5 pill border border-line px-4 text-sm font-medium text-text"
+			aria-label={milk ? `Add milk (${milk.name})` : 'Add milk (none on the shelf)'}
+			class={[
+				'flex min-h-13 press items-center gap-1.5 pill border border-line px-4 text-sm font-medium text-text',
+				!milk && 'opacity-50'
+			]}
 		>
 			<svg
 				width="16"
@@ -188,6 +198,12 @@
 				<p class="text-sm text-muted">
 					No open bag of beans.
 					<a href={resolve('/(app)/shelf/new')} class={ui.link}>Add one</a>
+				</p>
+			{/if}
+			{#if !milk && noMilk}
+				<p class="text-sm text-muted" role="status">
+					No milk on the shelf.
+					<a href="{resolve('/(app)/shelf/new')}?kind=milk" class={ui.link}>Add some</a>
 				</p>
 			{/if}
 			{#if milk}

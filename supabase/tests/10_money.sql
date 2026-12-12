@@ -53,7 +53,7 @@ select is((select cash_cents from public.get_pot_status()), 2000::bigint, 'the p
 insert into ids select 'bag', public.add_supply('beans', 'Gichathaini', 250, 1850, true, 'Square Mile', 'Kenya');
 select is((select cash_cents from public.get_pot_status()), 150::bigint, 'buying the bag spends £18.50 of the pot');
 
--- Shots: Bob two doubles, Carol one double, Alice one single with milk.
+-- Shots: Bob two doubles, Carol one double, Alice one single.
 select tests.login((select id from ids where name = 'bob'));
 select public.log_coffee(2);
 select public.log_coffee(2);
@@ -63,7 +63,6 @@ select tests.login((select id from ids where name = 'carol'));
 select public.log_coffee(2);
 select tests.login((select id from ids where name = 'alice'));
 select public.log_coffee(1);
-select public.log_milk(); -- no milk bought together: logged, at no cost
 
 select tests.login((select id from ids where name = 'bob'));
 select results_eq(

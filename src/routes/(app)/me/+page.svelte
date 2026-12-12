@@ -96,12 +96,56 @@
 		else await group.load();
 	}
 
+	// ── Members (the owner manages them) ──
+	let managing = $state<string | null>(null);
+	let confirming = $state<'owner' | 'remove' | null>(null);
+	let memberError = $state<string | null>(null);
+	let memberBusy = $state(false);
+
+	function manage(id: string) {
+		managing = managing === id ? null : id;
+		confirming = null;
+		memberError = null;
+	}
+
+	async function memberAction(id: string, action: 'owner' | 'remove') {
+		memberBusy = true;
+		memberError = null;
+		const { error } =
+			action === 'owner'
+				? await supabase.rpc('transfer_ownership', { p_participant: id })
+				: await supabase.rpc('remove_member', { p_participant: id });
+		memberBusy = false;
+		if (error) {
+			memberError = errorMessage(error);
+			return;
+		}
+		managing = null;
+		confirming = null;
+		await group.load();
+	}
+
 	// ── Leave ──
 	let confirmLeave = $state(false);
 	let leaveError = $state<string | null>(null);
+	// The owner hands the group to someone before leaving (unless they are the last one).
+	const others = $derived(group.members.filter((m) => m.id !== group.me?.id));
+	const mustHandOver = $derived(group.isOwner && others.length > 0);
+	let successor = $state<string | null>(null);
 
 	async function leave() {
 		leaveError = null;
+		if (mustHandOver) {
+			if (!successor) {
+				leaveError = 'Choose who looks after the group.';
+				return;
+			}
+			const handed = await supabase.rpc('transfer_ownership', { p_participant: successor });
+			if (handed.error) {
+				leaveError = errorMessage(handed.error);
+				return;
+			}
+		}
 		const { error } = await supabase.rpc('leave_group');
 		if (error) {
 			leaveError = errorMessage(error);
@@ -222,7 +266,8 @@
 		<h2 id="members" class={ui.label}>Members · {group.members.length}</h2>
 		<ul class="flex flex-col">
 			{#each group.members as member (member.id)}
-				<li class="flex min-h-14 items-center gap-3 border-b border-line last:border-0">
+				{@const canManage = group.isOwner && member.id !== group.me?.id}
+				<li class="flex min-h-14 flex-wrap items-center gap-x-3 border-b border-line last:border-0">
 					<span
 						class="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface2 text-[13px] font-semibold"
 						aria-hidden="true"
@@ -241,6 +286,73 @@
 							.filter(Boolean)
 							.join(' · ')}
 					</span>
+					{#if canManage}
+						<button
+							type="button"
+							class="-mr-2 flex size-11 press items-center justify-center rounded-full text-muted"
+							aria-label="Manage {member.display_name}"
+							aria-expanded={managing === member.id}
+							onclick={() => manage(member.id)}
+						>
+							<svg
+								width="18"
+								height="18"
+								viewBox="0 0 24 24"
+								fill="currentColor"
+								aria-hidden="true"
+							>
+								<circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle
+									cx="19"
+									cy="12"
+									r="1.8"
+								/>
+							</svg>
+						</button>
+					{/if}
+					{#if canManage && managing === member.id}
+						<div class="flex w-full flex-col gap-2 pb-4">
+							{#if confirming === 'owner'}
+								<p class="text-sm leading-relaxed">
+									Make {member.display_name} the owner? They can manage members and the invite link; you
+									stay in the group as a member.
+								</p>
+							{:else if confirming === 'remove'}
+								<p class="text-sm leading-relaxed">
+									Remove {member.display_name}? Their share of the open bag is fixed at today's
+									estimate, and they can settle up with whoever runs the pot.
+								</p>
+							{/if}
+							{#if memberError}<p class={ui.error} role="alert">{memberError}</p>{/if}
+							<div class="flex gap-2">
+								{#if confirming}
+									<button type="button" class={ui.secondary} onclick={() => (confirming = null)}>
+										Cancel
+									</button>
+									<button
+										type="button"
+										class={confirming === 'remove'
+											? 'flex min-h-14 w-full press items-center justify-center pill bg-warn px-6 font-semibold text-bg'
+											: ui.primary}
+										disabled={memberBusy}
+										onclick={() => confirming && memberAction(member.id, confirming)}
+									>
+										{confirming === 'owner' ? 'Make owner' : 'Remove'}
+									</button>
+								{:else}
+									<button type="button" class={ui.secondary} onclick={() => (confirming = 'owner')}>
+										Make owner
+									</button>
+									<button
+										type="button"
+										class={ui.secondary}
+										onclick={() => (confirming = 'remove')}
+									>
+										Remove
+									</button>
+								{/if}
+							</div>
+						</div>
+					{/if}
 				</li>
 			{/each}
 		</ul>
@@ -250,7 +362,14 @@
 	<section class="flex flex-col gap-3" aria-label="Leave">
 		{#if leaveError}<p class={ui.error} role="alert">{leaveError}</p>{/if}
 		{#if !confirmLeave}
-			<button type="button" class={ui.secondary} onclick={() => (confirmLeave = true)}>
+			<button
+				type="button"
+				class={ui.secondary}
+				onclick={() => {
+					confirmLeave = true;
+					successor = others.length === 1 ? others[0].id : null;
+				}}
+			>
 				Leave {group.group?.name}
 			</button>
 		{:else}
@@ -259,6 +378,23 @@
 					Your share of the open bag is fixed at today's estimate. Settle up with whoever runs the
 					pot.
 				</p>
+				{#if mustHandOver}
+					<fieldset class="flex flex-col gap-1">
+						<legend class="mb-1 text-sm font-semibold">Who looks after the group now?</legend>
+						{#each others as member (member.id)}
+							<label class="flex min-h-11 items-center gap-3">
+								<input
+									type="radio"
+									name="successor"
+									value={member.id}
+									bind:group={successor}
+									class="size-5 accent-(--c-accent)"
+								/>
+								{member.display_name}
+							</label>
+						{/each}
+					</fieldset>
+				{/if}
 				<div class="flex gap-2">
 					<button type="button" class={ui.secondary} onclick={() => (confirmLeave = false)}>
 						Stay
@@ -268,7 +404,7 @@
 						class="flex min-h-14 w-full items-center justify-center pill bg-warn px-6 font-semibold text-bg"
 						onclick={leave}
 					>
-						Leave
+						{mustHandOver ? 'Hand over and leave' : 'Leave'}
 					</button>
 				</div>
 			</div>

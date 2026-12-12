@@ -5,14 +5,14 @@
 	 * the screen and sinks into the cup (PourStream), the cup fills from the
 	 * centre outwards (a tapered cup's surface widens as it fills), the dark
 	 * espresso settles into crema. Milk is its own tap: a stream from a jug
-	 * above pushes three layers into the crema and pulls through them, drawing a
-	 * tulip (MilkStream, and the timeline in milk.ts). Milk before any coffee
-	 * fills the cup with steamed milk instead.
+	 * above wiggles up the cup laying rows of leaves, drops a heart and pulls
+	 * through them, drawing a rosetta (MilkStream, and the timeline in milk.ts).
+	 * Milk before any coffee fills the cup with steamed milk instead.
 	 * Each pour re-mounts the animated parts ({#key}) so rapid taps restart it.
 	 */
 	import MilkStream from './MilkStream.svelte';
 	import PourStream from './PourStream.svelte';
-	import { MILK, TULIP_TRANSFORM } from '#lib/milk.js';
+	import { HEART, MILK, ROSETTA, STEM } from '#lib/milk.js';
 	import type { Point } from '#lib/pour.js';
 
 	interface Props {
@@ -42,30 +42,10 @@
 		[-50, -2, 5],
 		[4, -54, 5]
 	];
-	/**
-	 * The tulip, in the coffee's 168 px box: two crescents and a small heart on
-	 * top, each pushed into the one before, then a stem pulled through them all.
-	 */
-	const TULIP = [
-		{
-			d: 'M38 82 C 38 118, 62 136, 84 136 C 106 136, 130 118, 130 82 C 121 106, 104 117, 84 117 C 64 117, 47 106, 38 82 Z',
-			at: MILK.a,
-			for: MILK.b - MILK.a + 120
-		},
-		{
-			d: 'M50 68 C 50 97, 66 110, 84 110 C 102 110, 118 97, 118 68 C 111 86, 99 95, 84 95 C 69 95, 57 86, 50 68 Z',
-			at: MILK.b,
-			for: MILK.c - MILK.b + 100
-		},
-		{
-			d: 'M84 88 C 63 76, 58 52, 70 46 C 77 43, 84 48, 84 55 C 84 48, 91 43, 98 46 C 110 52, 105 76, 84 88 Z',
-			at: MILK.c,
-			for: MILK.pull - MILK.c + 60
-		}
-	];
-	const STEM = 'M84 40 L84 132';
+	/** How long each row of leaves, and the heart, take to bloom. */
+	const BLOOM = 300;
 	/** Where the coffee's box sits within the saucer. */
-	const INSIDE = { x: 32, y: 46 };
+	const INSIDE = { x: 40, y: 46 };
 
 	let lastUnits = $state<1 | 2>(2);
 	let wasFilled = $state(false);
@@ -111,28 +91,8 @@
 	style:--fill="{still ? 300 : timing.fill}ms"
 >
 	{#key pour}
-		{#if pour > 0}
-			<span
-				aria-hidden="true"
-				class="float pointer-events-none absolute inset-x-0 -top-2 flex items-baseline justify-center gap-1.5 text-accent-text"
-			>
-				<span class="font-display text-[28px] font-bold">+1</span>
-				<span class="text-sm font-semibold">{lastUnits === 2 ? 'double' : 'single'}</span>
-			</span>
-		{/if}
 		{#if stream}
 			<PourStream to={stream.to} duration={timing.stream} ondone={() => (stream = null)} />
-		{/if}
-	{/key}
-	{#key milkPour}
-		{#if milkPour > 0}
-			<span
-				aria-hidden="true"
-				class="float pointer-events-none absolute inset-x-0 -top-2 flex items-baseline justify-center gap-1.5 text-accent-text"
-			>
-				<span class="font-display text-[28px] font-bold">+</span>
-				<span class="text-sm font-semibold">milk</span>
-			</span>
 		{/if}
 	{/key}
 	<button
@@ -143,10 +103,10 @@
 		class="saucer relative block size-[260px] press rounded-full bg-saucer disabled:opacity-60"
 	>
 		<span
-			class="handle absolute top-[117px] left-[196px] h-[26px] w-[56px] rounded-full bg-porcelain"
+			class="handle absolute top-[117px] left-[212px] h-[26px] w-[38px] rounded-full bg-porcelain"
 		></span>
 		<span
-			class="cup absolute top-[28px] left-[14px] flex size-[204px] items-center justify-center rounded-full bg-porcelain"
+			class="cup absolute top-[28px] left-[22px] flex size-[204px] items-center justify-center rounded-full bg-porcelain"
 		>
 			<span bind:this={coffee} class="inside relative size-[168px] overflow-hidden rounded-full">
 				{#key pour}
@@ -187,7 +147,7 @@
 						{:else}
 							<svg
 								viewBox="0 0 168 168"
-								class={['tulip absolute inset-0 size-full', animated && 'pouring']}
+								class={['rosetta absolute inset-0 size-full', animated && 'pouring']}
 								aria-hidden="true"
 							>
 								<defs>
@@ -195,25 +155,24 @@
 										<feGaussianBlur stdDeviation="0.7" />
 									</filter>
 								</defs>
-								<g transform={TULIP_TRANSFORM}>
-									<g filter="url(#foam)">
-										{#each TULIP as layer (layer.d)}
-											<path
-												class="layer"
-												d={layer.d}
-												style:--at="{layer.at}ms"
-												style:--for="{layer.for}ms"
-											/>
-										{/each}
-									</g>
-									<path
-										class="stem"
-										d={STEM}
-										pathLength="100"
-										style:--at="{MILK.pull}ms"
-										style:--for="{MILK.lift - MILK.pull}ms"
-									/>
+								<g filter="url(#foam)">
+									{#each ROSETTA as leaf (leaf.d)}
+										<path
+											class="layer"
+											d={leaf.d}
+											style:--at="{leaf.at}ms"
+											style:--for="{BLOOM}ms"
+										/>
+									{/each}
+									<path class="layer" d={HEART} style:--at="{MILK.c}ms" style:--for="{BLOOM}ms" />
 								</g>
+								<path
+									class="stem"
+									d={STEM}
+									pathLength="100"
+									style:--at="{MILK.pull}ms"
+									style:--for="{MILK.lift - MILK.pull}ms"
+								/>
 							</svg>
 						{/if}
 					{/key}
@@ -341,8 +300,8 @@
 	}
 	.stem {
 		fill: none;
-		stroke: #fbf3e6;
-		stroke-width: 2.6;
+		stroke: #b9773f;
+		stroke-width: 1.8;
 		stroke-linecap: round;
 		stroke-dasharray: 100;
 		stroke-dashoffset: 0;
@@ -368,11 +327,6 @@
 	}
 	.milky.pouring {
 		animation: fill 900ms cubic-bezier(0.25, 0.7, 0.35, 1) var(--at) backwards;
-	}
-
-	.float {
-		opacity: 0;
-		animation: float 1.1s ease-out forwards;
 	}
 
 	@keyframes fill {
@@ -437,19 +391,6 @@
 			stroke-dashoffset: 0;
 		}
 	}
-	@keyframes float {
-		0% {
-			opacity: 0;
-			transform: translateY(10px);
-		}
-		25% {
-			opacity: 1;
-		}
-		100% {
-			opacity: 0;
-			transform: translateY(-46px);
-		}
-	}
 
 	@media (prefers-reduced-motion: reduce) {
 		.coffee,
@@ -457,8 +398,7 @@
 		.drain,
 		.swirl,
 		.ripple,
-		.drop,
-		.float {
+		.drop {
 			animation: none;
 			transition: none;
 		}

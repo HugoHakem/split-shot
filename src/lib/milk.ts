@@ -1,43 +1,80 @@
 /**
- * The milk pour that draws a tulip, as one timeline (ms from the tap).
- * Three pushes of milk stack into the crema (a, b, c), then the pull-through
- * cuts the stem from top to bottom, and the stream lifts away.
- * Cup.svelte times the tulip's layers on these, MilkStream.svelte the stream.
+ * The milk pour that draws a rosetta, as one timeline (ms from the tap).
+ * The stream wiggles side to side while it walks up the cup, laying rows of
+ * leaves from the widest at the bottom to the smallest at the top (a → c), drops
+ * a small heart at the top (c), then pulls through them all to cut the stem
+ * (pull → lift), and lifts away.
+ * Cup.svelte times the drawing on these, MilkStream.svelte the stream.
  */
 export const MILK = {
 	/** The stream falls into the cup. */
 	fall: 180,
-	/** Each push starts (the layers bloom from here). */
-	a: 180,
-	b: 600,
-	c: 980,
+	/** The first row of leaves, and the heart at the top. */
+	a: 200,
+	c: 1060,
 	/** The pull-through, and the stream lifting off. */
 	pull: 1320,
-	lift: 1640,
-	end: 1900
+	lift: 1620,
+	end: 1880
 } as const;
-
-/** The tulip is drawn around (84, 90) and shown 15% larger, centred in the cup. */
-export const TULIP_SCALE = 1.15;
-export const TULIP_TRANSFORM = `translate(84 84) scale(${TULIP_SCALE}) translate(-84 -90)`;
 
 export interface Point {
 	x: number;
 	y: number;
 }
 
-/** Where the stream lands over time, in the coffee's own 168 × 168 box. */
+/** One row of the rosetta: a thin crescent, its tips sweeping up and out. */
+export interface Leaf {
+	d: string;
+	/** Where the row's centre sits (y), and when it is laid (ms). */
+	y: number;
+	at: number;
+}
+
+const ROWS = 8;
+const STEP = (MILK.c - MILK.a) / ROWS;
+const r1 = (n: number) => Math.round(n * 10) / 10;
+
+/**
+ * The rows, in the coffee's own 168 × 168 box, widest first. Each crescent
+ * runs from one tip down through the centre line and back up to the other
+ * tip, then returns along a shallower inner curve: thick in the middle, fine
+ * at the tips, like a feather of foam pushed out by the wiggle.
+ */
+export const ROSETTA: Leaf[] = Array.from({ length: ROWS }, (_, i) => {
+	const y = 148 - i * 12.5;
+	const w = 58 - i * 6;
+	const h = 36 - i * 3;
+	const t = 10 - i * 0.6;
+	const [l, r, top] = [84 - w, 84 + w, y - h];
+	const d = [
+		`M${r1(l)} ${r1(top)}`,
+		`C${r1(84 - w * 0.92)} ${r1(y - h * 0.18)} ${r1(84 - w * 0.45)} ${y} 84 ${y}`,
+		`C${r1(84 + w * 0.45)} ${y} ${r1(84 + w * 0.92)} ${r1(y - h * 0.18)} ${r1(r)} ${r1(top)}`,
+		`C${r1(84 + w * 0.72)} ${r1(y - h * 0.4)} ${r1(84 + w * 0.38)} ${r1(y - t)} 84 ${r1(y - t)}`,
+		`C${r1(84 - w * 0.38)} ${r1(y - t)} ${r1(84 - w * 0.72)} ${r1(y - h * 0.4)} ${r1(l)} ${r1(top)}Z`
+	].join(' ');
+	return { d, y, at: MILK.a + i * STEP };
+});
+
+/** The small heart dropped at the top before the pull-through. */
+export const HEART =
+	'M84 57 C 71 50, 67 37, 75 33 C 80 31, 84 35, 84 40 C 84 35, 88 31, 93 33 C 101 37, 97 50, 84 57 Z';
+/**
+ * The pull-through: from under the heart down through every row, dragging a thin
+ * line of crema that splits each row into a pair of leaves.
+ */
+export const STEM = 'M84 52 L84 152';
+
+/** Where the stream lands over time (ms → y), in the coffee's box. */
 const PATH: [number, number][] = [
-	[0, 110],
-	[MILK.a, 108],
-	[MILK.b - 40, 98],
-	[MILK.b + 80, 86],
-	[MILK.c - 40, 80],
-	[MILK.c + 80, 66],
-	[MILK.pull - 20, 60],
-	[MILK.pull + 20, 42],
-	[MILK.lift, 138],
-	[MILK.end, 138]
+	[0, 152],
+	...ROSETTA.map((leaf): [number, number] => [leaf.at, leaf.y]),
+	[MILK.c, 46],
+	[MILK.pull - 20, 48],
+	[MILK.pull + 20, 52],
+	[MILK.lift, 152],
+	[MILK.end, 152]
 ];
 
 const smooth = (x: number) => x * x * (3 - 2 * x);
@@ -52,9 +89,10 @@ export function milkLanding(t: number): Point {
 			break;
 		}
 	}
-	// A barista's small side-to-side wiggle while pushing; none on the pull-through.
-	const wiggle = t < MILK.pull ? 2.5 * Math.sin(t / 42) : 0;
-	return { x: 84 + wiggle, y: 84 + (y - 90) * TULIP_SCALE };
+	// The rosetta's wiggle: wide at the bottom, narrowing as the rows shrink;
+	// still for the heart and the pull-through.
+	const wiggle = t < MILK.c ? (7 - (5 * t) / MILK.c) * Math.sin(t / 26) : 0;
+	return { x: 84 + wiggle, y };
 }
 
 /** A point on the quadratic Bézier from `a` to `b` through control `c`. */

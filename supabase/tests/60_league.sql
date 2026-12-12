@@ -16,6 +16,7 @@ select public.create_group('Lab', 'Alice');
 create temp table invite as select invite_code from public.groups;
 grant all on invite to authenticated;
 insert into ids select 'pot_bag', public.add_supply('beans', 'Pot bag', 250, 1200, true);
+insert into ids select 'milk', public.add_supply('milk', 'Whole', 1000, 120, true);
 
 select tests.login((select id from ids where name = 'bob'));
 select public.join_group((select invite_code from invite), 'Bob');
@@ -49,7 +50,7 @@ select tests.logout();
 create temp table m as select date_trunc('month', now() at time zone 'Europe/London') as start;
 insert into public.logs (group_id, participant_id, kind, supply_id, units, logged_at)
 select g.id, p.id, x.kind,
-       case x.kind when 'coffee' then (select id from ids where name = 'pot_bag') end, x.units,
+       (select id from ids where name = case x.kind when 'coffee' then 'pot_bag' else 'milk' end), x.units,
        ((select start from m) + x.at) at time zone 'Europe/London'
 from public.groups g
 join (values

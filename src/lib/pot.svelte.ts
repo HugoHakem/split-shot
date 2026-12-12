@@ -44,9 +44,11 @@ class PotState {
 				.order('created_at', { ascending: false })
 				.limit(50)
 		]);
-		if (status.error) throw status.error;
-		if (balances.error) throw balances.error;
-		if (topUps.error) throw topUps.error;
+		if (status.error || balances.error || topUps.error) {
+			const failed = status.error ?? balances.error ?? topUps.error;
+			if (group.lost(failed)) return this.clear();
+			throw failed ?? new Error('Could not load.');
+		}
 		this.status = status.data[0] ?? null;
 		this.balances = balances.data;
 		this.topUps = topUps.data;

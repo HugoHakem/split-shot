@@ -164,7 +164,7 @@ create table public.logs (
   units smallint not null,
   logged_at timestamptz not null default now(),
   voided_at timestamptz,
-  check ((kind = 'coffee' and supply_id is not null and units in (1, 2)) or (kind = 'milk' and units = 1))
+  check (supply_id is not null and ((kind = 'coffee' and units in (1, 2)) or (kind = 'milk' and units = 1)))
 );
 create index logs_group_idx on public.logs (group_id, logged_at desc);
 create index logs_supply_idx on public.logs (supply_id) where voided_at is null;
@@ -1126,17 +1126,21 @@ begin
 end;
 $$;
 
--- Log a portion of milk, from the given milk, the only one open, or none.
+-- Log a portion of milk, from the given milk or the only one open.
 create function public.log_milk(p_supply uuid default null)
 returns uuid
 language plpgsql security definer set search_path = ''
 as $$
 declare
   v_me public.participants := internal.me();
+  v_milk uuid := internal.pick_supply(v_me.group_id, 'milk', p_supply);
   v_log uuid;
 begin
+  if v_milk is null then
+    raise exception 'There is no open milk to log from.' using errcode = 'P0002';
+  end if;
   insert into public.logs (group_id, participant_id, kind, supply_id, units)
-  values (v_me.group_id, v_me.id, 'milk', internal.pick_supply(v_me.group_id, 'milk', p_supply), 1)
+  values (v_me.group_id, v_me.id, 'milk', v_milk, 1)
   returning id into v_log;
   return v_log;
 end;

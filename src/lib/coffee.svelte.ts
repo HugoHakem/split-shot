@@ -65,9 +65,11 @@ class CoffeeState {
 			supabase.rpc('get_my_day'),
 			supabase.rpc('get_balances')
 		]);
-		if (supplies.error) throw supplies.error;
-		if (today.error) throw today.error;
-		if (balances.error) throw balances.error;
+		if (supplies.error || today.error || balances.error) {
+			const failed = supplies.error ?? today.error ?? balances.error;
+			if (group.lost(failed)) return this.clear();
+			throw failed ?? new Error('Could not load.');
+		}
 		this.supplies = supplies.data;
 		this.today = today.data;
 		this.balance = balances.data.find((b) => b.participant_id === group.me?.id) ?? null;
@@ -90,6 +92,7 @@ class CoffeeState {
 		const { error } = await call();
 		if (error) {
 			this.today = this.today.filter((l) => l.id !== pending.id);
+			if (group.lost(error)) return this.clear();
 			throw error;
 		}
 		await this.load();

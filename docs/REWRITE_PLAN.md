@@ -147,7 +147,7 @@
 
 - **Warm craft** look (§12): Crema palette (dark + light, following the system), Bricolage Grotesque for big numbers and headings, Inter for body. No serif.
 - **Pour**: on tap, a stream spirals into the cup and the crema floods and settles; a double pours longer.
-- **Milk**: its own tap and animation: a milk stream that draws a **tulip** on the crema.
+- **Milk**: its own tap and animation: a milk stream that draws a **rosetta** (rows of leaves, a heart, a pull-through) on the crema.
 - **Bag gauge**: level drops as units are logged.
 - SVG + CSS / Web Animations. No WebGL. ≤ ~1.2 s, interruptible on rapid taps, off under `prefers-reduced-motion`. `navigator.vibrate` where supported.
 
@@ -204,7 +204,7 @@ Decided after the design review on the canvas "Split Shot — design directions"
 ### Supplies: beans and milk
 
 - `bean_bags` becomes **`supplies`** with `kind ('beans'|'milk')`. Milk has a name (Whole, Oat…), a volume and a price, and is bought from the pot or by a member, exactly like a bag. Entry kind `bag` becomes `supply`.
-- `coffee_logs` becomes **`logs`** with `kind ('coffee'|'milk')`, `supply_id` and `units` (coffee: 1 or 2; milk: 1 portion). A supply's cost is split by its units once finished, as bags are today. Milk with no milk supply open is still logged, at no cost.
+- `coffee_logs` becomes **`logs`** with `kind ('coffee'|'milk')`, `supply_id` and `units` (coffee: 1 or 2; milk: 1 portion). A supply's cost is split by its units once finished, as bags are today. Milk needs an open milk, as coffee needs an open bag.
 - **Several open supplies of a kind**: the Cup screen lets you pick which one (remembered on the device). With one open, no choice is shown.
 - Estimates: beans by `grams_per_unit` (8 g), milk by `ml_per_portion` (group setting, default 150 ml).
 - Undo voids your latest log, coffee or milk.

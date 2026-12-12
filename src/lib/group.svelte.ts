@@ -1,4 +1,5 @@
 import type { Tables } from './database.types.js';
+import { isNotInGroup } from './format.js';
 import { auth } from './session.svelte.js';
 import { supabase } from './supabase.js';
 
@@ -64,6 +65,17 @@ class GroupState {
 		} finally {
 			this.loading = false;
 		}
+	}
+
+	/**
+	 * The caller left, was removed, or the group is gone (seen from another
+	 * screen's request): forget it, so the app layout sends them back to the start
+	 * instead of showing the database's "You are not in a group."
+	 */
+	lost(error: unknown): boolean {
+		if (!isNotInGroup(error)) return false;
+		this.clear();
+		return true;
 	}
 
 	clear(): void {

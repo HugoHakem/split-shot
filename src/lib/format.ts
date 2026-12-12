@@ -8,6 +8,18 @@ export function initials(name: string): string {
 }
 
 /** A readable message for an error from Supabase, the network or anywhere else. */
+/** The database's answer when the caller is no longer a member of any group. */
+export function isNotInGroup(error: unknown): boolean {
+	return (
+		!!error &&
+		typeof error === 'object' &&
+		'code' in error &&
+		error.code === 'P0002' &&
+		'message' in error &&
+		error.message === 'You are not in a group.'
+	);
+}
+
 export function errorMessage(error: unknown): string {
 	if (error instanceof TypeError && /fetch/i.test(error.message)) {
 		return 'Could not reach the server. Check your connection and try again.';
