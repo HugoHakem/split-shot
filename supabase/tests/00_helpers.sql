@@ -33,7 +33,18 @@ as $$
 begin
   perform set_config('request.jwt.claims',
     json_build_object('sub', p_user, 'role', 'authenticated', 'email', p_email)::text, true);
+  perform set_config('request.headers', '{}', true);
   perform set_config('role', 'authenticated', true);
+end;
+$$;
+
+-- Name the group the next requests are for, as the app does with x-group-id.
+create or replace function tests.use_group(p_group uuid)
+returns void
+language plpgsql
+as $$
+begin
+  perform set_config('request.headers', json_build_object('x-group-id', p_group)::text, true);
 end;
 $$;
 

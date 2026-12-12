@@ -4,7 +4,9 @@
 -- change goes into a new numbered migration (0002_…), never into this file.
 --
 -- Principles
---   * Each person belongs to at most one group at a time.
+--   * A person can be in several groups (as in Spliit or Tricount). Each request
+--     from the app names the group it is for in the `x-group-id` header; every
+--     read and write is then scoped to that group (internal.requested_group).
 --   * Tables are READ-ONLY for users (row-level security scopes reads to their
 --     own group). Every change goes through a `security definer` function below,
 --     which checks permissions and writes the audit trail.
@@ -87,7 +89,7 @@ create table public.participants (
   check (kind = 'member' or user_id is null)
 );
 create unique index participants_one_pot_per_group on public.participants (group_id) where kind = 'pot';
-create unique index participants_one_active_group_per_user on public.participants (user_id)
+create unique index participants_once_per_group on public.participants (user_id, group_id)
   where kind = 'member' and left_at is null;
 create index participants_group_idx on public.participants (group_id);
 
@@ -205,25 +207,50 @@ revoke select on public.settings from authenticated;
 -- 3. Internal helpers
 -- ───────────────────────────────────────────────────────────────────────────
 
--- The caller's active membership (or an error).
+-- The group the request is for: the app sends it in the `x-group-id` header
+-- (PostgREST exposes request headers to the database). Null when absent or not
+-- a uuid. It only narrows the caller's own memberships, so it grants nothing.
+create function internal.requested_group()
+returns uuid
+language sql stable set search_path = ''
+as $$
+  select case when h ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then h::uuid end
+  from (select current_setting('request.headers', true)::json ->> 'x-group-id' as h) r
+$$;
+
+-- The caller's active memberships, narrowed to the requested group if any.
+create function internal.my_memberships()
+returns setof public.participants
+language sql stable security definer set search_path = ''
+as $$
+  select p.*
+  from public.participants p
+  join public.groups g on g.id = p.group_id
+  where p.user_id = auth.uid() and p.kind = 'member' and p.left_at is null
+    and g.deleted_at is null
+    and (internal.requested_group() is null or p.group_id = internal.requested_group())
+$$;
+
+-- The caller's membership in the group the request is for (or an error). With
+-- no group named, a person in a single group needs nothing more.
 create function internal.me()
 returns public.participants
 language plpgsql stable security definer set search_path = ''
 as $$
 declare
   v public.participants;
+  v_count integer;
 begin
   if auth.uid() is null then
     raise exception 'Not signed in.' using errcode = '28000';
   end if;
-  select p.* into v
-  from public.participants p
-  join public.groups g on g.id = p.group_id
-  where p.user_id = auth.uid() and p.kind = 'member' and p.left_at is null
-    and g.deleted_at is null;
-  if v.id is null then
+  select count(*) into v_count from internal.my_memberships();
+  if v_count = 0 then
     raise exception 'You are not in a group.' using errcode = 'P0002';
+  elsif v_count > 1 then
+    raise exception 'Choose a group first.' using errcode = '22023';
   end if;
+  select * into v from internal.my_memberships();
   return v;
 end;
 $$;
@@ -420,14 +447,27 @@ revoke all on all functions in schema internal from public;
 -- ───────────────────────────────────────────────────────────────────────────
 
 -- The caller's group id, or null. Used by every read policy.
+-- The group row-level security scopes reads to: the requested one, or the
+-- caller's only group. Null when they are in several and named none.
 create function public.my_group_id()
 returns uuid
 language sql stable security definer set search_path = ''
 as $$
-  select p.group_id
+  select case when count(*) = 1 then min(m.group_id::text)::uuid end
+  from internal.my_memberships() m
+$$;
+
+-- Every group the caller is in, for the group switcher (ignores the header).
+create function public.get_my_groups()
+returns table (group_id uuid, name text, invite_code text, display_name text, joined_at timestamptz)
+language sql stable security definer set search_path = ''
+as $$
+  select g.id, g.name, g.invite_code, p.display_name, p.joined_at
   from public.participants p
   join public.groups g on g.id = p.group_id
-  where p.user_id = auth.uid() and p.kind = 'member' and p.left_at is null and g.deleted_at is null
+  where p.user_id = auth.uid() and p.kind = 'member' and p.left_at is null
+    and g.deleted_at is null
+  order by lower(g.name), g.id
 $$;
 
 alter table public.settings enable row level security;
@@ -489,10 +529,6 @@ begin
   ) then
     raise exception 'Only allowed email addresses can create groups on this server.' using errcode = '42501';
   end if;
-  if public.my_group_id() is not null then
-    raise exception 'Leave your current group before creating a new one.' using errcode = '23505';
-  end if;
-
   insert into public.groups (name, invite_code)
   values (internal.clean_name(p_name, 60), internal.new_invite_code())
   returning id into v_group;
@@ -524,10 +560,12 @@ begin
   if v_group is null then
     raise exception 'This invite link is not valid any more.' using errcode = 'P0002';
   end if;
-  if public.my_group_id() = v_group then
+  -- Already in it (a second tap on the invite link): nothing to do.
+  if exists (
+    select 1 from public.participants
+    where group_id = v_group and user_id = auth.uid() and kind = 'member' and left_at is null
+  ) then
     return v_group;
-  elsif public.my_group_id() is not null then
-    raise exception 'Leave your current group before joining another one.' using errcode = '23505';
   end if;
 
   insert into public.participants (group_id, kind, user_id, display_name)
@@ -574,8 +612,11 @@ begin
   if v_group.id is null then
     raise exception 'This invite link is not valid any more.' using errcode = 'P0002';
   end if;
-  if public.my_group_id() is not null then
-    raise exception 'This phone is already in a group.' using errcode = '23505';
+  if exists (
+    select 1 from public.participants
+    where group_id = v_group.id and user_id = auth.uid() and kind = 'member' and left_at is null
+  ) then
+    raise exception 'This phone is already in this group.' using errcode = '23505';
   end if;
   select * into v_member from public.participants
   where id = p_participant and group_id = v_group.id and kind = 'member' and left_at is null
@@ -729,7 +770,10 @@ begin
   select p.group_id, p.id into v_group, v_me
   from public.participants p join public.groups g on g.id = p.group_id
   where p.user_id = auth.uid() and p.role = 'owner' and p.left_at is null
-    and g.deleted_at > now() - interval '30 days';
+    and g.deleted_at > now() - interval '30 days'
+    and (internal.requested_group() is null or g.id = internal.requested_group())
+  order by g.deleted_at desc
+  limit 1;
   if v_group is null then
     raise exception 'There is no deleted group to restore.' using errcode = 'P0002';
   end if;

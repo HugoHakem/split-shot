@@ -1,16 +1,27 @@
-import type { Tables } from './database.types.js';
+import { activeGroup, setActiveGroup } from './active-group.js';
+import type { Database, Tables } from './database.types.js';
 import { isNotInGroup } from './format.js';
 import { auth } from './session.svelte.js';
 import { supabase } from './supabase.js';
 
 export type Group = Tables<'groups'>;
 export type Participant = Tables<'participants'>;
+export type MyGroup = Database['public']['Functions']['get_my_groups']['Returns'][number];
+
+/** Stores holding one group's data, emptied when the tab switches group. */
+const onSwitch: (() => void)[] = [];
+export function clearOnSwitch(clear: () => void): void {
+	onSwitch.push(clear);
+}
 
 /**
- * The caller's group and its members. Row-level security only returns the
- * group the signed-in user currently belongs to, so "no row" means "no group".
+ * The caller's groups (a person can be in several, as in Spliit), and the one
+ * this tab is looking at: its row and its members. Every database request names
+ * that group (active-group.ts), so row-level security returns only its data.
  */
 class GroupState {
+	/** Every group the caller is in, for the switcher. */
+	mine = $state<MyGroup[]>([]);
 	group = $state<Group | null>(null);
 	participants = $state<Participant[]>([]);
 	/** The user id the data was loaded for; null until the first load. */
@@ -53,6 +64,20 @@ class GroupState {
 		}
 		this.loading = true;
 		try {
+			const { data: mine, error } = await supabase.rpc('get_my_groups');
+			if (error) throw error;
+			this.mine = mine;
+			// Keep this tab's group if the caller is still in it; otherwise the one
+			// they joined last.
+			const kept = mine.find((g) => g.group_id === activeGroup());
+			const latest = [...mine].sort((a, b) => b.joined_at.localeCompare(a.joined_at))[0];
+			setActiveGroup((kept ?? latest)?.group_id ?? null);
+			if (!activeGroup()) {
+				this.group = null;
+				this.participants = [];
+				this.loadedFor = userId;
+				return;
+			}
 			const [groups, participants] = await Promise.all([
 				supabase.from('groups').select('*').maybeSingle(),
 				supabase.from('participants').select('*').order('joined_at')
@@ -67,18 +92,29 @@ class GroupState {
 		}
 	}
 
+	/** Look at another of the caller's groups (or one just created or joined). */
+	async use(groupId: string): Promise<void> {
+		if (groupId !== activeGroup()) {
+			setActiveGroup(groupId);
+			for (const clear of onSwitch) clear();
+		}
+		await this.load();
+	}
+
 	/**
 	 * The caller left, was removed, or the group is gone (seen from another
-	 * screen's request): forget it, so the app layout sends them back to the start
-	 * instead of showing the database's "You are not in a group."
+	 * screen's request): forget it, so the app falls back to another of their
+	 * groups or to the start, instead of showing "You are not in a group."
 	 */
 	lost(error: unknown): boolean {
 		if (!isNotInGroup(error)) return false;
+		setActiveGroup(null);
 		this.clear();
 		return true;
 	}
 
 	clear(): void {
+		this.mine = [];
 		this.group = null;
 		this.participants = [];
 		this.loadedFor = null;

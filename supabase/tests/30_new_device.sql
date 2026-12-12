@@ -49,7 +49,7 @@ select is(public.my_group_id(), null, 'the old phone is no longer in the group')
 select tests.login((select id from ids where name = 'bob_new_phone'));
 select throws_ok(
   $$ select public.reclaim_member((select invite_code from invite), (select id from ids where name = 'bob_p')) $$,
-  '23505', null, 'a phone already in a group cannot reclaim');
+  '23505', null, 'a phone already in the group cannot reclaim');
 
 -- Without being signed in, nothing is listed.
 select tests.logout();

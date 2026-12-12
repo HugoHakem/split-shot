@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import GroupSwitcher from '#lib/components/GroupSwitcher.svelte';
 	import TabBar from '#lib/components/TabBar.svelte';
 	import { coffee } from '#lib/coffee.svelte.js';
 	import { initials } from '#lib/format.js';
@@ -33,7 +34,7 @@
 		<header
 			class="flex items-center justify-between gap-4 px-6 pt-[max(1.25rem,env(safe-area-inset-top))]"
 		>
-			<span class="truncate font-display text-lg font-semibold">{group.group.name}</span>
+			<GroupSwitcher />
 			<a
 				href={resolve('/(app)/me')}
 				class="-mr-1 flex size-11 shrink-0 press items-center justify-center rounded-full"

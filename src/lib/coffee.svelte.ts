@@ -1,5 +1,5 @@
 import type { Database } from './database.types.js';
-import { group } from './group.svelte.js';
+import { clearOnSwitch, group } from './group.svelte.js';
 import { supabase } from './supabase.js';
 
 type Fn = Database['public']['Functions'];
@@ -127,3 +127,4 @@ class CoffeeState {
 }
 
 export const coffee = new CoffeeState();
+clearOnSwitch(() => coffee.clear());

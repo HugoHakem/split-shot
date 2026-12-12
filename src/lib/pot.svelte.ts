@@ -1,6 +1,6 @@
 import type { Balance } from './coffee.svelte.js';
 import type { Database, Tables } from './database.types.js';
-import { group } from './group.svelte.js';
+import { clearOnSwitch, group } from './group.svelte.js';
 import { supabase } from './supabase.js';
 
 export type PotStatus = Database['public']['Functions']['get_pot_status']['Returns'][number];
@@ -64,3 +64,4 @@ class PotState {
 }
 
 export const pot = new PotState();
+clearOnSwitch(() => pot.clear());

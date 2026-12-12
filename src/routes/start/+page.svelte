@@ -19,12 +19,12 @@
 		error = null;
 		try {
 			await auth.ensureSignedIn();
-			const { error: rpcError } = await supabase.rpc('create_group', {
+			const { data: groupId, error: rpcError } = await supabase.rpc('create_group', {
 				p_name: groupName,
 				p_display_name: yourName
 			});
 			if (rpcError) throw rpcError;
-			await group.load();
+			await group.use(groupId);
 			await goto(resolve('/(app)/cup'), { replace: true });
 		} catch (e) {
 			error = errorMessage(e);

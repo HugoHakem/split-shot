@@ -1,7 +1,7 @@
 -- Groups: creation rules, joining, ownership, leaving, deletion and restore.
 
 begin;
-select plan(17);
+select plan(16);
 
 create temp table ids (name text primary key, id uuid);
 grant all on ids to authenticated;
@@ -26,7 +26,6 @@ select tests.login((select id from ids where name = 'unconfirmed'), 'claims@exam
 select throws_ok($$ select public.create_group('Lab', 'Claimer') $$, '42501', null, 'allowlist: an unconfirmed email does not count');
 select tests.login((select id from ids where name = 'owner'), 'owner@example.org');
 select lives_ok($$ select public.create_group('Lab 3', 'Owner') $$, 'allowlist: a listed domain can create a group');
-select throws_ok($$ select public.create_group('Second', 'Owner') $$, '23505', null, 'one group at a time');
 
 create temp table invite as select invite_code from public.groups;
 grant all on invite to authenticated;

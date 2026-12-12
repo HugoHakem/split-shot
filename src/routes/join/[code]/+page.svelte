@@ -20,7 +20,7 @@
 	const code = $derived(page.params.code ?? '');
 
 	let preview = $state<Preview | null>(null);
-	let status = $state<'loading' | 'ready' | 'invalid' | 'elsewhere'>('loading');
+	let status = $state<'loading' | 'ready' | 'invalid'>('loading');
 	let yourName = $state('');
 	let busy = $state(false);
 	let error = $state<string | null>(null);
@@ -38,7 +38,10 @@
 		try {
 			await auth.ensureSignedIn();
 			await group.load();
-			if (group.group?.invite_code === current) {
+			// Already in this group: open it.
+			const known = group.mine.find((g) => g.invite_code === current);
+			if (known) {
+				await group.use(known.group_id);
 				await goto(resolve('/(app)/cup'), { replace: true });
 				return;
 			}
@@ -48,7 +51,7 @@
 			if (rpcError) throw rpcError;
 			if (current !== code) return;
 			preview = data[0] ?? null;
-			status = !preview ? 'invalid' : group.group ? 'elsewhere' : 'ready';
+			status = preview ? 'ready' : 'invalid';
 		} catch (e) {
 			error = errorMessage(e);
 			status = 'ready';
@@ -60,12 +63,12 @@
 		busy = true;
 		error = null;
 		try {
-			const { error: rpcError } = await supabase.rpc('join_group', {
+			const { data: groupId, error: rpcError } = await supabase.rpc('join_group', {
 				p_invite_code: code,
 				p_display_name: yourName
 			});
 			if (rpcError) throw rpcError;
-			await group.load();
+			await group.use(groupId);
 			await goto(resolve('/(app)/cup'), { replace: true });
 		} catch (e) {
 			error = errorMessage(e);
@@ -96,12 +99,12 @@
 		busy = true;
 		error = null;
 		try {
-			const { error: rpcError } = await supabase.rpc('reclaim_member', {
+			const { data: groupId, error: rpcError } = await supabase.rpc('reclaim_member', {
 				p_invite_code: code,
 				p_participant: chosen
 			});
 			if (rpcError) throw rpcError;
-			await group.load();
+			await group.use(groupId);
 			await goto(resolve('/(app)/cup'), { replace: true });
 		} catch (e) {
 			error = errorMessage(e);
@@ -123,15 +126,6 @@
 			The link may be mistyped, or the group made a new one. Ask for a fresh invite link.
 		</p>
 		<a href={resolve('/join')} class={[ui.secondary, 'mt-auto']}>Try another link</a>
-	</Screen>
-{:else if status === 'elsewhere' && preview}
-	<Screen title="You're already in a group" back={resolve('/')}>
-		<p class="mt-4 leading-relaxed text-muted">
-			You're a member of <strong class="text-text">{group.group?.name}</strong>. To join
-			<strong class="text-text">{preview.group_name}</strong>, leave your current group first (from
-			your profile).
-		</p>
-		<a href={resolve('/(app)/cup')} class={[ui.primary, 'mt-auto']}>Open {group.group?.name}</a>
 	</Screen>
 {:else}
 	<Screen eyebrow="You've been invited to" title={preview?.group_name ?? 'Join a group'}>

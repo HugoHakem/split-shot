@@ -210,3 +210,13 @@ Decided after the design review on the canvas "Split Shot — design directions"
 - Estimates: beans by `grams_per_unit` (8 g), milk by `ml_per_portion` (group setting, default 150 ml).
 - Undo voids your latest log, coffee or milk.
 - The Bags tab becomes **Shelf**: open beans and milk, then finished ones.
+
+## 13. Revision (2026-12-12): several groups per person
+
+As in Spliit or Tricount, a person can be in several groups (a lab and a tea club, two labs). Each group has its own name for them, its own shelf, pot and league.
+
+- **How requests are scoped.** The client names the group it is looking at in an `x-group-id` header on every database request. `internal.me()` and `my_group_id()` narrow the caller's memberships to that group, so every function and row-level security policy stays as it was. The header grants nothing: it only picks among the caller's own memberships. With a single group, no header is needed; with several and none named, reads return nothing and actions answer "Choose a group first."
+- **Joining.** Starting or joining a group no longer requires leaving the current one. Joining a group you are already in returns it; a phone already in a group cannot take over someone else in it.
+- **App.** The group name in the header opens a switcher (your groups with your name in each, then *Start a group* and *Join a group*). Each tab keeps its own group, and the device remembers the last one. Leaving a group falls back to another of yours, or to the landing page.
+- **Why a header rather than a group argument on every function:** it keeps one code path for one or several groups, and the database still checks membership on every request.
+

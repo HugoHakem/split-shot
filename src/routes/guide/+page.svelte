@@ -49,6 +49,10 @@
 				opens the link and picks a name: no account or password is needed.
 			</p>
 			<p>
+				You can be in <strong>several groups</strong>, say your lab and a tea club, and switch
+				between them by tapping the group's name at the top.
+			</p>
+			<p>
 				<strong>New phone?</strong> Open the invite link again and pick your name from the list. If you
 				added an email to your profile, you can also sign in with a 6-digit code sent to it.
 			</p>
@@ -116,9 +120,9 @@
 			<h2>Your data</h2>
 			<p>
 				Split Shot stores your display name, your taps, and the group's purchases and payments. An
-				email is optional and only used to sign you in. Only members of your group can see your
-				group. Leaving a group keeps the history (so the money still adds up) but you no longer
-				appear as a member; a group with nobody left is deleted after 30 days.
+				email is optional and only used to sign you in. Only the members of a group can see it.
+				Leaving a group keeps the history (so the money still adds up) but you no longer appear as a
+				member; a group with nobody left is deleted after 30 days.
 			</p>
 		</section>
 

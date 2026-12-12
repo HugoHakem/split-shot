@@ -608,6 +608,16 @@ export type Database = {
 					units: number;
 				}[];
 			};
+			get_my_groups: {
+				Args: Record<PropertyKey, never>;
+				Returns: {
+					display_name: string;
+					group_id: string;
+					invite_code: string;
+					joined_at: string;
+					name: string;
+				}[];
+			};
 			get_pot_status: {
 				Args: Record<PropertyKey, never>;
 				Returns: {
