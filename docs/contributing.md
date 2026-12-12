@@ -1,0 +1,44 @@
+# Contributing
+
+Thanks for helping. Bug reports, ideas and pull requests are all welcome; for anything large, open an issue first so we can agree on the approach.
+
+## Set up
+
+Requirements: Node 22.17+, [pnpm](https://pnpm.io) 10, and a Docker-compatible engine for the local database ([Colima](https://github.com/abiosoft/colima), OrbStack or Docker).
+
+```sh
+pnpm install
+pnpm db:start        # local Supabase: database, auth, test mailbox
+```
+
+Create `.env.local` with the values `pnpm db:start` prints:
+
+```sh
+PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
+PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_…
+```
+
+```sh
+pnpm dev             # http://localhost:5173
+```
+
+Emails (sign-in codes) land in the local mailbox at http://127.0.0.1:54324.
+
+## Before you open a pull request
+
+```sh
+pnpm check && pnpm lint && pnpm test && pnpm build
+pnpm test:db         # if you touched the database
+```
+
+- **Database changes**: until the first release, `supabase/migrations/0001_init.sql` is edited in place; after it, every change is a new numbered migration. Run `pnpm db:reset`, then `pnpm db:types` to regenerate `src/lib/database.types.ts`, and add or update a pgTAP test in `supabase/tests/`.
+- **One change per pull request**, with a short description of what and why.
+
+## Conventions
+
+- **Svelte 5 runes only**; imports use `#lib/…` with the file extension; internal links go through `resolve()` from `$app/paths`.
+- **Money**: integer cents. Balances are always computed from the ledger, never stored; corrections are reversing entries. Every change goes through a `security definer` function that checks permissions and writes the audit trail; tables are read-only for users.
+- **Design**: colours come from the `--c-*` tokens in `src/routes/layout.css` (never hard-coded hex in markup, except the cup illustration's coffee and milk). Touch targets are at least 44 px. Every animation respects `prefers-reduced-motion`.
+- **Copy**: plain, friendly British English. Say what happens, not how it's implemented.
+
+See [architecture.md](architecture.md) for how the pieces fit together, and [REWRITE_PLAN.md](REWRITE_PLAN.md) for the decisions behind them.
