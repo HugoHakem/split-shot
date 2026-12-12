@@ -15,6 +15,14 @@
 
 A small, open-source web app for a lab, an office, a flat or a club: installed on the phone's home screen, no accounts needed. It began as one research lab's coffee counter.
 
+<p align="center">
+  <img src="static/media/cup.webp" alt="The cup, with latte art" width="190" />
+  <img src="static/media/shelf.webp" alt="The shelf, with tasting notes" width="190" />
+  <img src="static/media/pot.webp" alt="The pot" width="190" />
+  <img src="static/media/league.webp" alt="The League and its awards" width="190" />
+</p>
+<p align="center"><a href="static/media/tour.mp4">▶ Watch the 20-second tour</a></p>
+
 > **Status:** getting ready for a first release (`v2` branch). The previous Astro version is tagged `v1-astro`.
 
 ## Features
@@ -30,7 +38,7 @@ Create a free [Supabase](https://supabase.com) project, apply the database setup
 
 [![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/HugoHakem/split-shot)
 
-About 15 minutes with the [step-by-step guide](https://hugohakem.github.io/split-shot/self-hosting/). Any static host works too.
+About twenty minutes with the [step-by-step guide](https://hugohakem.github.io/split-shot/self-hosting/). Any static host works too.
 
 ## Documentation
 

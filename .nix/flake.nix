@@ -36,7 +36,7 @@
           mpkgs.nodejs_24 # Node 24 LTS (Astro and its tooling need >= 22.19)
           colima
           docker-client
-          # e.g, package-name
+          ffmpeg-headless # turns the recorded app tour into MP4 (pnpm media)
         ]);
         
       in

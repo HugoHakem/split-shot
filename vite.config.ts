@@ -56,6 +56,8 @@ export default defineConfig({
 				},
 				generateSW: {
 					globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
+					// The landing page's tour (static/media) is loaded only when someone looks.
+					globIgnores: ['media/**'],
 					// Never cache Supabase API calls: balances must always be fresh.
 					navigateFallbackDenylist: [/^\/auth\//]
 				}

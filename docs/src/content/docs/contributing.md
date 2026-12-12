@@ -46,6 +46,7 @@ Using [Claude Code](https://claude.com/claude-code)? The repository comes set up
 | `pnpm test:db`              | Database tests (pgTAP)                                       |
 | `pnpm db:types`             | Regenerate `src/lib/database.types.ts` after a schema change |
 | `pnpm docs:dev`             | These docs, locally                                          |
+| `pnpm media`                | Re-record the app tour and screenshots (landing page, README, these docs); needs `ffmpeg` and, once, `pnpm exec playwright install ffmpeg` |
 
 ## Before you open a pull request
 

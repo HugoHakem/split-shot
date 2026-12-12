@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 /** Start a group on a fresh phone and land on the cup. */
 async function startGroup(page: Page, group: string, name: string) {
 	await page.goto('/');
-	await page.getByRole('link', { name: 'Start a group' }).click();
+	await page.getByRole('link', { name: 'Start a group' }).first().click();
 	await page.locator('input[name=group]').fill(group);
 	await page.locator('input[name=name]').fill(name);
 	await page.getByRole('button', { name: 'Create group' }).click();
@@ -89,7 +89,7 @@ test('a second person joins from the invite link', async ({ page, browser }) => 
 test('one person, two groups, switched from the group name', async ({ page }) => {
 	await startGroup(page, 'E2E First', 'Eve');
 	await page.getByRole('button', { name: /switch group/ }).click();
-	await page.getByRole('link', { name: 'Start a group' }).click();
+	await page.getByRole('link', { name: 'Start a group' }).first().click();
 	await page.locator('input[name=group]').fill('E2E Second');
 	await page.locator('input[name=name]').fill('Eve');
 	await page.getByRole('button', { name: 'Create group' }).click();
@@ -137,7 +137,7 @@ test('leave a group', async ({ page }) => {
 	await expect(page.getByText(/all square|You run the pot/)).toBeVisible();
 	await page.getByRole('button', { name: 'Leave', exact: true }).click();
 	await expect(page).toHaveURL(/\/$/);
-	await expect(page.getByRole('link', { name: 'Start a group' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Start a group' }).first()).toBeVisible();
 });
 
 test('the guide and a wrong address', async ({ page }) => {

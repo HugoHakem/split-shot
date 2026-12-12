@@ -20,6 +20,7 @@
 		"test": "vitest --run --passWithNoTests",
 		"test:watch": "vitest",
 		"test:e2e": "playwright test",
+		"media": "playwright test --config playwright.media.config.ts",
 		"db:start": "supabase start -x realtime,storage-api,imgproxy,edge-runtime,logflare,vector,supavisor",
 		"db:stop": "supabase stop",
 		"db:reset": "supabase db reset",

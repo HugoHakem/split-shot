@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
+	import TourVideo from '#lib/components/TourVideo.svelte';
 	import Wordmark from '#lib/components/Wordmark.svelte';
 	import { group } from '#lib/group.svelte.js';
 	import { auth } from '#lib/session.svelte.js';
@@ -69,9 +70,29 @@
 		<a href={resolve('/join')} class={ui.secondary}>I have an invite</a>
 		<p class="text-center text-sm text-muted">
 			Already in a group? <a href={resolve('/signin')} class={ui.link}>Sign in</a>
+			· <a href="#tour" class={ui.link}>See it in action</a>
 		</p>
 	</div>
 </main>
+
+<!-- Below the opening: the app in action, for people deciding whether to try it. -->
+<section
+	id="tour"
+	class="mx-auto flex max-w-md scroll-mt-6 flex-col items-center gap-6 px-6 pt-10 pb-[max(3rem,env(safe-area-inset-bottom))]"
+	aria-labelledby="tour-title"
+>
+	<div class="flex flex-col items-center gap-2 text-center">
+		<h2 id="tour-title" class="font-display text-[28px] leading-tight font-bold tracking-[-0.03em]">
+			See it in action
+		</h2>
+		<p class="max-w-[32ch] leading-relaxed text-muted">
+			A tap for each coffee, milk with latte art, bags split by what people drank, and a monthly
+			league.
+		</p>
+	</div>
+	<TourVideo class="w-[min(270px,72vw)]" />
+	<a href={resolve('/start')} class={[ui.primary, 'w-full']}>Start a group</a>
+</section>
 
 <style>
 	/* After the opening's impact (Wordmark.svelte), the words, then the buttons. */
