@@ -20,6 +20,12 @@ Open-source, mobile-first app for a lab's shared coffee: log shots, top up a pot
 - Internal links and `goto` must use `resolve()` from `$app/paths` with a route ID, e.g. `resolve('/(app)/cup')` (enforced by eslint).
 - Use the Svelte MCP server (`svelte-autofixer`, docs) for any Svelte code.
 
+## Claude Code setup (shared, in the repo)
+
+- `.mcp.json`: the Svelte MCP server, and `supabase-local`, the MCP server of the local stack (`pnpm db:start`; never a real project).
+- `.claude/skills/`: Supabase and Postgres guidance (MIT, from supabase/agent-skills: `LICENSE-supabase-agent-skills`; versions in `skills-lock.json`).
+- `.claude/settings.json`: plugins `frontend-design` and `emil` (motion and polish). Personal settings and permissions go in `.claude/settings.local.json` (ignored).
+
 ## Structure
 
 ```

@@ -27,6 +27,8 @@ pnpm dev             # http://localhost:5173
 
 Emails (sign-in codes) land in the local mailbox at http://127.0.0.1:54324.
 
+Using [Claude Code](https://claude.com/claude-code)? The repository comes set up for it: `CLAUDE.md` has the project rules, `.mcp.json` the Svelte docs server and your local database, and `.claude/` a few skills and plugins. Put anything personal in `.claude/settings.local.json`, which is not committed.
+
 ## Before you open a pull request
 
 ```sh
