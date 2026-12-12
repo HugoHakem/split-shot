@@ -32,9 +32,20 @@ export default defineConfig({
 					display: 'standalone',
 					start_url: '/',
 					scope: '/',
+					id: '/',
+					orientation: 'portrait',
+					categories: ['food', 'productivity'],
+					// PNGs for installers that need them (Android, iOS); the full-bleed
+					// icon keeps its cup inside the maskable safe zone.
 					icons: [
-						{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
-						{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' }
+						{ src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+						{ src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+						{ src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+						{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }
+					],
+					shortcuts: [
+						{ name: 'Log a coffee', url: '/cup' },
+						{ name: 'Top up the pot', url: '/pot' }
 					]
 				},
 				generateSW: {

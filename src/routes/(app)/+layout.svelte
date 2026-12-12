@@ -4,6 +4,7 @@
 	import GroupSwitcher from '#lib/components/GroupSwitcher.svelte';
 	import TabBar from '#lib/components/TabBar.svelte';
 	import { coffee } from '#lib/coffee.svelte.js';
+	import { connection } from '#lib/connection.svelte.js';
 	import { initials } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
 	import { auth } from '#lib/session.svelte.js';
@@ -47,6 +48,11 @@
 				</span>
 			</a>
 		</header>
+		{#if !connection.online}
+			<p role="status" class="mx-6 mt-3 squircle-box bg-surface2 px-4 py-2.5 text-sm text-muted">
+				You're offline. Logging and top-ups need a connection.
+			</p>
+		{/if}
 		<main class="flex flex-1 flex-col px-6 pb-3">
 			{@render children()}
 		</main>
