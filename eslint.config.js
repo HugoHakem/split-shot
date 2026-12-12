@@ -39,6 +39,11 @@ export default defineConfig(
 		}
 	},
 	{
+		// One-off Node scripts (scripts/): linted without type information.
+		files: ['scripts/**/*.js'],
+		extends: [ts.configs.disableTypeChecked]
+	},
+	{
 		// Override or add rule settings here, such as:
 		// 'svelte/button-has-type': 'error'
 		rules: {}
