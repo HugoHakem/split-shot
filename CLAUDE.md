@@ -37,7 +37,7 @@ src/
     components/          # Cup (pour, milk, rosetta), PourStream, MilkStream, Logo, Segmented, TabBar, Screen, Rating
   routes/
     +page.svelte         # landing (prerendered)
-    docs/                # how it works + link to the repo (prerendered)
+    guide/               # how it works, for members; links to the developer docs (prerendered)
     (app)/               # members only (redirects otherwise): header + tab bar
       cup/ shelf/ shelf/new/ pot/ league/ me/   # pot/Treasurer.svelte: treasurer-only tools
     start/               # create a group

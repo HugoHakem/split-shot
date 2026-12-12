@@ -27,10 +27,10 @@
 			</span>
 		</span>
 		<a
-			href={resolve('/docs')}
+			href={resolve('/guide')}
 			class="-mr-3 flex min-h-11 press items-center px-3 text-[15px] font-medium text-muted no-underline"
 		>
-			Docs
+			Guide
 		</a>
 	</header>
 
@@ -42,7 +42,7 @@
 		</h1>
 		<p class="leading-relaxed text-muted">
 			Tap the cup for every shot. Top up the pot now and then. When a bag runs out, everyone pays
-			for exactly what they drank.
+			for what they drank.
 		</p>
 	</div>
 
