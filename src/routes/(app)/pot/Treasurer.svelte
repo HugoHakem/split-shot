@@ -1,4 +1,12 @@
 <script lang="ts">
+	/**
+	 * Running the pot. Top-ups to confirm show as soon as there are some (it's the
+	 * job to do); the rest (recent payments, balances, how people pay, handing
+	 * over) folds away under "Manage the pot". The group's owner, when someone
+	 * else runs the pot, only sees the hand-over.
+	 */
+	import { slide } from 'svelte/transition';
+	import Segmented from '#lib/components/Segmented.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import { coffee } from '#lib/coffee.svelte.js';
 	import { errorMessage, formatMoney, parseMoney, paypalHandleFrom } from '#lib/format.js';
@@ -15,6 +23,27 @@
 
 	let error = $state<string | null>(null);
 	let busy = $state(false);
+
+	// ── Manage the pot: folded away until asked for ──
+	type Tab = 'payments' | 'balances' | 'settings';
+	const TABS = [
+		{ value: 'payments', label: 'Payments' },
+		{ value: 'balances', label: 'Balances' },
+		{ value: 'settings', label: 'Settings' }
+	] as const;
+	let managing = $state(false);
+	let tab = $state<Tab>('payments');
+	const needsSetup = $derived(
+		group.isTreasurer && !group.group?.paypal_handle && !group.group?.pot_instructions
+	);
+	const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+	/** Folding and unfolding, quick and quiet. */
+	const fold = () => ({ duration: still() ? 0 : 220 });
+
+	function openSettings() {
+		managing = true;
+		tab = 'settings';
+	}
 
 	async function act(action: () => PromiseLike<{ error: { message: string } | null }>) {
 		busy = true;
@@ -120,279 +149,344 @@
 	}
 </script>
 
-<div class="flex flex-col gap-7 border-t border-line pt-7">
-	<p class="text-sm text-muted">
-		{group.isTreasurer ? 'You run the pot.' : 'You own the group.'} Only you see what's below.
-	</p>
-
+<div class="flex flex-col gap-6 border-t border-line pt-6">
 	{#if error}<p class={ui.error} role="alert">{error}</p>{/if}
 
-	{#if group.isTreasurer && !group.group?.paypal_handle && !group.group?.pot_instructions}
-		<p class="squircle-box bg-surface2 px-4 py-3 text-sm leading-relaxed">
-			<span class="font-semibold">Set up how people pay you</span>, at the bottom of this page, so
-			they know where to send their top-ups.
-		</p>
+	{#if needsSetup}
+		<div class="flex items-center gap-3 squircle-box bg-surface2 px-4 py-3">
+			<p class="flex-1 text-sm leading-relaxed">
+				<span class="font-semibold">Say how people pay you</span>, so they know where to send
+				top-ups.
+			</p>
+			<button type="button" class={[ui.link, 'shrink-0 text-sm']} onclick={openSettings}>
+				Set up
+			</button>
+		</div>
 	{/if}
 
-	{#if group.isTreasurer}
-		<!-- Top-ups to confirm -->
-		<section class="flex flex-col gap-2" aria-labelledby="confirm">
+	{#if group.isTreasurer && pot.pending.length > 0}
+		<!-- Top-ups to confirm: the job to do, always in view -->
+		<section class="flex flex-col gap-2" aria-labelledby="confirm" transition:slide={fold()}>
 			<h2 id="confirm" class={ui.label}>To confirm · {pot.pending.length}</h2>
-			{#if pot.pending.length === 0}
-				<p class="text-sm text-muted">Nothing waiting. New top-ups show up here.</p>
-			{:else}
-				<p class="text-sm text-muted">Confirm once the money has arrived.</p>
-				<ul class="flex flex-col">
-					{#each pot.pending as entry (entry.id)}
-						<li class="flex min-h-16 items-center gap-3 border-b border-line last:border-0">
-							<span class="min-w-0 flex-1">
-								<span class="block truncate font-semibold">{nameOf(entry.paid_by)}</span>
-								<span class="text-sm text-muted">
-									{money(entry.amount_cents)} · {entry.method === 'paypal' ? 'PayPal' : 'other'} · {when.format(
-										new Date(entry.created_at)
-									)}
-								</span>
-							</span>
-							<button
-								type="button"
-								class="min-h-11 pill border border-line px-3 text-sm font-semibold text-muted"
-								disabled={busy}
-								onclick={() => decide(entry.id, false)}
-							>
-								Not received
-							</button>
-							<button
-								type="button"
-								class="min-h-11 pill bg-accent px-4 text-sm font-semibold text-on-accent"
-								disabled={busy}
-								onclick={() => decide(entry.id, true)}
-							>
-								Confirm
-							</button>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-		</section>
-
-		<!-- Recent payments, reversible -->
-		{#if pot.settled.length > 0}
-			<section class="flex flex-col gap-2" aria-labelledby="recent">
-				<h2 id="recent" class={ui.label}>Recent payments</h2>
-				<ul class="flex flex-col">
-					{#each settled as entry (entry.id)}
-						<li class="flex flex-col border-b border-line py-2 last:border-0">
-							<div class="flex min-h-11 items-center gap-3">
-								<span class="min-w-0 flex-1">
-									<span class="block truncate font-medium">{describe(entry)}</span>
-									<span class="text-sm text-muted">
-										{money(entry.amount_cents)} · {when.format(new Date(entry.created_at))}
-									</span>
-								</span>
-								{#if reversing !== entry.id}
-									<button
-										type="button"
-										class={[ui.link, 'text-sm text-muted']}
-										onclick={() => startReverse(entry.id)}
-									>
-										Reverse
-									</button>
-								{/if}
-							</div>
-							{#if reversing === entry.id}
-								<div class="mt-1 mb-2 flex flex-col gap-3 squircle-box bg-surface2 p-4">
-									<p class="text-sm leading-relaxed">
-										Recorded by mistake? Reversing cancels it: balances and the pot's cash go back
-										to how they were without it. It stays in the activity as reversed.
-									</p>
-									<label class="flex flex-col gap-1">
-										<span class="text-sm text-muted">Why (optional)</span>
-										<input
-											class={ui.input}
-											name="reverse-note"
-											maxlength="200"
-											placeholder="Wrong amount"
-											bind:value={reverseNote}
-										/>
-									</label>
-									<div class="flex gap-2">
-										<button type="button" class={ui.secondary} onclick={() => (reversing = null)}>
-											Keep it
-										</button>
-										<button
-											type="button"
-											class={ui.primary}
-											disabled={busy}
-											onclick={() => reverse(entry.id)}
-										>
-											Reverse it
-										</button>
-									</div>
-								</div>
-							{/if}
-						</li>
-					{/each}
-				</ul>
-				{#if pot.settled.length > 5}
-					<button
-						type="button"
-						class={[ui.link, 'self-start text-sm']}
-						onclick={() => (showAllSettled = !showAllSettled)}
-					>
-						{showAllSettled ? 'Show fewer' : `Show all ${pot.settled.length}`}
-					</button>
-				{/if}
-			</section>
-		{/if}
-
-		<!-- Balances -->
-		<section class="flex flex-col gap-2" aria-labelledby="balances">
-			<h2 id="balances" class={ui.label}>Balances</h2>
+			<p class="text-sm text-muted">Confirm once the money has arrived.</p>
 			<ul class="flex flex-col">
-				{#each [...pot.members, ...pot.leavers] as member (member.participant_id)}
-					<li class="flex flex-col border-b border-line py-2 last:border-0">
-						<div class="flex min-h-11 items-center gap-3">
-							<span class="min-w-0 flex-1 truncate font-medium">
-								{member.display_name}
-								{#if !member.active}<span class="text-sm text-muted">(left)</span>{/if}
+				{#each pot.pending as entry (entry.id)}
+					<li
+						class="flex min-h-16 items-center gap-3 border-b border-line last:border-0"
+						transition:slide={fold()}
+					>
+						<span class="min-w-0 flex-1">
+							<span class="block truncate font-semibold">{nameOf(entry.paid_by)}</span>
+							<span class="text-sm text-muted">
+								{money(entry.amount_cents)} · {entry.method === 'paypal' ? 'PayPal' : 'other'} · {when.format(
+									new Date(entry.created_at)
+								)}
 							</span>
-							<span
-								class={[
-									'font-semibold tabular-nums',
-									member.credit_cents < 0 ? 'text-warn' : 'text-text'
-								]}
-							>
-								{member.credit_cents < 0
-									? `−${money(-member.credit_cents)}`
-									: money(member.credit_cents)}
-							</span>
-							{#if member.credit_cents > 0 && paying !== member.participant_id}
-								<button
-									type="button"
-									class={[ui.link, 'text-sm']}
-									onclick={() => startPayBack(member.participant_id, member.credit_cents)}
-								>
-									Pay back
-								</button>
-							{/if}
-						</div>
-						{#if paying === member.participant_id}
-							<form class="flex items-center gap-2 pb-2" onsubmit={payBack}>
-								<label class="flex-1">
-									<span class="sr-only">Amount paid back to {member.display_name}</span>
-									<input
-										class={ui.input}
-										name="payback"
-										inputmode="decimal"
-										bind:value={payAmount}
-									/>
-								</label>
-								<button
-									type="button"
-									class="min-h-13 squircle border border-line px-3 text-sm font-semibold"
-									onclick={() => (paying = null)}
-								>
-									Cancel
-								</button>
-								<button
-									type="submit"
-									class="min-h-13 squircle bg-accent px-4 text-sm font-semibold text-on-accent"
-									disabled={busy}
-								>
-									Paid
-								</button>
-							</form>
-						{/if}
+						</span>
+						<button
+							type="button"
+							class="min-h-11 pill border border-line px-3 text-sm font-semibold text-muted"
+							disabled={busy}
+							onclick={() => decide(entry.id, false)}
+						>
+							Not received
+						</button>
+						<button
+							type="button"
+							class="min-h-11 pill bg-accent px-4 text-sm font-semibold text-on-accent"
+							disabled={busy}
+							onclick={() => decide(entry.id, true)}
+						>
+							Confirm
+						</button>
 					</li>
 				{/each}
 			</ul>
-			<p class="text-sm text-muted">
-				Negative means they owe the pot. "Pay back" records money you gave someone from the pot.
-			</p>
 		</section>
+	{/if}
 
-		<!-- Payment method -->
-		<form class="flex flex-col gap-3" aria-labelledby="method" onsubmit={saveSettings}>
-			<h2 id="method" class={ui.label}>How people pay you</h2>
-			<div role="radiogroup" aria-label="Payment method" class="grid grid-cols-2 gap-2">
-				{#each [{ value: 'paypal', label: 'PayPal' }, { value: 'other', label: 'Other' }] as option (option.value)}
-					<label
-						class={[
-							'flex min-h-12 items-center justify-center gap-2 pill border text-sm font-semibold',
-							method === option.value ? 'border-accent bg-accent text-on-accent' : 'border-line'
-						]}
-					>
-						<input
-							type="radio"
-							class="sr-only"
-							name="method"
-							value={option.value}
-							bind:group={method}
-						/>
-						{option.label}
-					</label>
-				{/each}
-			</div>
-			{#if method === 'paypal'}
-				<label class="flex flex-col gap-2">
-					<span class="text-sm text-muted">Your PayPal.me username or link</span>
-					<input
-						class={ui.input}
-						name="paypal"
-						bind:value={handle}
-						required
-						placeholder="paypal.me/yourname"
-						autocapitalize="off"
-						spellcheck="false"
-					/>
-				</label>
-			{/if}
-			<label class="flex flex-col gap-2">
-				<span class="text-sm text-muted">
-					{method === 'paypal' ? 'Note for people (optional)' : 'How to pay you'}
+	<!-- Manage the pot: folded away until asked for -->
+	<div class="flex flex-col">
+		<button
+			type="button"
+			class="flex min-h-14 w-full press items-center gap-3 text-left"
+			aria-expanded={managing}
+			aria-controls="manage"
+			onclick={() => (managing = !managing)}
+		>
+			<span class="min-w-0 flex-1">
+				<span class="block font-semibold">
+					{group.isTreasurer ? 'Manage the pot' : 'Hand over the pot'}
 				</span>
-				<textarea
-					class={[ui.input, 'min-h-24 py-3']}
-					name="instructions"
-					bind:value={instructions}
-					maxlength="280"
-					required={method === 'other'}
-					placeholder={method === 'paypal'
-						? 'e.g. Choose "friends and family"'
-						: 'e.g. Cash in the tin by the machine, or bank transfer to …'}></textarea>
-			</label>
-			<button type="submit" class={ui.secondary} disabled={busy}>{saved ? 'Saved' : 'Save'}</button>
-		</form>
-	{/if}
+				<span class="block text-sm text-muted">
+					{group.isTreasurer
+						? `${pot.pending.length === 0 ? 'Nothing to confirm' : 'Payments'}, balances, how people pay you`
+						: 'You own the group: you can give the pot to someone else'}
+				</span>
+			</span>
+			<svg
+				width="18"
+				height="18"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2.2"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+				class={['shrink-0 text-muted transition-transform duration-200', managing && 'rotate-180']}
+				aria-hidden="true"
+			>
+				<path d="m6 9 6 6 6-6" />
+			</svg>
+		</button>
 
-	<!-- Hand over -->
-	{#if others.length > 0}
-		<form class="flex flex-col gap-3" aria-labelledby="handover" onsubmit={handOver}>
-			<h2 id="handover" class={ui.label}>Hand over the pot</h2>
-			<p class="text-sm leading-relaxed text-muted">
-				The new treasurer confirms top-ups and buys beans from now on, and sets up how people pay
-				them (the current payment details are removed). Give them the pot's money ({pot.status
-					? money(pot.status.cash_cents)
-					: '…'}) too.
-			</p>
-			<div class="flex gap-2">
-				<label class="flex-1">
-					<span class="sr-only">New treasurer</span>
-					<Select name="successor" bind:value={successor} required>
-						<option value="" disabled>Choose someone</option>
-						{#each others as member (member.id)}
-							<option value={member.id}>{member.display_name}</option>
-						{/each}
-					</Select>
-				</label>
-				<button
-					type="submit"
-					class="min-h-13 squircle border border-line px-4 font-semibold"
-					disabled={busy || !successor}
-				>
-					Hand over
-				</button>
+		{#if managing}
+			<div id="manage" class="flex flex-col gap-6 pt-3" transition:slide={fold()}>
+				{#if group.isTreasurer}
+					<Segmented label="Manage" options={TABS} value={tab} onchange={(v) => (tab = v as Tab)} />
+				{/if}
+
+				<!-- Recent payments, reversible -->
+				{#if group.isTreasurer && tab === 'payments'}
+					<section class="flex flex-col gap-2" aria-labelledby="recent">
+						<h2 id="recent" class={ui.label}>Recent payments</h2>
+						{#if pot.settled.length === 0}
+							<p class="text-sm text-muted">
+								Confirmed top-ups and pay-backs show here, to reverse one recorded by mistake.
+							</p>
+						{/if}
+						<ul class="flex flex-col">
+							{#each settled as entry (entry.id)}
+								<li class="flex flex-col border-b border-line py-2 last:border-0">
+									<div class="flex min-h-11 items-center gap-3">
+										<span class="min-w-0 flex-1">
+											<span class="block truncate font-medium">{describe(entry)}</span>
+											<span class="text-sm text-muted">
+												{money(entry.amount_cents)} · {when.format(new Date(entry.created_at))}
+											</span>
+										</span>
+										{#if reversing !== entry.id}
+											<button
+												type="button"
+												class={[ui.link, 'text-sm text-muted']}
+												onclick={() => startReverse(entry.id)}
+											>
+												Reverse
+											</button>
+										{/if}
+									</div>
+									{#if reversing === entry.id}
+										<div class="mt-1 mb-2 flex flex-col gap-3 squircle-box bg-surface2 p-4">
+											<p class="text-sm leading-relaxed">
+												Recorded by mistake? Reversing cancels it: balances and the pot's cash go
+												back to how they were without it. It stays in the activity as reversed.
+											</p>
+											<label class="flex flex-col gap-1">
+												<span class="text-sm text-muted">Why (optional)</span>
+												<input
+													class={ui.input}
+													name="reverse-note"
+													maxlength="200"
+													placeholder="Wrong amount"
+													bind:value={reverseNote}
+												/>
+											</label>
+											<div class="flex gap-2">
+												<button
+													type="button"
+													class={ui.secondary}
+													onclick={() => (reversing = null)}
+												>
+													Keep it
+												</button>
+												<button
+													type="button"
+													class={ui.primary}
+													disabled={busy}
+													onclick={() => reverse(entry.id)}
+												>
+													Reverse it
+												</button>
+											</div>
+										</div>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+						{#if pot.settled.length > 5}
+							<button
+								type="button"
+								class={[ui.link, 'self-start text-sm']}
+								onclick={() => (showAllSettled = !showAllSettled)}
+							>
+								{showAllSettled ? 'Show fewer' : `Show all ${pot.settled.length}`}
+							</button>
+						{/if}
+					</section>
+				{/if}
+
+				{#if group.isTreasurer && tab === 'balances'}
+					<!-- Balances -->
+					<section class="flex flex-col gap-2" aria-labelledby="balances">
+						<h2 id="balances" class={ui.label}>Balances</h2>
+						<ul class="flex flex-col">
+							{#each [...pot.members, ...pot.leavers] as member (member.participant_id)}
+								<li class="flex flex-col border-b border-line py-2 last:border-0">
+									<div class="flex min-h-11 items-center gap-3">
+										<span class="min-w-0 flex-1 truncate font-medium">
+											{member.display_name}
+											{#if !member.active}<span class="text-sm text-muted">(left)</span>{/if}
+										</span>
+										<span
+											class={[
+												'font-semibold tabular-nums',
+												member.credit_cents < 0 ? 'text-warn' : 'text-text'
+											]}
+										>
+											{member.credit_cents < 0
+												? `−${money(-member.credit_cents)}`
+												: money(member.credit_cents)}
+										</span>
+										{#if member.credit_cents > 0 && paying !== member.participant_id}
+											<button
+												type="button"
+												class={[ui.link, 'text-sm']}
+												onclick={() => startPayBack(member.participant_id, member.credit_cents)}
+											>
+												Pay back
+											</button>
+										{/if}
+									</div>
+									{#if paying === member.participant_id}
+										<form class="flex items-center gap-2 pb-2" onsubmit={payBack}>
+											<label class="flex-1">
+												<span class="sr-only">Amount paid back to {member.display_name}</span>
+												<input
+													class={ui.input}
+													name="payback"
+													inputmode="decimal"
+													bind:value={payAmount}
+												/>
+											</label>
+											<button
+												type="button"
+												class="min-h-13 squircle border border-line px-3 text-sm font-semibold"
+												onclick={() => (paying = null)}
+											>
+												Cancel
+											</button>
+											<button
+												type="submit"
+												class="min-h-13 squircle bg-accent px-4 text-sm font-semibold text-on-accent"
+												disabled={busy}
+											>
+												Paid
+											</button>
+										</form>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+						<p class="text-sm text-muted">
+							Negative means they owe the pot. "Pay back" records money you gave someone from the
+							pot.
+						</p>
+					</section>
+				{/if}
+
+				{#if group.isTreasurer && tab === 'settings'}
+					<!-- Payment method -->
+					<form class="flex flex-col gap-3" aria-labelledby="method" onsubmit={saveSettings}>
+						<h2 id="method" class={ui.label}>How people pay you</h2>
+						<div role="radiogroup" aria-label="Payment method" class="grid grid-cols-2 gap-2">
+							{#each [{ value: 'paypal', label: 'PayPal' }, { value: 'other', label: 'Other' }] as option (option.value)}
+								<label
+									class={[
+										'flex min-h-12 items-center justify-center gap-2 pill border text-sm font-semibold',
+										method === option.value
+											? 'border-accent bg-accent text-on-accent'
+											: 'border-line'
+									]}
+								>
+									<input
+										type="radio"
+										class="sr-only"
+										name="method"
+										value={option.value}
+										bind:group={method}
+									/>
+									{option.label}
+								</label>
+							{/each}
+						</div>
+						{#if method === 'paypal'}
+							<label class="flex flex-col gap-2">
+								<span class="text-sm text-muted">Your PayPal.me username or link</span>
+								<input
+									class={ui.input}
+									name="paypal"
+									bind:value={handle}
+									required
+									placeholder="paypal.me/yourname"
+									autocapitalize="off"
+									spellcheck="false"
+								/>
+							</label>
+						{/if}
+						<label class="flex flex-col gap-2">
+							<span class="text-sm text-muted">
+								{method === 'paypal' ? 'Note for people (optional)' : 'How to pay you'}
+							</span>
+							<textarea
+								class={[ui.input, 'min-h-24 py-3']}
+								name="instructions"
+								bind:value={instructions}
+								maxlength="280"
+								required={method === 'other'}
+								placeholder={method === 'paypal'
+									? 'e.g. Choose "friends and family"'
+									: 'e.g. Cash in the tin by the machine, or bank transfer to …'}></textarea>
+						</label>
+						<button type="submit" class={ui.secondary} disabled={busy}>
+							{saved ? 'Saved' : 'Save'}
+						</button>
+					</form>
+				{/if}
+
+				{#if !group.isTreasurer || tab === 'settings'}
+					<!-- Hand over -->
+					{#if others.length > 0}
+						<form class="flex flex-col gap-3" aria-labelledby="handover" onsubmit={handOver}>
+							<h2 id="handover" class={ui.label}>Hand over the pot</h2>
+							<p class="text-sm leading-relaxed text-muted">
+								The new treasurer confirms top-ups and buys beans from now on, and sets up how
+								people pay them (the current payment details are removed). Give them the pot's money
+								({pot.status ? money(pot.status.cash_cents) : '…'}) too.
+							</p>
+							<div class="flex gap-2">
+								<label class="flex-1">
+									<span class="sr-only">New treasurer</span>
+									<Select name="successor" bind:value={successor} required>
+										<option value="" disabled>Choose someone</option>
+										{#each others as member (member.id)}
+											<option value={member.id}>{member.display_name}</option>
+										{/each}
+									</Select>
+								</label>
+								<button
+									type="submit"
+									class="min-h-13 squircle border border-line px-4 font-semibold"
+									disabled={busy || !successor}
+								>
+									Hand over
+								</button>
+							</div>
+						</form>
+					{/if}
+				{/if}
 			</div>
-		</form>
-	{/if}
+		{/if}
+	</div>
+
+	<p class="-mt-3 text-xs text-muted">Only you see this section.</p>
 </div>

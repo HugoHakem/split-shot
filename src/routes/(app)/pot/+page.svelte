@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
+	import { slide } from 'svelte/transition';
 	import Treasurer from './Treasurer.svelte';
 	import Segmented from '#lib/components/Segmented.svelte';
 	import { coffee } from '#lib/coffee.svelte.js';
@@ -24,7 +25,6 @@
 	let custom = $state('');
 	let busy = $state(false);
 	let error = $state<string | null>(null);
-	let notice = $state<string | null>(null);
 
 	const chosen = $derived(custom ? parseMoney(custom) : amount);
 	const amountOptions = $derived(AMOUNTS.map((a) => ({ value: a, label: money(a) })));
@@ -42,7 +42,6 @@
 		const { error: rpcError } = await supabase.rpc('request_top_up', { p_amount_cents: cents });
 		if (rpcError) throw new Error(rpcError.message);
 		await refresh();
-		notice = `Recorded ${money(cents)}. ${treasurerName} will confirm it once it arrives.`;
 	}
 
 	async function topUp() {
@@ -52,7 +51,6 @@
 		}
 		busy = true;
 		error = null;
-		notice = null;
 		try {
 			if (paypalHandle) {
 				// Open PayPal first (still inside the tap, so it isn't blocked), then record it as pending.
@@ -75,6 +73,8 @@
 	}
 
 	const when = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
+	const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+	const fold = () => ({ duration: still() ? 0 : 220 });
 </script>
 
 <svelte:head><title>Pot · Split Shot</title></svelte:head>
@@ -83,7 +83,7 @@
 	<header class="flex flex-col gap-1">
 		<h1 class="font-display text-[34px] leading-none font-bold tracking-[-0.03em]">Pot</h1>
 		<p class="text-sm text-muted">
-			Kept by <span class="font-medium text-text">{treasurerName}</span>
+			Kept by <span class="font-medium text-text">{group.isTreasurer ? 'you' : treasurerName}</span>
 			{#if pot.status}· holds {money(pot.status.cash_cents)}{/if}
 		</p>
 	</header>
@@ -151,9 +151,6 @@
 		{/if}
 
 		{#if error}<p class={ui.error} role="alert">{error}</p>{/if}
-		{#if notice}<p class="squircle-box bg-surface2 px-4 py-3 text-sm" role="status">
-				{notice}
-			</p>{/if}
 
 		<button type="button" class={ui.primary} disabled={busy || !chosen} onclick={topUp}>
 			{#if paypalHandle}
@@ -162,17 +159,20 @@
 				I paid {chosen ? money(chosen) : ''}
 			{/if}
 		</button>
-	</section>
 
-	{#if pot.myPending.length > 0}
-		<section class="flex flex-col gap-2" aria-labelledby="mine">
-			<h2 id="mine" class={ui.label}>Waiting for {treasurerName}</h2>
-			<ul class="flex flex-col">
+		<!-- Your top-ups waiting to be confirmed: each slides in under the button as you record it. -->
+		{#if pot.myPending.length > 0}
+			<ul class="flex flex-col" aria-label="Your top-ups waiting" transition:slide={fold()}>
 				{#each pot.myPending as entry (entry.id)}
-					<li class="flex min-h-14 items-center gap-3 border-b border-line last:border-0">
-						<span class="flex-1">
-							<span class="font-semibold">{money(entry.amount_cents)}</span>
-							<span class="text-sm text-muted">· {when.format(new Date(entry.created_at))}</span>
+					<li
+						class="flex min-h-14 items-center gap-3 border-b border-line last:border-0"
+						transition:slide={fold()}
+					>
+						<span class="min-w-0 flex-1 text-sm text-muted">
+							<span class="text-base font-semibold text-text">{money(entry.amount_cents)}</span>
+							· {when.format(new Date(entry.created_at))} · waiting for {group.isTreasurer
+								? 'you to confirm it'
+								: treasurerName}
 						</span>
 						<button
 							type="button"
@@ -184,8 +184,8 @@
 					</li>
 				{/each}
 			</ul>
-		</section>
-	{/if}
+		{/if}
+	</section>
 
 	{#if group.isTreasurer || group.isOwner}
 		<Treasurer />

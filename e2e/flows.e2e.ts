@@ -109,7 +109,7 @@ test('top up the pot, and the person running it confirms', async ({ page }) => {
 	// Whoever starts a group runs its pot, so Gil confirms their own top-up.
 	await expect(page.getByRole('heading', { name: 'To confirm · 1' })).toBeVisible();
 	await page.getByRole('button', { name: 'Confirm', exact: true }).click();
-	await expect(page.getByRole('heading', { name: 'To confirm · 0' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: /To confirm/ })).toBeHidden();
 	await expect(page.getByText('Your credit')).toBeVisible();
 });
 
