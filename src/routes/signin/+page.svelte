@@ -52,7 +52,8 @@
 <Screen title="Sign in" back={resolve('/')}>
 	{#if !sent}
 		<p class="mt-4 leading-relaxed text-muted">
-			For people who added their email in the app. We'll send you a 6-digit code.
+			Enter the email you added in the app and we'll send you a 6-digit code. No email? Open your
+			group's invite link again and pick your name.
 		</p>
 		<form class="mt-8 flex flex-1 flex-col gap-5" onsubmit={send}>
 			<label class="flex flex-col gap-2">

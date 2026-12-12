@@ -49,9 +49,8 @@
 	<div class="mt-auto flex flex-col gap-2.5 pt-8">
 		<a href={resolve('/start')} class={ui.primary}>Start a group</a>
 		<a href={resolve('/join')} class={ui.secondary}>I have an invite</a>
-		<p class="text-center text-[13px] leading-snug text-muted">
-			New phone? Open your group's invite link again and pick your name, or
-			<a href={resolve('/signin')} class={ui.link}>sign in with email</a>.
+		<p class="text-center text-sm text-muted">
+			Already in a group? <a href={resolve('/signin')} class={ui.link}>Sign in</a>
 		</p>
 	</div>
 </main>
