@@ -9,6 +9,14 @@
 
 Split Shot is a small, open-source web app you install on your phone's home screen. Each group (a lab, an office, a flat, a club) runs its own pot, looked after by one person. It began as one research lab's coffee counter.
 
+## Run your own
+
+Create a free [Supabase](https://supabase.com) project and apply the database setup, then deploy the app:
+
+[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/HugoHakem/split-shot)
+
+The [step-by-step guide](https://hugohakem.github.io/split-shot/self-hosting/) takes about 15 minutes. Any static host works too.
+
 > **Status:** v2 rewrite on the `v2` branch, getting ready for a first release. See [notes/PLAN.md](notes/PLAN.md). The previous Astro version is tagged `v1-astro`.
 
 ## Features
@@ -26,7 +34,7 @@ Split Shot is a small, open-source web app you install on your phone's home scre
 The developer docs live at **[hugohakem.github.io/split-shot](https://hugohakem.github.io/split-shot/)** (source in [`docs/`](docs/src/content/docs/)):
 
 - **Using it**: the in-app [Guide](src/routes/guide/+page.svelte) (`/guide`).
-- **Running your own**: [Run your own](https://hugohakem.github.io/split-shot/self-hosting/), with a one-click Netlify deploy; then [Configuration](https://hugohakem.github.io/split-shot/configuration/) and [Upgrading](https://hugohakem.github.io/split-shot/upgrading/).
+- **Running your own**: [Run your own](https://hugohakem.github.io/split-shot/self-hosting/), with the one-click Netlify deploy; then [Configuration](https://hugohakem.github.io/split-shot/configuration/) and [Upgrading](https://hugohakem.github.io/split-shot/upgrading/).
 - **How it's built**: [How it's built](https://hugohakem.github.io/split-shot/architecture/).
 - **Contributing**: [Contributing](https://hugohakem.github.io/split-shot/contributing/).
 

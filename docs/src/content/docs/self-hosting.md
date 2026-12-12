@@ -31,20 +31,22 @@ For real use, set up your own email provider under **Emails → SMTP settings**:
 
 [![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/HugoHakem/split-shot)
 
-Netlify copies the repository to your GitHub account, builds it with the settings in [`netlify.toml`](https://github.com/HugoHakem/split-shot/blob/main/netlify.toml), and asks for two values from **Project Settings → API** in Supabase:
+Netlify copies the repository to your GitHub account, builds it with the settings in [`netlify.toml`](https://github.com/HugoHakem/split-shot/blob/main/netlify.toml), and asks for these values. The first two come from **Project Settings → API** in Supabase:
 
 | Variable                          | Value                                                  |
 | --------------------------------- | ------------------------------------------------------ |
 | `PUBLIC_SUPABASE_URL`             | The project URL, e.g. `https://abcdefghijkl.supabase.co` |
 | `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The publishable (anon) key                             |
+| `PUBLIC_PRIVACY_CONTACT` (optional) | Your name and email, for the privacy page (step 5)    |
+| `PUBLIC_DATA_REGION` (optional) | Your Supabase project's region, e.g. `the EU (Frankfurt)` |
 
-Both are public by design: they are built into the website, and row-level security in the database decides what each person can see and do. **Never** use the `service_role` or a secret key here.
+All are public by design: they are built into the website, and row-level security in the database decides what each person can see and do. **Never** use the `service_role` or a secret key here.
 
 ### On any other static host
 
 ```sh
 pnpm install
-PUBLIC_SUPABASE_URL=… PUBLIC_SUPABASE_PUBLISHABLE_KEY=… pnpm build
+PUBLIC_SUPABASE_URL=… PUBLIC_SUPABASE_PUBLISHABLE_KEY=… pnpm build   # plus the optional privacy settings
 ```
 
 Then publish the `build/` folder. Two things matter:
