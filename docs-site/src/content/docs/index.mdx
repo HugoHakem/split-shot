@@ -3,11 +3,12 @@ title: Split Shot
 description: Shared coffee, fairly split. An open-source app for a group's shared coffee, and how to run your own.
 template: splash
 hero:
+  # The wordmark is the title (light and dark versions; public/ files, so the
+  # paths include the site's base).
+  title: |
+    <img class="wordmark dark:sl-hidden" src="/split-shot/wordmark-light.svg" alt="Split Shot" />
+    <img class="wordmark light:sl-hidden" src="/split-shot/wordmark-dark.svg" alt="Split Shot" />
   tagline: Shared coffee, fairly split. Tap the cup for every shot, top up a shared pot, and split each bag by what everyone drank.
-  image:
-    light: ../../assets/wordmark-light.svg
-    dark: ../../assets/wordmark-dark.svg
-    alt: Split Shot
   actions:
     - text: Run your own
       link: self-hosting/

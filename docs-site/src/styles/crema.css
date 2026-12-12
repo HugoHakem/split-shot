@@ -50,13 +50,32 @@ h1#_top,
 	width: auto;
 }
 
-/* The splash page's wordmark. */
-.hero img {
-	max-width: min(22rem, 80vw);
+/* The home page's title is the wordmark. */
+.hero h1 .wordmark {
+	width: min(24rem, 80vw);
+	height: auto;
+	vertical-align: bottom;
 }
 
 /* Cards: one accent for all, rather than Starlight's rotating colours. */
 .card-grid > .card:nth-child(n) {
 	--sl-card-border: var(--sl-color-accent);
 	--sl-card-bg: var(--sl-color-accent-low);
+}
+
+/* The home hero has no side image: centre it on every screen. */
+.hero {
+	grid-template-columns: 1fr;
+	justify-items: center;
+	text-align: center;
+}
+.hero .stack,
+.hero .copy {
+	align-items: center;
+}
+.hero .tagline {
+	max-width: 36rem;
+}
+.hero .actions {
+	justify-content: center;
 }
