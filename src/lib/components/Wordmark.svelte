@@ -11,12 +11,12 @@
 	 *   0.45 s it turns to the side in one movement (0.6 s): each piece of the
 	 *          machine morphs from the front drawing through the turning one to
 	 *          the side one without stopping there; the gauge, needle and slit
-	 *          ride along, and the shadow on the side face spreads as it fades
+	 *          ride along; the side face lightens while the front face darkens
 	 *   0.9 s  the cup slides in under the brew head
 	 *   1.15 s two streams pour
 	 *   1.6 s  impact: the espresso rises and a few drops jump out; the machine's
-	 *          body and top bend into P-H and L; S and T slide in from the sides,
-	 *          tilted a little, and settle
+	 *          body and top bend into P-H and L; S and T swing in together from
+	 *          the sides, well tilted, and settle upright
 	 * The drawings are in design/opening/, turned into shapes and movements by
 	 * scripts/wordmark-intro.js (#lib/wordmark-intro.ts). Timing is CSS, except
 	 * the morphs, which are SVG's own animation (the only way to change a shape
@@ -162,11 +162,14 @@
 						/>
 					</path>
 				{/each}
+				<!-- The I and spout bar fade in as the turn ends, where the
+				     portafilter has become the spouts. -->
+				<path class="ink head-in" fill-rule="evenodd" d={MACHINE} />
 			</g>
 			<!-- Details drawn as in the turning pose, carried onto the other two. -->
 			{#each TURN_DETAILS as detail (detail.name)}
 				<path
-					class="detail {detail.paint} {detail.name}"
+					class={['detail', detail.paint, detail.name, detail.fade && `fade-${detail.fade}`]}
 					d={detail.d}
 					style:--front={detail.front}
 					style:--side={detail.side}
@@ -239,11 +242,19 @@
 			transform-origin: 0 0;
 			animation: ride 600ms linear 450ms both;
 		}
-		/* The shadow on the side face spreads and fades as it comes round. */
-		.intro .detail.shade {
+		/* As it turns, the side face's shadow lifts and the front face's deepens. */
+		.intro .detail.fade-out {
 			animation:
 				ride 600ms linear 450ms both,
-				fade-late 600ms linear 450ms both;
+				lift 600ms linear 450ms both;
+		}
+		.intro .detail.fade-in {
+			animation:
+				ride 600ms linear 450ms both,
+				deepen 600ms var(--ease-in-out) 450ms both;
+		}
+		.intro .head-in {
+			animation: show 180ms var(--ease-out) 870ms both;
 		}
 		/* The slit stays under the group head until the impact. */
 		.intro .detail.slit {
@@ -278,21 +289,20 @@
 			animation: splash 520ms var(--ease-out) both;
 		}
 
-		/* S and T slide in from the sides, tilted a little, and settle on their base. */
+		/* S and T swing in together from the sides, well tilted, and settle
+		   upright on their base. */
 		.intro .pop {
 			transform-box: fill-box;
 			transform-origin: 50% 100%;
-			animation: arrive-side 650ms var(--ease-out) both;
+			animation: arrive-side 750ms linear 1650ms both;
 		}
 		.intro .s {
-			--from: -90px;
-			--tilt: -4deg;
-			animation-delay: 1650ms;
+			--from: -110px;
+			--tilt: -12deg;
 		}
 		.intro .t {
-			--from: 90px;
-			--tilt: 4deg;
-			animation-delay: 1700ms;
+			--from: 110px;
+			--tilt: 12deg;
 		}
 
 		:global(.intro-seen) .intro * {
@@ -322,13 +332,17 @@
 			transform: var(--side);
 		}
 	}
-	@keyframes fade-late {
-		50% {
-			opacity: 1;
-			animation-timing-function: var(--ease-out);
-		}
-		100% {
+	@keyframes lift {
+		to {
 			opacity: 0;
+		}
+	}
+	@keyframes deepen {
+		from {
+			opacity: 0;
+		}
+		to {
+			opacity: 0.9;
 		}
 	}
 	@keyframes show {
@@ -384,10 +398,16 @@
 		0% {
 			opacity: 0;
 			transform: translateX(var(--from)) rotate(var(--tilt));
+			animation-timing-function: var(--ease-out);
 		}
-		60% {
+		50% {
 			opacity: 1;
-			transform: translateX(calc(var(--from) * -0.05)) rotate(calc(var(--tilt) * -0.4));
+			transform: translateX(calc(var(--from) * -0.05)) rotate(calc(var(--tilt) * -0.33));
+			animation-timing-function: ease-in-out;
+		}
+		78% {
+			transform: rotate(calc(var(--tilt) * 0.1));
+			animation-timing-function: ease-in-out;
 		}
 		100% {
 			transform: none;

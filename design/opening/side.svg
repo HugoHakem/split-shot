@@ -9,8 +9,8 @@ P-H and its top into L:
   side-slit  the slit under the group head; fades out at the impact.
 The group "hidden" holds where each piece of the turn ends up: side-turn-top
 (the whole upper band), side-turn-leg-left and -right (the body column: in
-profile the legs overlap), and the tray, group head and portafilter tucked
-inside the silhouette and the spouts. Together with the I and spout bar they
+profile the legs overlap), the tray and group head tucked inside the silhouette, and the
+portafilter becoming the spouts (round parts keep their width in every view). Together with the I and spout bar they
 must cover exactly side-body + side-top, which take over once the turn ends.
 side-shade is where the shadow spreads as it fades. The dashed layer "reference" outlines the letters
 and the group "fixed" is the I with the spout bar and the cup: neither is read.
@@ -18,7 +18,8 @@ and the group "fixed" is the I with the spout bar and the cup: neither is read.
 The machine is made of pieces that keep their identity through the turn:
   -top -leg-left -leg-right -tray -head (group head) -portafilter
 and details that ride along: -gauge (page colour) -needle (accent)
--slit (page colour) -shade (shadow on the side face, turning only).
+-slit (page colour) -shade (shadow on the side face, fading out over the
+turn) -darken (shadow on the front face, deepening over the turn).
 Each piece morphs from front.svg through turning.svg to side.svg; keep
 every piece one closed outline. A detail missing from a drawing folds
 away at its edge (the front's left, the side's right).
@@ -33,8 +34,8 @@ Path > Apply transform if needed). Then run: node scripts/wordmark-intro.js
 		<path id="side-turn-leg-left" d="M 382 600 L 529 600 L 529 916 L 620 916 Q 646 916 646 937 Q 646 951 630 951 L 406 951 Q 382 951 382 927 Z"/>
 		<path id="side-turn-leg-right" d="M 382 600 L 529 600 L 529 916 L 620 916 Q 646 916 646 937 Q 646 951 630 951 L 406 951 Q 382 951 382 927 Z"/>
 		<path id="side-turn-tray" d="M 390 918 L 640 918 L 640 948 L 390 948 Z"/>
-		<path id="side-turn-head" d="M 722 600 L 806 600 L 806 626 L 722 626 Z"/>
-		<path id="side-turn-portafilter" d="M 726 631 L 804 631 L 804 645 L 726 645 Z"/>
+		<path id="side-turn-head" d="M 730 588 L 798 588 C 802.42 588 806 591.58 806 596 L 806 616 C 806 620.42 802.42 624 798 624 L 730 624 C 725.58 624 722 620.42 722 616 L 722 596 C 722 591.58 725.58 588 730 588 Z"/>
+		<path id="side-turn-portafilter" d="M 724 624 L 806 624 C 810.42 624 814 627.58 814 632 L 814 642 C 814 646.42 810.42 650 806 650 L 724 650 C 719.58 650 716 646.42 716 642 L 716 632 C 716 627.58 719.58 624 724 624 Z"/>
 		<path id="side-shade" fill-opacity="0" d="M 410 369 L 804 369 Q 853 369 853 409 L 853 590 Q 853 627 817 627 L 382 627 L 382 397 Q 382 369 410 369 Z"/>
 	</g>
 	<path id="side-body" fill="#F6E7D2" fill-rule="evenodd" d="M 410 369 L 600 369 L 600 627 L 529 627 L 529 916 L 620 916 Q 646 916 646 937 Q 646 951 630 951 L 406 951 Q 382 951 382 927 L 382 397 Q 382 369 410 369 Z M 490 470.4 L 490 470.4 C 490.33 470.4 490.6 470.67 490.6 471 L 490.6 471 C 490.6 471.33 490.33 471.6 490 471.6 L 490 471.6 C 489.67 471.6 489.4 471.33 489.4 471 L 489.4 471 C 489.4 470.67 489.67 470.4 490 470.4 Z"/>

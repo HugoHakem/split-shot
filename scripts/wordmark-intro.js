@@ -53,8 +53,11 @@ const SIDE = 'design/opening/side.svg';
 /** Pieces of the machine, morphed front → turning → side. */
 const PIECES = ['top', 'leg-left', 'leg-right', 'tray', 'head', 'portafilter'];
 /** Details riding along, moved and stretched from one pose to the next. */
+// `fade`: the side face's shadow lifts over the turn ("out") while the front
+// face's deepens as it turns away ("in").
 const DETAILS = [
-	{ name: 'shade', paint: 'shade' },
+	{ name: 'shade', paint: 'shade', fade: 'out' },
+	{ name: 'darken', paint: 'shade', fade: 'in' },
 	{ name: 'slit', paint: 'hole' },
 	{ name: 'gauge', paint: 'hole' },
 	{ name: 'needle', paint: 'crema' }
@@ -275,10 +278,10 @@ const outlineBox = (file, names) =>
 			const y = Math.min(a.y, b.y);
 			return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
 		});
-const frontBox = outlineBox(
-	FRONT,
-	PIECES.map((p) => `front-${p}`)
-);
+// The faces' edges where details fold away: the front's top (the side face
+// opens at its left edge) and the side's silhouette (the front face closes at
+// its right edge).
+const frontBox = outlineBox(FRONT, ['front-top']);
 const sideBox = outlineBox(SIDE, ['side-body', 'side-top']);
 
 /** Moves box `from` onto box `to`: x' = sx·x + tx, y' = sy·y + ty. */
@@ -294,14 +297,14 @@ const css = ({ sx, sy, tx, ty }) =>
 // other two. Missing from a pose, a detail folds to nothing at that pose's
 // edge where the face it sits on disappears: the front's left edge (the side
 // face opens there), the side's right edge (the front face closes there).
-const TURN_DETAILS = DETAILS.map(({ name, paint }) => {
+const TURN_DETAILS = DETAILS.map(({ name, paint, fade }) => {
 	const d = pathById(TURNING, `turning-${name}`);
 	const mid = bbox(d);
 	const front = pathById(FRONT, `front-${name}`, true);
 	const side = pathById(SIDE, `side-${name}`, true);
 	const toFront = fit(mid, front ? bbox(front) : { ...mid, x: frontBox.x, w: 0 });
 	const toSide = fit(mid, side ? bbox(side) : { ...mid, x: sideBox.x + sideBox.w, w: 0 });
-	return { name, paint, d, toFront, toSide };
+	return { name, paint, fade, d, toFront, toSide };
 });
 
 const ph = morph(PH_FROM, piece('ink settle ph'));
@@ -324,10 +327,18 @@ export const TURN_PIECES: { front: string; turning: string; side: string }[] = $
  * Details riding along, drawn as in the turning pose; \`front\` and \`side\` are
  * CSS transforms (from the view box's origin) onto their place in those poses.
  */
-export const TURN_DETAILS: { name: string; paint: string; d: string; front: string; side: string }[] = ${JSON.stringify(
+export const TURN_DETAILS: {
+	name: string;
+	paint: string;
+	fade?: 'in' | 'out';
+	d: string;
+	front: string;
+	side: string;
+}[] = ${JSON.stringify(
 		TURN_DETAILS.map((x) => ({
 			name: x.name,
 			paint: x.paint,
+			fade: x.fade,
 			d: x.d,
 			front: css(x.toFront),
 			side: css(x.toSide)
@@ -383,11 +394,13 @@ function turn(t, { slit = true } = {}) {
 	const details = TURN_DETAILS.filter((x) => slit || x.name !== 'slit')
 		.map((x) => {
 			const m = t <= 0.5 ? lerpFit(x.toFront, 1 - t * 2) : lerpFit(x.toSide, t * 2 - 1);
-			const opacity = x.name === 'shade' && t > 0.5 ? 2 - t * 2 : 1;
+			const opacity = x.fade === 'out' ? 1 - t : x.fade === 'in' ? 0.9 * t * t : 1;
 			return `<g transform="${svgMatrix(m)}" opacity="${opacity}">${path(x.d, PAINT[x.paint], '', 'nonzero')}</g>`;
 		})
 		.join('');
-	return pieces + details;
+	// The I and spout bar fade in over the last part of the turn.
+	const head = t > 0.8 ? `<g opacity="${(t - 0.8) / 0.2}">${path(MACHINE, INK)}</g>` : '';
+	return pieces + head + details;
 }
 const side = (phD, lD, { slit = true } = {}) =>
 	path(phD, INK) +
@@ -438,18 +451,18 @@ const FRAMES = [
 			streams() +
 			coffee +
 			drops(0.5) +
-			sliding('ink pop s', S_BASE, -70, -4, 0.4) +
-			sliding('ink pop t', T_BASE, 70, 4, 0.4)
+			sliding('ink pop s', S_BASE, -60, -9, 0.5) +
+			sliding('ink pop t', T_BASE, 60, 9, 0.5)
 	],
 	[
 		'09-settle',
-		'S and T slide into place, tilted a little',
+		'S and T swing past upright, about to settle',
 		letters +
 			cup() +
 			streams() +
 			coffee +
-			sliding('ink pop s', S_BASE, -27, -2, 0.85) +
-			sliding('ink pop t', T_BASE, 27, 2, 0.85)
+			sliding('ink pop s', S_BASE, 5, 4, 1) +
+			sliding('ink pop t', T_BASE, -5, -4, 1)
 	],
 	[
 		'10-final',
