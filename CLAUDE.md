@@ -37,7 +37,7 @@ src/
     theme.svelte.ts      # light / dark: follows the phone; the toggle overrides only while it differs; pre-paint script in app.html
     pour.ts, milk.ts     # the coffee stream's path; the milk pour's timeline
     art.ts               # the latte art (an upright leaf with a heart), in pouring order
-    components/          # Cup (pour, milk, latte art), PourStream, MilkStream, Logo, GroupSwitcher, ThemeToggle + ThemeIcon, Segmented, TabBar, Screen, Rating
+    components/          # Cup (pour, milk, latte art), PourStream, MilkStream, Wordmark, GroupSwitcher, ThemeToggle + ThemeIcon, Segmented, TabBar, Screen, Rating
   routes/
     +page.svelte         # landing (prerendered)
     guide/               # how it works, for members; links to the developer docs (prerendered)

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import Logo from '#lib/components/Logo.svelte';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
+	import Wordmark from '#lib/components/Wordmark.svelte';
 	import { ui } from '#lib/ui.js';
 
 	// Self-hosting, contributing and architecture. Until the developer docs site is
@@ -19,11 +19,8 @@
 	class="mx-auto flex min-h-dvh max-w-md flex-col px-6 pt-[max(1.75rem,env(safe-area-inset-top))]"
 >
 	<header class="flex items-center justify-between">
-		<a href={resolve('/')} class="flex min-h-11 press items-center gap-2.5 text-text no-underline">
-			<Logo class="size-8" />
-			<span class="font-display text-[22px] leading-none font-bold tracking-[-0.035em]">
-				Split Shot
-			</span>
+		<a href={resolve('/')} class="flex min-h-11 press items-center no-underline">
+			<Wordmark class="h-11 w-auto" />
 		</a>
 		<div class="flex items-center">
 			<ThemeToggle />
