@@ -34,9 +34,10 @@ src/
     coffee.svelte.ts     # supplies (beans, milk), today's logs, my balance; log coffee/milk, undo
     pot.svelte.ts        # pot cash, everyone's balance, top-ups
     format.ts, ui.ts     # helpers (money, PayPal links, errors) and shared class lists
+    theme.svelte.ts      # light / dark: follows the phone; the toggle overrides only while it differs; pre-paint script in app.html
     pour.ts, milk.ts     # the coffee stream's path; the milk pour's timeline
     art.ts               # the latte art (an upright leaf with a heart), in pouring order
-    components/          # Cup (pour, milk, latte art), PourStream, MilkStream, Logo, GroupSwitcher, Segmented, TabBar, Screen, Rating
+    components/          # Cup (pour, milk, latte art), PourStream, MilkStream, Logo, GroupSwitcher, ThemeToggle + ThemeIcon, Segmented, TabBar, Screen, Rating
   routes/
     +page.svelte         # landing (prerendered)
     guide/               # how it works, for members; links to the developer docs (prerendered)
@@ -45,7 +46,8 @@ src/
     start/               # create a group
     join/ join/[code]/   # paste an invite / invite link
     signin/              # email + 6-digit code, for returning members
-static/                  # icon.svg (placeholder), _redirects (SPA fallback)
+static/                  # icon.svg (app icon source), favicon.svg (rounded tile), PNG + maskable icons, _redirects
+docs/assets/             # wordmark-dark.svg / wordmark-light.svg for the README (generated from Wordmark.svelte)
 supabase/                # 0001_init.sql, pgTAP tests, email templates, config.jsonc
 ```
 

@@ -198,3 +198,15 @@
 ::view-transition-group(tab-bar) {
 	animation: none;
 }
+
+/* Switching theme (theme.svelte.ts): the whole page, header and tab bar
+   included, is one picture; the new theme is revealed as a growing circle
+   (clip-path animated from script) over the old one, with no crossfade. */
+.theme-switching * {
+	view-transition-name: none !important;
+}
+.theme-switching::view-transition-old(root),
+.theme-switching::view-transition-new(root) {
+	animation: none;
+	mix-blend-mode: normal;
+}

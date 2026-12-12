@@ -35,13 +35,18 @@ export default defineConfig({
 					id: '/',
 					orientation: 'portrait',
 					categories: ['food', 'productivity'],
-					// PNGs for installers that need them (Android, iOS); the full-bleed
-					// icon keeps its cup inside the maskable safe zone.
+					// PNGs for installers that need them (Android, iOS); the maskable one
+					// shrinks the cup into Android's safe zone so round masks keep the handle.
 					icons: [
 						{ src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
 						{ src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-						{ src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-						{ src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }
+						{
+							src: '/icon-maskable-512.png',
+							sizes: '512x512',
+							type: 'image/png',
+							purpose: 'maskable'
+						},
+						{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }
 					],
 					shortcuts: [
 						{ name: 'Log a coffee', url: '/cup' },

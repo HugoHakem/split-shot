@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import Wordmark from '#lib/components/Wordmark.svelte';
 	import { group } from '#lib/group.svelte.js';
 	import { auth } from '#lib/session.svelte.js';
@@ -20,6 +21,7 @@
 	class="mx-auto flex min-h-dvh max-w-md flex-col px-6 pt-[max(1.75rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]"
 >
 	<header class="flex items-center justify-end">
+		<ThemeToggle />
 		<a
 			href={resolve('/guide')}
 			class="-mr-3 flex min-h-11 press items-center px-3 text-[15px] font-medium text-muted no-underline"

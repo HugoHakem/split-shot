@@ -1,13 +1,18 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import ThemeIcon from '#lib/components/ThemeIcon.svelte';
 	import { errorMessage, formatMoney, initials } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
 	import { coffee } from '#lib/coffee.svelte.js';
 	import { pot } from '#lib/pot.svelte.js';
 	import { auth } from '#lib/session.svelte.js';
 	import { supabase } from '#lib/supabase.js';
+	import { theme, toggleFrom } from '#lib/theme.svelte.js';
 	import { ui } from '#lib/ui.js';
+
+	/** The theme row's icon: the new theme spreads from here. */
+	let themeIcon = $state<HTMLElement>();
 
 	const inviteUrl = $derived(
 		group.group
@@ -373,6 +378,33 @@
 				</li>
 			{/each}
 		</ul>
+	</section>
+
+	<section class="flex flex-col gap-4" aria-labelledby="appearance">
+		<h2 id="appearance" class={ui.label}>Appearance</h2>
+		<!-- The whole card is the toggle; the new theme spreads from its icon. -->
+		<button
+			type="button"
+			onclick={() => themeIcon && toggleFrom(themeIcon)}
+			aria-label={theme.current === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+			aria-describedby="theme-state"
+			class={[ui.card, 'flex press items-center justify-between gap-4 text-left']}
+		>
+			<span>
+				<span class="block font-semibold">
+					{theme.current === 'dark' ? 'Dark' : 'Light'} theme
+				</span>
+				<span id="theme-state" class="mt-1 block text-sm text-muted">
+					{theme.followsSystem ? 'Follows your phone.' : 'Chosen on this phone.'}
+				</span>
+			</span>
+			<span
+				bind:this={themeIcon}
+				class="flex size-11 shrink-0 items-center justify-center rounded-full bg-surface2"
+			>
+				<ThemeIcon />
+			</span>
+		</button>
 	</section>
 
 	<!-- Leave / sign out -->

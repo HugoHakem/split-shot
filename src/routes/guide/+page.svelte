@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Logo from '#lib/components/Logo.svelte';
+	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
 	import { ui } from '#lib/ui.js';
 
 	// Self-hosting, contributing and architecture. Until the developer docs site is
@@ -24,12 +25,15 @@
 				Split Shot
 			</span>
 		</a>
-		<a
-			href={DEV_DOCS}
-			class="-mr-3 flex min-h-11 press items-center px-3 text-[15px] font-medium text-muted no-underline"
-		>
-			Developer docs
-		</a>
+		<div class="flex items-center">
+			<ThemeToggle />
+			<a
+				href={DEV_DOCS}
+				class="-mr-3 flex min-h-11 press items-center px-3 text-[15px] font-medium text-muted no-underline"
+			>
+				Developer docs
+			</a>
+		</div>
 	</header>
 
 	<main class="docs flex flex-col pb-[calc(5rem+env(safe-area-inset-bottom))]">

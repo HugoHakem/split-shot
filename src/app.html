@@ -7,6 +7,18 @@
 		<!-- The browser and status bar match the page: dark by default, light when the phone is. -->
 		<meta name="theme-color" content="#17100C" media="(prefers-color-scheme: dark)" />
 		<meta name="theme-color" content="#F7F0E7" media="(prefers-color-scheme: light)" />
+		<!-- A light or dark choice saved on this device (src/lib/theme.svelte.ts), applied before the page draws. -->
+		<script>
+			try {
+				var t = localStorage.getItem('theme');
+				if (t === 'light' || t === 'dark') {
+					document.documentElement.dataset.theme = t;
+					document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+						m.content = t === 'light' ? '#F7F0E7' : '#17100C';
+					});
+				}
+			} catch (e) {}
+		</script>
 		<meta
 			name="description"
 			content="Share a lab coffee pot: log shots, top up the pot, split each bag fairly."

@@ -1,4 +1,9 @@
-# Split Shot
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/wordmark-dark.svg" />
+    <img src="docs/assets/wordmark-light.svg" alt="Split Shot" width="320" />
+  </picture>
+</h1>
 
 **Your lab's coffee, fairly split.** Tap the cup for every coffee, top up a shared pot now and then, and when a bag of beans runs out everyone pays for what they drank.
 
