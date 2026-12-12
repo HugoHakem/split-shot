@@ -147,7 +147,7 @@ create table public.supplies (
   group_id uuid not null references public.groups (id) on delete cascade,
   kind text not null check (kind in ('beans', 'milk')),
   entry_id uuid not null unique references public.entries (id),
-  name text not null check (char_length(btrim(name)) between 1 and 80),
+  name text not null check (char_length(btrim(name)) between 1 and 40),
   roaster text check (char_length(roaster) <= 80),
   origin text check (char_length(origin) <= 80),
   size integer not null check (size between 50 and 10000),
@@ -1145,7 +1145,7 @@ begin
   values (v_me.group_id, 'supply', v_payer, p_price_cents, v_me.id)
   returning id into v_entry;
   insert into public.supplies (group_id, kind, entry_id, name, roaster, origin, size, price_cents)
-  values (v_me.group_id, p_kind, v_entry, internal.clean_name(p_name, 80),
+  values (v_me.group_id, p_kind, v_entry, internal.clean_name(p_name, 40),
           case when p_kind = 'beans' then nullif(btrim(p_roaster), '') end,
           case when p_kind = 'beans' then nullif(btrim(p_origin), '') end,
           p_size, p_price_cents)

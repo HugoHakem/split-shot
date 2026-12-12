@@ -132,7 +132,7 @@
 			name="name"
 			bind:value={name}
 			required
-			maxlength="80"
+			maxlength="40"
 			placeholder={kind === 'beans' ? 'Gichathaini' : 'Oat, whole, semi…'}
 			autocomplete="off"
 		/>
