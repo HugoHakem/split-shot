@@ -73,8 +73,8 @@
 			<p>
 				<strong>Your display name</strong>, and in each group you join:
 				<strong>your coffees and milk</strong> with their time, the bags and milk bought,
-				<strong>payments</strong> to and from the pot, your bean ratings, the day you last opened the
-				app, and a log of changes (who joined, who paid, what was bought).
+				<strong>payments</strong> to and from the pot, your bean ratings and tasting notes, the day you
+				last opened the app, and a log of changes (who joined, who paid, what was bought).
 			</p>
 			<p>
 				<strong>An email address is optional.</strong> It's only used to sign you in on a new phone (the

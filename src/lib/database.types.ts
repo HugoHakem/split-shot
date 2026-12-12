@@ -69,6 +69,40 @@ export type Database = {
 					}
 				];
 			};
+			bean_notes: {
+				Row: {
+					note: string;
+					participant_id: string;
+					supply_id: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					note: string;
+					participant_id: string;
+					supply_id: string;
+				};
+				Update: {
+					note?: string;
+					participant_id?: string;
+					supply_id?: string;
+				};
+				Relationships: [
+					{
+						foreignKeyName: 'bean_notes_participant_id_fkey';
+						columns: ['participant_id'];
+						isOneToOne: false;
+						referencedRelation: 'participants';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'bean_notes_supply_id_fkey';
+						columns: ['supply_id'];
+						isOneToOne: false;
+						referencedRelation: 'supplies';
+						referencedColumns: ['id'];
+					}
+				];
+			};
 			bean_votes: {
 				Row: {
 					participant_id: string;
@@ -612,6 +646,7 @@ export type Database = {
 					my_rating: number;
 					my_units: number;
 					name: string;
+					notes: Json;
 					opened_at: string;
 					origin: string;
 					paid_by_me: boolean;
@@ -648,6 +683,7 @@ export type Database = {
 			set_currency: { Args: { p_currency: string }; Returns: undefined };
 			set_display_name: { Args: { p_display_name: string }; Returns: undefined };
 			set_treasurer: { Args: { p_participant: string }; Returns: undefined };
+			toggle_bean_note: { Args: { p_bag: string; p_note: string }; Returns: boolean };
 			transfer_ownership: { Args: { p_participant: string }; Returns: undefined };
 			undo_last_log: { Args: Record<PropertyKey, never>; Returns: string };
 			update_pot_settings: {

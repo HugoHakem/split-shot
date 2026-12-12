@@ -178,13 +178,21 @@ create table public.logs (
 create index logs_group_idx on public.logs (group_id, logged_at desc);
 create index logs_supply_idx on public.logs (supply_id) where voided_at is null;
 
--- Ratings, for beans.
+-- Ratings and tasting notes, for beans.
 create table public.bean_votes (
   supply_id uuid not null references public.supplies (id) on delete cascade,
   participant_id uuid not null references public.participants (id),
   rating smallint not null check (rating between 1 and 5),
   updated_at timestamptz not null default now(),
   primary key (supply_id, participant_id)
+);
+
+-- A tasting note: one of the app's defaults or a member's own word, lower case.
+create table public.bean_notes (
+  supply_id uuid not null references public.supplies (id) on delete cascade,
+  participant_id uuid not null references public.participants (id),
+  note text not null check (note = lower(note) and note ~ '^[[:alpha:]][[:alpha:] ''-]{0,19}$'),
+  primary key (supply_id, participant_id, note)
 );
 
 create table public.audit_events (
@@ -494,6 +502,7 @@ alter table public.entry_shares enable row level security;
 alter table public.supplies enable row level security;
 alter table public.logs enable row level security;
 alter table public.bean_votes enable row level security;
+alter table public.bean_notes enable row level security;
 alter table public.audit_events enable row level security;
 
 create policy groups_read on public.groups for select to authenticated
@@ -509,6 +518,8 @@ create policy supplies_read on public.supplies for select to authenticated
 create policy logs_read on public.logs for select to authenticated
   using (group_id = (select public.my_group_id()));
 create policy bean_votes_read on public.bean_votes for select to authenticated
+  using (exists (select 1 from public.supplies s where s.id = supply_id and s.group_id = (select public.my_group_id())));
+create policy bean_notes_read on public.bean_notes for select to authenticated
   using (exists (select 1 from public.supplies s where s.id = supply_id and s.group_id = (select public.my_group_id())));
 create policy audit_events_read on public.audit_events for select to authenticated
   using (group_id = (select public.my_group_id()));
@@ -1248,6 +1259,36 @@ begin
 end;
 $$;
 
+-- Tick or untick a tasting note on a bag of beans: one of the app's defaults or
+-- the caller's own word (letters, spaces, hyphens; up to 20). Five per person
+-- per bag. Returns whether the note is now ticked.
+create function public.toggle_bean_note(p_bag uuid, p_note text)
+returns boolean
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_note text := lower(regexp_replace(btrim(coalesce(p_note, '')), '\s+', ' ', 'g'));
+begin
+  if not exists (select 1 from public.supplies
+                 where id = p_bag and group_id = v_me.group_id and kind = 'beans' and voided_at is null) then
+    raise exception 'Bag not found.' using errcode = 'P0002';
+  end if;
+  if v_note !~ '^[[:alpha:]][[:alpha:] ''-]{0,19}$' then
+    raise exception 'A note is a word or two: letters only, up to 20.' using errcode = '22023';
+  end if;
+  delete from public.bean_notes where supply_id = p_bag and participant_id = v_me.id and note = v_note;
+  if found then
+    return false;
+  end if;
+  if (select count(*) from public.bean_notes where supply_id = p_bag and participant_id = v_me.id) >= 5 then
+    raise exception 'Five notes per bag at most: untick one first.' using errcode = '22023';
+  end if;
+  insert into public.bean_notes (supply_id, participant_id, note) values (p_bag, v_me.id, v_note);
+  return true;
+end;
+$$;
+
 -- ───────────────────────────────────────────────────────────────────────────
 -- 8. Logging (coffee and milk)
 -- ───────────────────────────────────────────────────────────────────────────
@@ -1391,13 +1432,14 @@ $$;
 --   my_logs         the caller's taps on it (a double is one coffee)
 --   unit_cents      final cost per unit once finished, estimate while open
 --   can_reopen      finished, and the caller may reopen it (internal.can_reopen)
+--   notes           tasting notes, most picked first: [{note, count, mine}]
 create function public.get_supplies()
 returns table (
   id uuid, kind text, name text, roaster text, origin text, size integer, price_cents integer,
   opened_at timestamptz, finished_at timestamptz, from_pot boolean, paid_by_name text,
   paid_by_me boolean, expected_units integer, units_logged bigint, my_units bigint, my_logs bigint,
   unit_cents numeric, avg_rating numeric, rating_count bigint, my_rating smallint,
-  can_reopen boolean
+  can_reopen boolean, notes jsonb
 )
 language plpgsql stable security definer set search_path = ''
 as $$
@@ -1414,7 +1456,13 @@ begin
                     then s.price_cents::numeric / l.units
                     else internal.estimated_unit_cents(s, g) end, 2),
          round(v.avg, 1), coalesce(v.n, 0), mv.rating,
-         internal.can_reopen(s, v_me)
+         internal.can_reopen(s, v_me),
+         coalesce((
+           select jsonb_agg(jsonb_build_object('note', n.note, 'count', n.n, 'mine', n.mine)
+                            order by n.n desc, n.note)
+           from (select bn.note, count(*) as n, bool_or(bn.participant_id = v_me.id) as mine
+                 from public.bean_notes bn where bn.supply_id = s.id group by bn.note) n
+         ), '[]'::jsonb)
   from public.supplies s
   join public.groups g on g.id = s.group_id
   join public.entries e on e.id = s.entry_id

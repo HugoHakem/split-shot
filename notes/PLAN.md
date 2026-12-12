@@ -78,7 +78,7 @@
 > Superseded by §12: `supplies` with `kind (beans|milk)`; ratings and notes stay for beans.
 
 - `bean_bags`: name, roaster, origin, `weight_grams`, `price_cents`, `opened_at`, `finished_at`, `voided_at`, `entry_id` (the money entry that paid for it).
-- Ratings: `bean_votes` (rating 1–5). Tasting notes were dropped before launch (no screen used them).
+- Ratings and tasting notes: `bean_votes` (rating 1–5) + `bean_notes`: chips from a default list (chocolate, nutty, caramel, fruity, citrus, floral, bright, smooth, bitter) or your own word (letters, up to 20, lower-cased), five per person per bag.
 
 ### 4.6 Money entries (Spliit-style)
 
@@ -137,7 +137,7 @@
 | **Install + tutorial**   | "Add to home screen" (iOS instructions; Android install button), then "tap the cup".                                                |
 | **Cup** (home)           | Your credit, the animated cup, Single / Double / Milk, current bag. Low-credit banner → Top up.                                     |
 | **Top up** (sheet)       | £5 / £10 / £20. PayPal → opens `paypal.me/<handle>/<amount>GBP`, records a pending top-up. Other → treasurer's note + "I paid £__". |
-| **Bags**                 | Open bags with level gauge and "~N shots left", ratings; "Add bag" (from the pot / I bought it); finished bags.      |
+| **Bags**                 | Open bags with level gauge and "~N shots left", ratings, tasting notes; "Add bag" (from the pot / I bought it); finished bags.      |
 | **Bag empty**            | Final cost per unit vs. estimate, your share, the full split behind a link.                                                         |
 | **League**               | Leader card with title, ranked bars, awards.                                                                                        |
 | **Avatar menu**          | Profile, add email, group (invite, members, treasurer), activity, export, theme.                                                    |

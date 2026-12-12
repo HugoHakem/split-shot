@@ -2,7 +2,7 @@
 -- Bag: £12.00, 250 g at 8 g per shot → 31 expected shots → ~38.71p per shot.
 
 begin;
-select plan(16);
+select plan(22);
 
 create temp table ids (name text primary key, id uuid);
 grant all on ids to authenticated;
@@ -44,6 +44,21 @@ select is((select units_logged from public.get_supplies()), 2::bigint, 'and from
 select public.rate_bean_bag((select id from ids where name = 'bag'), 4);
 select results_eq($$ select avg_rating, rating_count, my_rating from public.get_supplies() $$,
   $$ values (4.0::numeric, 1::bigint, 4::smallint) $$, 'ratings');
+
+-- Tasting notes: defaults or your own word, tidied to lower case.
+select is(public.toggle_bean_note((select id from ids where name = 'bag'), 'chocolate'), true, 'tick a note');
+select is(public.toggle_bean_note((select id from ids where name = 'bag'), '  Red   Berries '), true,
+  'add your own word');
+select throws_ok($$ select public.toggle_bean_note((select id from ids where name = 'bag'), 'see https://x.io') $$,
+  '22023', null, 'a note is letters only');
+select is((select notes from public.get_supplies()),
+  '[{"note": "chocolate", "count": 1, "mine": true}, {"note": "red berries", "count": 1, "mine": true}]'::jsonb,
+  'notes are tidied and counted, mine marked');
+select is(public.toggle_bean_note((select id from ids where name = 'bag'), 'Chocolate'), false,
+  'tick it again to untick it');
+select public.toggle_bean_note((select id from ids where name = 'bag'), n) from unnest(array['nutty', 'caramel', 'smooth', 'bright']) n;
+select throws_ok($$ select public.toggle_bean_note((select id from ids where name = 'bag'), 'floral') $$,
+  '22023', null, 'five notes per person per bag');
 
 -- Bob bought a bag himself.
 insert into ids select 'mine', public.add_supply('beans', 'My own', 250, 1000, false);

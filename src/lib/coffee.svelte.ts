@@ -8,6 +8,17 @@ export type Log = Fn['get_my_day']['Returns'][number];
 export type Balance = Fn['get_balances']['Returns'][number];
 export type SupplyKind = 'beans' | 'milk';
 
+/** A tasting note on a bag, as get_supplies returns it: most picked first. */
+export interface TastingNote {
+	note: string;
+	count: number;
+	mine: boolean;
+}
+
+export function tastingNotes(supply: Supply): TastingNote[] {
+	return Array.isArray(supply.notes) ? (supply.notes as unknown as TastingNote[]) : [];
+}
+
 const CHOICE_KEY = 'split-shot:supply';
 
 /** The supply picked on this device for each kind, when several are open. */

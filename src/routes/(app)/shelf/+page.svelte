@@ -2,7 +2,8 @@
 	import { tick } from 'svelte';
 	import { resolve } from '$app/paths';
 	import Rating from '#lib/components/Rating.svelte';
-	import { coffee, type Supply, type SupplyKind } from '#lib/coffee.svelte.js';
+	import TastingNotes from '#lib/components/TastingNotes.svelte';
+	import { coffee, tastingNotes, type Supply, type SupplyKind } from '#lib/coffee.svelte.js';
 	import { errorMessage, formatMoney } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
 	import { supabase } from '#lib/supabase.js';
@@ -92,6 +93,9 @@
 	const finish = (s: Supply) => run(() => supabase.rpc('finish_supply', { p_supply: s.id }));
 	const reopen = (s: Supply) => run(() => supabase.rpc('reopen_supply', { p_supply: s.id }));
 	const remove = (s: Supply) => run(() => supabase.rpc('void_supply', { p_supply: s.id }));
+	const notesOf = tastingNotes;
+	const toggleNote = (s: Supply, note: string) =>
+		run(() => supabase.rpc('toggle_bean_note', { p_bag: s.id, p_note: note }));
 	const rate = (s: Supply, rating: number) =>
 		run(() => supabase.rpc('rate_bean_bag', { p_bag: s.id, p_rating: rating }));
 </script>
@@ -189,6 +193,14 @@
 							{perUnit(s)} per {unit(s, 1)} · yours: {mine(s)}
 							{#if s.avg_rating}· ★ {s.avg_rating}{/if}
 						</p>
+						{#if notesOf(s).length > 0}
+							<p class="text-sm text-muted">
+								{notesOf(s)
+									.slice(0, 3)
+									.map((n) => n.note)
+									.join(' · ')}
+							</p>
+						{/if}
 						{#if confirming === `reopen:${s.id}`}
 							<div class="mt-2 flex flex-col gap-3 squircle-box bg-surface2 p-4">
 								<p class="text-sm leading-relaxed">
@@ -289,6 +301,11 @@
 				average={s.avg_rating}
 				label={`Rate ${s.name}`}
 				onrate={(r: number) => rate(s, r)}
+			/>
+			<TastingNotes
+				notes={notesOf(s)}
+				disabled={busy}
+				ontoggle={(note: string) => toggleNote(s, note)}
 			/>
 		{/if}
 

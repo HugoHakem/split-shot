@@ -92,6 +92,11 @@
 				you pay a quarter of the bag. Until then, the app shows an estimate. Marked it by mistake? You
 				can reopen it within a day; after that, ask the treasurer.
 			</p>
+			<p>
+				<strong>Rate the beans</strong> and add <strong>tasting notes</strong>: pick from chocolate,
+				nutty, fruity and the like, or write your own word. Finished bags keep them, so the next buy
+				is easier to choose.
+			</p>
 		</section>
 
 		<section id="pot">
