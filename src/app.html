@@ -7,7 +7,7 @@
 		<!-- The browser and status bar match the page: dark by default, light when the phone is. -->
 		<meta name="theme-color" content="#17100C" media="(prefers-color-scheme: dark)" />
 		<meta name="theme-color" content="#F7F0E7" media="(prefers-color-scheme: light)" />
-		<!-- A light or dark choice saved on this device (src/lib/theme.svelte.ts), applied before the page draws. -->
+		<!-- Before the page draws: a light or dark choice saved on this device (src/lib/theme.svelte.ts), and whether the landing opening has played this visit (Wordmark.svelte). -->
 		<script>
 			try {
 				var t = localStorage.getItem('theme');
@@ -17,6 +17,7 @@
 						m.content = t === 'light' ? '#F7F0E7' : '#17100C';
 					});
 				}
+				if (sessionStorage.getItem('intro')) document.documentElement.classList.add('intro-seen');
 			} catch (e) {}
 		</script>
 		<meta
