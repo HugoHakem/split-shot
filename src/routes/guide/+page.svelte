@@ -130,11 +130,11 @@
 			</p>
 			<a href={DEV_DOCS} class={[ui.secondary, 'mt-2 no-underline']}>Developer docs</a>
 			<p class="text-center text-sm">
-				If Split Shot is useful to your lab,
+				Useful to your lab?
 				<a href={REPO} class="font-medium text-accent-text underline underline-offset-4">
-					a star on GitHub
+					A star on GitHub
 				</a>
-				helps other labs find it.
+				helps.
 			</p>
 		</section>
 	</main>
