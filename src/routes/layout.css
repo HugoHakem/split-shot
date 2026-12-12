@@ -198,6 +198,13 @@
 ::view-transition-group(tab-bar) {
 	animation: none;
 }
+/* The tab bar is shown live, not crossfaded, so its shade slides to the new tab. */
+::view-transition-old(tab-bar) {
+	display: none;
+}
+::view-transition-new(tab-bar) {
+	animation: none;
+}
 
 /* Switching theme (theme.svelte.ts): the whole page, header and tab bar
    included, is one picture; the new theme is revealed as a growing circle

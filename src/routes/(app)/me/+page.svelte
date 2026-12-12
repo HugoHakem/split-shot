@@ -621,11 +621,20 @@
 	</section>
 
 	<!-- The source of the running app, as the AGPL asks (section 13), and the privacy page. -->
-	<p class="text-center text-sm text-muted">
-		Split Shot is free software (AGPL-3.0).
-		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external URL (#lib/links) -->
-		<a href={REPO_URL} class="underline underline-offset-4">Source code</a>
-		·
-		<a href={resolve('/privacy')} class="underline underline-offset-4">Privacy</a>
-	</p>
+	<footer class="flex flex-col items-center gap-1 border-t border-line pt-4 text-center">
+		<div class="flex items-center text-sm font-medium">
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external URL (#lib/links) -->
+			<a href={REPO_URL} class="inline-flex min-h-11 items-center px-3 text-text no-underline">
+				Source code
+			</a>
+			<span class="text-muted" aria-hidden="true">·</span>
+			<a
+				href={resolve('/privacy')}
+				class="inline-flex min-h-11 items-center px-3 text-text no-underline"
+			>
+				Privacy
+			</a>
+		</div>
+		<p class="text-xs text-muted">Split Shot is free software, under the AGPL-3.0.</p>
+	</footer>
 </div>

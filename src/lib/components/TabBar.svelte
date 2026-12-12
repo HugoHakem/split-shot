@@ -29,37 +29,80 @@
 		},
 		{ href: resolve('/(app)/league'), label: 'League', paths: ['M6 20V11M12 20V5M18 20v-6'] }
 	];
+
+	/** The open tab, or -1 off the tabs (Me). */
+	const active = $derived(tabs.findIndex((t) => page.url.pathname.startsWith(t.href)));
 </script>
 
 <nav
 	style:view-transition-name="tab-bar"
 	aria-label="Main"
-	class="sticky bottom-0 z-10 grid grid-cols-4 border-t border-line bg-bg px-4 pt-1.5 pb-[max(1rem,env(safe-area-inset-bottom))]"
+	style:--shade="34px"
+	class="sticky bottom-0 isolate z-10 grid grid-cols-4 border-t border-line bg-bg px-4 pt-1.5 pb-[max(1rem,env(safe-area-inset-bottom))]"
 >
-	{#each tabs as tab (tab.href)}
-		{@const current = page.url.pathname.startsWith(tab.href)}
+	<!-- A circle of crema behind the open tab's icon; it slides to the next tab tapped. -->
+	<span class="pointer-events-none absolute inset-x-4 top-1.5 -z-10 h-13" aria-hidden="true">
+		<span
+			class="shade"
+			style:transform="translateX({Math.max(active, 0) * 100}%)"
+			style:opacity={active < 0 ? 0 : 1}
+		></span>
+	</span>
+	{#each tabs as tab, i (tab.href)}
+		{@const current = i === active}
 		<a
 			href={tab.href}
 			aria-current={current ? 'page' : undefined}
 			class={[
-				'flex min-h-13 press flex-col items-center justify-center gap-1 text-[11px] no-underline transition-colors',
+				'flex min-h-13 press flex-col items-center gap-0.5 text-[11px] leading-4 no-underline transition-colors',
 				current ? 'font-semibold text-accent-text' : 'font-medium text-muted'
 			]}
 		>
-			<svg
-				width="22"
-				height="22"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.7"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				aria-hidden="true"
-			>
-				{#each tab.paths as d (d)}<path {d} />{/each}
-			</svg>
+			<!-- The icon's square, the size of the shade: the icon sits at the circle's centre. -->
+			<span class="grid size-(--shade) place-items-center">
+				<svg
+					width="22"
+					height="22"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.7"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					{#each tab.paths as d (d)}<path {d} />{/each}
+				</svg>
+			</span>
 			{tab.label}
 		</a>
 	{/each}
 </nav>
+
+<style>
+	/* A quarter of the bar wide (one tab); the circle sits at its top centre, on the icon's square. */
+	.shade {
+		position: absolute;
+		inset: 0 auto 0 0;
+		width: 25%;
+		transition:
+			transform 340ms var(--ease-out),
+			opacity 200ms var(--ease-out);
+	}
+	.shade::before {
+		content: '';
+		position: absolute;
+		top: 0;
+		left: 50%;
+		width: var(--shade);
+		height: var(--shade);
+		translate: -50% 0;
+		border-radius: 50%;
+		background: color-mix(in oklab, var(--c-accent) 20%, transparent);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.shade {
+			transition: none;
+		}
+	}
+</style>

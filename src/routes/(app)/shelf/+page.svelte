@@ -33,9 +33,15 @@
 	/** Tilt of the card at each depth, alternating sides. */
 	const TILTS = [0, -3.5, 3, -2, 1.5];
 	let fanned = $state<Record<SupplyKind, boolean>>({ beans: false, milk: false });
+	/**
+	 * The cards are named for the view transition only while a stack glides: named
+	 * all the time, a page change would lift each one out of the page crossfade
+	 * and paint it on its own, over the tab bar.
+	 */
+	let gliding = $state(false);
 
 	/** Spread a stack into a list, or gather it back; the cards glide between the two. */
-	function toggleStack(kind: SupplyKind) {
+	async function toggleStack(kind: SupplyKind) {
 		const flip = async () => {
 			fanned[kind] = !fanned[kind];
 			await tick();
@@ -43,7 +49,9 @@
 		if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
 			void flip();
 		} else {
-			document.startViewTransition(flip);
+			gliding = true;
+			await tick();
+			void document.startViewTransition(flip).finished.finally(() => (gliding = false));
 		}
 	}
 	const finished = $derived(coffee.supplies.filter((s) => s.finished_at));
@@ -149,7 +157,7 @@
 							class="stack-item"
 							style:--i={i}
 							style:--tilt="{TILTS[Math.min(i, TILTS.length - 1)]}deg"
-							style:view-transition-name="supply-{s.id}"
+							style:view-transition-name={gliding ? `supply-${s.id}` : undefined}
 							inert={!open && i > 0}
 						>
 							{@render supplyCard(s)}

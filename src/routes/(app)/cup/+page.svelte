@@ -52,8 +52,12 @@
 	const credit = $derived(coffee.balance?.credit_cents ?? 0);
 	const shotsLeft = $derived(bag ? Math.max(0, bag.expected_units - bag.units_logged) : 0);
 	const portionsLeft = $derived(milk ? Math.max(0, milk.expected_units - milk.units_logged) : 0);
-	/** Only worth a mention when it is nearly gone: time to buy the next one. */
-	const LOW = 5;
+	/**
+	 * Only worth a mention when it is nearly gone, time to buy the next one: the
+	 * last fifth, and at most 5 left (a litre of milk is only about 6 portions).
+	 */
+	const low = (left: number, expected: number) =>
+		left <= Math.min(5, Math.max(1, Math.round(expected / 5)));
 
 	const label = $derived(`Log a ${units === 1 ? 'single' : 'double'}`);
 
@@ -152,25 +156,30 @@
 			onclick={logMilk}
 			aria-label={milk ? `Add milk (${milk.name})` : 'Add milk (none on the shelf)'}
 			class={[
-				'flex min-h-13 press items-center gap-1.5 pill border border-line px-4 text-sm font-medium text-text',
+				'relative isolate flex min-h-13 press items-center gap-1.5 overflow-hidden pill border border-line px-4 text-sm font-medium text-text',
 				!milk && 'opacity-50'
 			]}
 		>
-			<svg
-				width="16"
-				height="16"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="2"
-				stroke-linecap="round"
-				stroke-linejoin="round"
-				aria-hidden="true"
-			>
-				<path d="M8 2h8M9 2v3l-3 4v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9l-3-4V2" /><path
-					d="M6 13h12"
-				/>
-			</svg>
+			<!-- Each portion: a wave of milk rises through the pill while the carton tips to pour it. -->
+			{#key milkPour}
+				{#if milkPour}<span class="milk-wave" aria-hidden="true"></span>{/if}
+				<svg
+					class={[milkPour && 'milk-tip']}
+					width="16"
+					height="16"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<path d="M8 2h8M9 2v3l-3 4v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V9l-3-4V2" /><path
+						d="M6 13h12"
+					/>
+				</svg>
+			{/key}
 			Milk
 		</button>
 	</div>
@@ -203,7 +212,7 @@
 			{#if bag}
 				<a href={resolve('/(app)/shelf')} class="text-sm text-muted no-underline">
 					<span class="font-medium text-text">{bag.name}</span>
-					{#if shotsLeft <= LOW}
+					{#if bag && low(shotsLeft, bag.expected_units)}
 						· nearly finished (~{shotsLeft} left)
 					{/if}
 				</a>
@@ -222,7 +231,7 @@
 			{#if milk}
 				<a href={resolve('/(app)/shelf')} class="text-sm text-muted no-underline">
 					<span class="font-medium text-text">{milk.name}</span>
-					{#if portionsLeft <= LOW}
+					{#if low(portionsLeft, milk.expected_units)}
 						· nearly finished (~{portionsLeft} left)
 					{/if}
 				</a>
@@ -240,3 +249,47 @@
 		</div>
 	</div>
 </div>
+
+<style>
+	/* A wave of milk: rises from below with a rounded crest, covers the pill, then thins away. */
+	.milk-wave {
+		position: absolute;
+		inset: 100% -12% auto;
+		z-index: -1;
+		height: 150%;
+		border-radius: 50% 50% 0 0 / 28% 28% 0 0;
+		background: color-mix(in oklab, var(--c-porcelain) 40%, transparent);
+		animation: milk-rise 1000ms ease-out forwards;
+	}
+	@keyframes milk-rise {
+		0% {
+			transform: translateY(0);
+		}
+		50% {
+			transform: translateY(-82%);
+			opacity: 1;
+		}
+		100% {
+			transform: translateY(-86%);
+			opacity: 0;
+		}
+	}
+	/* The carton tips forward to pour, and rights itself. */
+	.milk-tip {
+		transform-origin: 30% 90%;
+		animation: milk-tip 620ms var(--ease-in-out);
+	}
+	@keyframes milk-tip {
+		40% {
+			transform: rotate(-24deg);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.milk-wave {
+			display: none;
+		}
+		.milk-tip {
+			animation: none;
+		}
+	}
+</style>

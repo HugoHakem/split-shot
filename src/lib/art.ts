@@ -180,12 +180,13 @@ const LEAF: Art = {
  * The swan: rings of foam laid by the wiggle, the body and its wing feather by
  * feather up to the tip, then the head dropped on the far side and the neck
  * pulled through from it into the body. Drawn in 1000 × 1000, where the coffee
- * is an ellipse (490 × 397) around (500, 406): the scale makes it round.
+ * is an ellipse (490 × 397) around (500, 406): the scale makes it round, and
+ * the frame centres the swan itself (its wing tip ran close to the rim).
  */
 const SWAN: Art = {
 	id: 'swan',
 	name: 'Swan',
-	frame: { centre: [500, 406], scale: [84 / 490, 84 / 397], turn: 0 },
+	frame: { centre: [500, 342], scale: [84 / 490, 84 / 397], turn: 0 },
 	paints: {
 		foam: {
 			x1: 0.15,
