@@ -208,22 +208,23 @@
 											/>
 										{/each}
 									</g>
-								</g>
-								<g transform="translate(1.2 2.4)">
+									<!-- The heart settles into the top row; the pull-through runs out of its point. -->
+									<g transform="translate(1.2 2.4)">
+										<path
+											class="layer shade"
+											d={HEART}
+											style:--at="{MILK.c}ms"
+											style:--for="{BLOOM}ms"
+										/>
+									</g>
 									<path
-										class="layer shade"
+										class="layer"
 										d={HEART}
+										filter="url(#foam)"
 										style:--at="{MILK.c}ms"
 										style:--for="{BLOOM}ms"
 									/>
 								</g>
-								<path
-									class="layer"
-									d={HEART}
-									filter="url(#foam)"
-									style:--at="{MILK.c}ms"
-									style:--for="{BLOOM}ms"
-								/>
 							</svg>
 						{/if}
 					{/key}

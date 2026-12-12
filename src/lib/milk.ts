@@ -61,7 +61,7 @@ function leaf(x: number, y: number, w: number, h: number, th: number, side: 1 | 
  */
 export const ROSETTA: Leaf[] = (() => {
 	const rows: Leaf[] = [];
-	let y = 148;
+	let y = 139;
 	for (let i = 0; i < ROWS; i++) {
 		const k = i / (ROWS - 1);
 		const w = 50 - 34 * k;
@@ -75,28 +75,28 @@ export const ROSETTA: Leaf[] = (() => {
 	return rows;
 })();
 
-/** The small heart dropped at the top before the pull-through. */
+/** The small heart dropped at the top, its point settling into the top row; the pull-through starts from it. */
 export const HEART =
-	'M84 56 C 72 49, 68 37, 75 33.5 C 80 31.5, 84 35, 84 40 C 84 35, 88 31.5, 93 33.5 C 100 37, 96 49, 84 56 Z';
+	'M84 70 C 71 62, 66 49, 74 45 C 79.5 42.5, 84 46, 84 51 C 84 46, 88.5 42.5, 94 45 C 102 49, 97 62, 84 70 Z';
 
 /**
- * The pull-through: from under the heart down through every row, cutting a thin
+ * The pull-through: from the heart's point down through every row, cutting a thin
  * line through the milk so the crema shows between each pair of leaves.
  */
-export const STEM = Array.from({ length: 21 }, (_, i) => {
-	const y = 54 + i * 5;
+export const STEM = Array.from({ length: 17 }, (_, i) => {
+	const y = 61 + i * 5;
 	return `${i ? 'L' : 'M'}${r1(spineX(y))} ${y}`;
 }).join(' ');
 
 /** Where the stream lands over time (ms → y), in the coffee's box. */
 const PATH: [number, number][] = [
-	[0, 152],
+	[0, 142],
 	...ROSETTA.map((leaf): [number, number] => [leaf.at, leaf.y]),
-	[MILK.c, 46],
-	[MILK.pull - 20, 48],
-	[MILK.pull + 20, 54],
-	[MILK.lift, 152],
-	[MILK.end, 152]
+	[MILK.c, 56],
+	[MILK.pull - 20, 58],
+	[MILK.pull + 20, 60],
+	[MILK.lift, 142],
+	[MILK.end, 142]
 ];
 
 const smooth = (x: number) => x * x * (3 - 2 * x);
