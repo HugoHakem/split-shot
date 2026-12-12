@@ -3,7 +3,7 @@
 	import { coffee } from '#lib/coffee.svelte.js';
 	import { errorMessage, formatMoney, parseMoney, paypalHandleFrom } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
-	import { pot } from '#lib/pot.svelte.js';
+	import { pot, type Entry } from '#lib/pot.svelte.js';
 	import { supabase } from '#lib/supabase.js';
 	import { ui } from '#lib/ui.js';
 
@@ -35,6 +35,30 @@
 	// ── Top-ups to confirm ──
 	const decide = (id: string, confirm: boolean) =>
 		act(() => supabase.rpc('decide_top_up', { p_entry: id, p_confirm: confirm }));
+
+	// ── Reverse a payment recorded by mistake ──
+	let reversing = $state<string | null>(null);
+	let reverseNote = $state('');
+	let showAllSettled = $state(false);
+	const settled = $derived(showAllSettled ? pot.settled : pot.settled.slice(0, 5));
+
+	/** "Ana topped up" or "Paid back to Ana". */
+	const describe = (entry: Entry) =>
+		entry.kind === 'refund'
+			? `Paid back to ${nameOf(entry.entry_shares[0]?.participant_id ?? '')}`
+			: `${nameOf(entry.paid_by)} topped up`;
+
+	function startReverse(id: string) {
+		reversing = id;
+		reverseNote = '';
+	}
+
+	async function reverse(id: string) {
+		const note = reverseNote;
+		if (await act(() => supabase.rpc('reverse_entry', { p_entry: id, p_note: note }))) {
+			reversing = null;
+		}
+	}
 
 	// ── Pay someone back ──
 	let paying = $state<string | null>(null);
@@ -150,6 +174,76 @@
 				</ul>
 			{/if}
 		</section>
+
+		<!-- Recent payments, reversible -->
+		{#if pot.settled.length > 0}
+			<section class="flex flex-col gap-2" aria-labelledby="recent">
+				<h2 id="recent" class={ui.label}>Recent payments</h2>
+				<ul class="flex flex-col">
+					{#each settled as entry (entry.id)}
+						<li class="flex flex-col border-b border-line py-2 last:border-0">
+							<div class="flex min-h-11 items-center gap-3">
+								<span class="min-w-0 flex-1">
+									<span class="block truncate font-medium">{describe(entry)}</span>
+									<span class="text-sm text-muted">
+										{money(entry.amount_cents)} · {when.format(new Date(entry.created_at))}
+									</span>
+								</span>
+								{#if reversing !== entry.id}
+									<button
+										type="button"
+										class={[ui.link, 'text-sm text-muted']}
+										onclick={() => startReverse(entry.id)}
+									>
+										Reverse
+									</button>
+								{/if}
+							</div>
+							{#if reversing === entry.id}
+								<div class="mt-1 mb-2 flex flex-col gap-3 squircle-box bg-surface2 p-4">
+									<p class="text-sm leading-relaxed">
+										Recorded by mistake? Reversing cancels it: balances and the pot's cash go back
+										to how they were without it. It stays in the activity as reversed.
+									</p>
+									<label class="flex flex-col gap-1">
+										<span class="text-sm text-muted">Why (optional)</span>
+										<input
+											class={ui.input}
+											name="reverse-note"
+											maxlength="200"
+											placeholder="Wrong amount"
+											bind:value={reverseNote}
+										/>
+									</label>
+									<div class="flex gap-2">
+										<button type="button" class={ui.secondary} onclick={() => (reversing = null)}>
+											Keep it
+										</button>
+										<button
+											type="button"
+											class={ui.primary}
+											disabled={busy}
+											onclick={() => reverse(entry.id)}
+										>
+											Reverse it
+										</button>
+									</div>
+								</div>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+				{#if pot.settled.length > 5}
+					<button
+						type="button"
+						class={[ui.link, 'self-start text-sm']}
+						onclick={() => (showAllSettled = !showAllSettled)}
+					>
+						{showAllSettled ? 'Show fewer' : `Show all ${pot.settled.length}`}
+					</button>
+				{/if}
+			</section>
+		{/if}
 
 		<!-- Balances -->
 		<section class="flex flex-col gap-2" aria-labelledby="balances">

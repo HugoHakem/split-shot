@@ -4,17 +4,22 @@ import { clearOnSwitch, group } from './group.svelte.js';
 import { supabase } from './supabase.js';
 
 export type PotStatus = Database['public']['Functions']['get_pot_status']['Returns'][number];
-export type Entry = Tables<'entries'>;
+export type Entry = Tables<'entries'> & { entry_shares: { participant_id: string }[] };
 
-/** The pot: its cash, everyone's balance and the recent top-ups. */
+/** The pot: its cash, everyone's balance and the recent top-ups and pay-backs. */
 class PotState {
 	status = $state<PotStatus | null>(null);
 	balances = $state<Balance[]>([]);
-	topUps = $state<Entry[]>([]);
+	payments = $state<Entry[]>([]);
 	loaded = $state(false);
 
 	get pending(): Entry[] {
-		return this.topUps.filter((e) => e.status === 'pending');
+		return this.payments.filter((e) => e.kind === 'top_up' && e.status === 'pending');
+	}
+
+	/** Confirmed top-ups and pay-backs, newest first: the treasurer can reverse one recorded by mistake. */
+	get settled(): Entry[] {
+		return this.payments.filter((e) => e.status === 'confirmed' && !e.reversed_at);
 	}
 
 	get myPending(): Entry[] {
@@ -39,8 +44,8 @@ class PotState {
 			supabase.rpc('get_balances'),
 			supabase
 				.from('entries')
-				.select('*')
-				.eq('kind', 'top_up')
+				.select('*, entry_shares(participant_id)')
+				.in('kind', ['top_up', 'refund'])
 				.order('created_at', { ascending: false })
 				.limit(50)
 		]);
@@ -51,14 +56,14 @@ class PotState {
 		}
 		this.status = status.data[0] ?? null;
 		this.balances = balances.data;
-		this.topUps = topUps.data;
+		this.payments = topUps.data;
 		this.loaded = true;
 	}
 
 	clear(): void {
 		this.status = null;
 		this.balances = [];
-		this.topUps = [];
+		this.payments = [];
 		this.loaded = false;
 	}
 }
