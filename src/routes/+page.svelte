@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Logo from '#lib/components/Logo.svelte';
+	import Wordmark from '#lib/components/Wordmark.svelte';
 	import { group } from '#lib/group.svelte.js';
 	import { auth } from '#lib/session.svelte.js';
 	import { ui } from '#lib/ui.js';
@@ -19,13 +19,7 @@
 <main
 	class="mx-auto flex min-h-dvh max-w-md flex-col px-6 pt-[max(1.75rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]"
 >
-	<header class="flex items-center justify-between">
-		<span class="flex items-center gap-2.5">
-			<Logo class="size-9" />
-			<span class="font-display text-[26px] leading-none font-bold tracking-[-0.035em]">
-				Split Shot
-			</span>
-		</span>
+	<header class="flex items-center justify-end">
 		<a
 			href={resolve('/guide')}
 			class="-mr-3 flex min-h-11 press items-center px-3 text-[15px] font-medium text-muted no-underline"
@@ -34,7 +28,7 @@
 		</a>
 	</header>
 
-	<Logo variant="hero" class="hero mt-10 size-[240px] self-center" />
+	<Wordmark class="hero mt-8 w-[300px] max-w-full self-center" />
 
 	<div class="mt-10 flex flex-col gap-3.5">
 		<h1 class="font-display text-5xl leading-[0.98] font-bold tracking-[-0.04em]">
@@ -56,7 +50,7 @@
 </main>
 
 <style>
-	/* The cup settles onto the page once, on first load. */
+	/* The wordmark settles onto the page once, on first load. */
 	:global(.hero) {
 		animation: settle 600ms var(--ease-out) both;
 	}
