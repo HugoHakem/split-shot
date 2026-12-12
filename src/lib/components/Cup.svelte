@@ -12,7 +12,7 @@
 	 */
 	import MilkStream from './MilkStream.svelte';
 	import PourStream from './PourStream.svelte';
-	import { CUT, HEART, MILK, ROSETTA } from '#lib/milk.js';
+	import { CUT, HEART, MILK, ROSETTA, WINGS } from '#lib/milk.js';
 	import type { Point } from '#lib/pour.js';
 
 	interface Props {
@@ -195,7 +195,7 @@
 								<g mask="url(#pull)">
 									<!-- Darker crema where each leaf pushed it aside, then the foam on top. -->
 									<g transform="translate(1.2 2.4)">
-										{#each ROSETTA as leaf (leaf.d)}
+										{#each [...WINGS, ...ROSETTA] as leaf (leaf.d)}
 											<path
 												class="layer shade"
 												d={leaf.d}
@@ -204,8 +204,19 @@
 											/>
 										{/each}
 									</g>
+									<!-- The chevrons down the middle: darker crema in each tail's hollow. -->
+									<g class="chevrons">
+										{#each ROSETTA as row (row.d)}
+											<path
+												class="layer chevron"
+												d={row.chevron}
+												style:--at="{row.at}ms"
+												style:--for="{BLOOM}ms"
+											/>
+										{/each}
+									</g>
 									<g filter="url(#foam)">
-										{#each ROSETTA as leaf (leaf.d)}
+										{#each [...WINGS, ...ROSETTA] as leaf (leaf.d)}
 											<path
 												class="layer"
 												d={leaf.d}
@@ -378,6 +389,13 @@
 		fill-rule: evenodd;
 		transform-box: fill-box;
 		transform-origin: 50% 100%;
+	}
+	.layer.chevron {
+		fill: #6b3410;
+		fill-opacity: 0.34;
+	}
+	.chevrons {
+		filter: blur(0.45px);
 	}
 	.layer.shade {
 		fill: #7a3f16;

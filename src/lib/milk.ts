@@ -32,71 +32,131 @@ export interface Leaf {
 }
 
 const ROWS = 6;
-const STEP = (MILK.c - MILK.a) / ROWS;
+// The wings take the first step, then one per row; the heart lands at c.
+const STEP = (MILK.c - MILK.a) / (ROWS + 1);
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /** The middle line sways gently, as a hand-poured one does. */
 export const spineX = (y: number) => 84 + 1.4 * Math.sin(((y - 50) * Math.PI) / 48);
 
+type V = [number, number];
+
+/** One fluke's size: how far out (w) and up (h) its tip sits from the lowest point. */
+interface Fluke {
+	w: number;
+	h: number;
+}
+
 /**
  * A whale's tail seen from behind, as one closed contour: from its lowest point
  * (x, y) on the middle line, the lower edge sweeps out and up to each fluke's
- * tip, and the upper edge comes back down into the notch, n above the lowest
- * point. `lift` raises the lower edge and `drop` lowers the upper edge, which
- * gives the inner contour of the outline; the tips stay put, so the outline
- * comes to a point there.
+ * tip, which curls back in, and the upper edge comes back down into the notch,
+ * n above the lowest point. The two flukes may differ slightly, as in a poured
+ * one. `lift` raises the lower edge and `drop` lowers the upper edge, most
+ * around the fluke's outer middle and least near the tip, which gives the inner
+ * contour of the outline: thin by the middle line, full in the belly, running
+ * to a point at the tip.
  */
-function tail(x: number, y: number, w: number, h: number, n: number, lift = 0, drop = 0): string {
+function tail(x: number, y: number, R: Fluke, L: Fluke, n: number, lift = 0, drop = 0): string {
 	const P = (dx: number, dy: number) => `${r1(x + dx)} ${r1(y - dy)}`;
-	const lower: [number, number][] = [
-		[w * 0.22, h * 0.2 + lift],
-		[w * 1.12 - lift * 0.4, h * 0.22 + lift * 0.5]
-	];
-	const upper: [number, number][] = [
-		[w * 0.9 - drop * 0.4, h * 0.72 - drop * 0.6],
-		[w * 0.3, n + h * 0.22 - drop]
-	];
-	const tip: [number, number] = [w, h];
-	const notch: [number, number] = [0, n - drop];
-	const m = ([dx, dy]: [number, number]): [number, number] => [-dx, dy];
-	const C = (c1: [number, number], c2: [number, number], end: [number, number]) =>
-		`C${P(...c1)} ${P(...c2)} ${P(...end)}`;
+	const half = ({ w, h }: Fluke, side: 1 | -1) => {
+		const X = ([dx, dy]: V): V => [side * dx, dy];
+		return {
+			lower: [X([w * 0.22, h * 0.2 + lift * 0.6]), X([w * 1.2 - lift * 1.6, h * 0.2 + lift * 1.5])],
+			upper: [
+				X([w * 0.92 - drop * 1.4, h * 0.74 - drop * 1.3]),
+				X([w * 0.3, n + h * 0.22 - drop * 0.5])
+			],
+			tip: X([w * 0.97, h])
+		};
+	};
+	const r = half(R, 1);
+	const l = half(L, -1);
+	const C = (c1: V, c2: V, end: V) => `C${P(...c1)} ${P(...c2)} ${P(...end)}`;
+	const notch: V = [0, n - drop];
 	return [
 		`M${P(0, lift)}`,
-		C(lower[0], lower[1], tip),
-		C(upper[0], upper[1], notch),
-		C(m(upper[1]), m(upper[0]), m(tip)),
-		C(m(lower[1]), m(lower[0]), [0, lift]),
+		C(r.lower[0], r.lower[1], r.tip),
+		C(r.upper[0], r.upper[1], notch),
+		C(l.upper[1], l.upper[0], l.tip),
+		C(l.lower[1], l.lower[0], [0, lift]),
 		'Z'
 	].join(' ');
+}
+
+/** A small, repeatable wobble per row (no randomness, so every render matches). */
+const wobble = (i: number, salt: number) => Math.sin(i * 12.9898 + salt * 78.233) * 0.5;
+
+/** One row of the rosetta: the tail, the darker crema in its hollow, and its timing. */
+export interface Row extends Leaf {
+	/** Darker crema in the tail's hollow, by the middle line: the chevrons down the rosetta. */
+	chevron: string;
 }
 
 /**
  * The rows, in the coffee's own 168 × 168 box, widest first, each tail nesting
  * in the notch of the one below. Each is drawn as its outer and inner contours
  * in one path (filled even-odd), so only the outline is milk and the coffee
- * shows inside, as in a real rosetta. The outline is thickest along the bottom
- * and runs to a point at each fluke.
+ * shows inside, as in a real rosetta. Each row varies a little in width and in
+ * the balance of its two flukes.
  */
 const LAYOUT = (() => {
-	const rows: Leaf[] = [];
-	let y = 141;
+	const rows: Row[] = [];
+	let y = 140;
 	let notch = 0;
 	for (let i = 0; i < ROWS; i++) {
 		const k = i / (ROWS - 1);
-		const w = 48 - 28 * k;
-		const h = w * 0.72 + 4;
+		const w = (44 - 25 * k) * (1 + 0.08 * wobble(i, 1));
+		const h = w * 0.74 + 4;
+		const lean = 0.07 * wobble(i, 2);
+		const R = { w: w * (1 + lean), h: h * (1 - lean * 0.6) };
+		const L = { w: w * (1 - lean), h: h * (1 + lean * 0.6) };
 		const n = h * 0.55;
-		const t = 3.9 - 1.6 * k;
+		const t = 3.4 - 1.4 * k;
 		const x = spineX(y);
-		const d = `${tail(x, y, w, h, n)} ${tail(x, y, w, h, n, t, t * 0.6)}`;
-		rows.push({ d, y, at: MILK.a + i * STEP });
+		const d = `${tail(x, y, R, L, n)} ${tail(x, y, R, L, n, t, t * 0.6)}`;
+		const small = (f: Fluke) => ({ w: f.w * 0.5, h: f.h * 0.46 });
+		const chevron = tail(x, y - t - 0.6, small(R), small(L), n * 0.3);
+		rows.push({ d, chevron, y, at: MILK.a + STEP + i * STEP });
 		notch = y - n;
 		y -= n + 1.2;
 	}
 	return { rows, notch };
 })();
-export const ROSETTA: Leaf[] = LAYOUT.rows;
+export const ROSETTA: Row[] = LAYOUT.rows;
+
+/**
+ * A wing: a tapering crescent of milk from `base`, bellying out along the rim
+ * through `c1` and `c2` to a pointed `tip`, `th` thick at its fullest.
+ */
+function wing(base: V, c1: V, c2: V, tip: V, th: number): string {
+	const P = ([x, y]: V) => `${r1(x)} ${r1(y)}`;
+	const inward = ([x, y]: V, k: number): V => [
+		x + (84 - x) * k * 0.012 * th,
+		y + (84 - y) * k * 0.012 * th
+	];
+	return `M${P(base)} C${P(c1)} ${P(c2)} ${P(tip)} C${P(inward(c2, 1.2))} ${P(inward(c1, 1))} ${P(base)}Z`;
+}
+
+/**
+ * The wings that frame a rosetta: the first wiggle spreads the milk wide at
+ * the base, and it sweeps up along the rim on each side. Poured first.
+ */
+export const WINGS: Leaf[] = (() => {
+	const mirror = ([x, y]: V): V => [168 - x, y];
+	const right: [V, V, V, V, number][] = [
+		[[100, 154], [146, 150], [158, 104], [144, 64], 9],
+		[[104, 144], [134, 140], [146, 110], [136, 84], 7]
+	];
+	const wings: Leaf[] = [];
+	right.forEach(([b, c1, c2, t, th], i) => {
+		// The left side is a touch shorter and lower: a hand is never quite even.
+		const left = [b, c1, c2, [t[0], t[1] + 6] as V].map(mirror) as [V, V, V, V];
+		const d = `${wing(b, c1, c2, t, th)} ${wing(...left, th * 0.92)}`;
+		wings.push({ d, y: b[1], at: MILK.a + i * (STEP / 2) });
+	});
+	return wings;
+})();
 
 /** The heart's point: just inside the top tail's notch. */
 const POINT = r1(LAYOUT.notch + 2.5);
