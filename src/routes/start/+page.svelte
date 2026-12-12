@@ -42,7 +42,7 @@
 <Screen title="Start a group" back={resolve('/')}>
 	<p class="mt-4 leading-relaxed text-muted">
 		You'll run the pot to begin with, and can hand it over later. Then share the invite link with
-		your lab.
+		everyone.
 	</p>
 
 	<form class="mt-8 flex flex-1 flex-col gap-5" onsubmit={create}>
@@ -54,7 +54,7 @@
 				bind:value={groupName}
 				required
 				maxlength="60"
-				placeholder="Lab 3 coffee"
+				placeholder="3rd floor coffee"
 				autocomplete="off"
 			/>
 		</label>

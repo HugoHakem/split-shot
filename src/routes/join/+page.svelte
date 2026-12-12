@@ -18,7 +18,7 @@
 
 <Screen title="Join a group" back={resolve('/')}>
 	<p class="mt-4 leading-relaxed text-muted">
-		Open the invite link you were sent, or paste it here. Ask whoever runs your lab's coffee for
+		Open the invite link you were sent, or paste it here. Ask whoever runs your group's coffee for
 		one.
 	</p>
 	<form class="mt-8 flex flex-1 flex-col gap-5" onsubmit={open}>

@@ -5,9 +5,9 @@
   </picture>
 </h1>
 
-**Your lab's coffee, fairly split.** Tap the cup for every coffee, top up a shared pot now and then, and when a bag of beans runs out everyone pays for what they drank.
+**Shared coffee, fairly split.** Tap the cup for every coffee, top up a shared pot now and then, and when a bag of beans runs out everyone pays for what they drank.
 
-Split Shot is a small, open-source web app you install on your phone's home screen. Each group (a lab, a team, a flat) runs its own pot, looked after by one person.
+Split Shot is a small, open-source web app you install on your phone's home screen. Each group (a lab, an office, a flat, a club) runs its own pot, looked after by one person. It began as one research lab's coffee counter.
 
 > **Status:** v2 rewrite on the `v2` branch, getting ready for a first release. See [docs/REWRITE_PLAN.md](docs/REWRITE_PLAN.md). The previous Astro version is tagged `v1-astro`.
 
@@ -18,7 +18,7 @@ Split Shot is a small, open-source web app you install on your phone's home scre
 - **The shelf**: beans and milk in use, each with its price and who paid. While open, the cost per coffee is estimated; when finished, the price is split by what each person logged.
 - **The pot**: top up by PayPal or however your group agrees; the person running the pot confirms it. Balances are always worked out from the full history.
 - **League**: who drank the most this month, plus a few friendly awards.
-- **Several groups**: a lab and a tea club, say, switched from the group name.
+- **Several groups**: your office and a tea club, say, switched from the group name.
 - **Installable** on iPhone and Android, light and dark themes.
 
 ## Documentation
@@ -74,4 +74,4 @@ Sign-in codes sent by email land in the local test mailbox at http://127.0.0.1:5
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). This covers the whole repository, including the Split Shot wordmark, the app icon and the latte art, which were made for the project and are distributed with it.

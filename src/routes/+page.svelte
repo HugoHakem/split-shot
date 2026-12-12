@@ -15,7 +15,7 @@
 	});
 </script>
 
-<svelte:head><title>Split Shot · your lab's coffee, fairly split</title></svelte:head>
+<svelte:head><title>Split Shot · shared coffee, fairly split</title></svelte:head>
 
 <main
 	class="mx-auto flex min-h-dvh max-w-md flex-col px-6 pt-[max(1.75rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]"
@@ -34,7 +34,7 @@
 
 	<div class="mt-10 flex flex-col gap-3.5">
 		<h1 class="font-display text-5xl leading-[0.98] font-bold tracking-[-0.04em]">
-			Your lab's coffee, fairly split.
+			Shared coffee, fairly split.
 		</h1>
 		<p class="leading-relaxed text-muted">
 			Tap the cup for every shot. Top up the pot now and then. When a bag runs out, everyone pays

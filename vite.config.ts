@@ -26,7 +26,8 @@ export default defineConfig({
 				manifest: {
 					name: 'Split Shot',
 					short_name: 'Split Shot',
-					description: 'Share a lab coffee pot: log shots, top up the pot, split each bag fairly.',
+					description:
+						'Shared coffee, fairly split: log shots, top up a shared pot, split each bag by what everyone drank.',
 					theme_color: '#17100C',
 					background_color: '#17100C',
 					display: 'standalone',

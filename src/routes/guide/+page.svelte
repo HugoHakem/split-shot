@@ -41,19 +41,19 @@
 			How it works
 		</h1>
 		<p class="mt-4 leading-relaxed text-muted">
-			Split Shot keeps a lab's shared coffee fair. Everyone taps the cup for each coffee they make.
-			Beans and milk are bought from a shared pot, and when a bag runs out its price is split by
-			what each person actually drank.
+			Split Shot keeps a shared coffee pot fair, for a lab, an office, a flat or a club. Everyone
+			taps the cup for each coffee they make. Beans and milk are bought from a shared pot, and when
+			a bag runs out its price is split by what each person actually drank.
 		</p>
 
 		<section id="start">
 			<h2>Getting started</h2>
 			<p>
-				One person <strong>starts a group</strong> for the lab and shares its invite link. Everyone else
-				opens the link and picks a name: no account or password is needed.
+				One person <strong>starts a group</strong> and shares its invite link. Everyone else opens the
+				link and picks a name: no account or password is needed.
 			</p>
 			<p>
-				You can be in <strong>several groups</strong>, say your lab and a tea club, and switch
+				You can be in <strong>several groups</strong>, say your office and a tea club, and switch
 				between them by tapping the group's name at the top.
 			</p>
 			<p>
@@ -138,7 +138,7 @@
 			</p>
 			<a href={DEV_DOCS} class={[ui.secondary, 'mt-2 no-underline']}>Developer docs</a>
 			<p class="text-center text-sm">
-				Useful to your lab? Consider
+				Useful to your group? Consider
 				<a href={REPO} class="font-medium text-accent-text underline underline-offset-4">
 					giving it a star
 				</a>.
