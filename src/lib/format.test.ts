@@ -3,6 +3,7 @@ import {
 	coffeesLabel,
 	errorMessage,
 	formatMoney,
+	guessCurrency,
 	initials,
 	inviteCodeFrom,
 	parseMoney,
@@ -88,5 +89,21 @@ describe('coffeesLabel', () => {
 		expect(coffeesLabel(3, 3)).toBe('3 coffees');
 		expect(coffeesLabel(1, 2)).toBe('1 coffee (2 shots)');
 		expect(coffeesLabel(2, 3, true)).toBe('2 (3 shots)');
+	});
+});
+
+describe('guessCurrency', () => {
+	it('follows the browser region', () => {
+		expect(guessCurrency(['en-GB'])).toBe('GBP');
+		expect(guessCurrency(['fr-FR'])).toBe('EUR');
+		expect(guessCurrency(['de-CH'])).toBe('CHF');
+		expect(guessCurrency(['en-US'])).toBe('USD');
+	});
+	it('fills in a likely region for a bare language', () => {
+		expect(guessCurrency(['de'])).toBe('EUR');
+	});
+	it('skips regions it has no currency for, then falls back to pounds', () => {
+		expect(guessCurrency(['ja-JP', 'es-ES'])).toBe('EUR');
+		expect(guessCurrency(['ja-JP'])).toBe('GBP');
 	});
 });

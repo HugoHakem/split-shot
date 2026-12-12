@@ -541,7 +541,11 @@ export type Database = {
 				Returns: string;
 			};
 			cancel_top_up: { Args: { p_entry: string }; Returns: undefined };
-			create_group: { Args: { p_display_name: string; p_name: string }; Returns: string };
+			claim_ownership: { Args: Record<PropertyKey, never>; Returns: undefined };
+			create_group: {
+				Args: { p_currency?: string; p_display_name: string; p_name: string };
+				Returns: string;
+			};
 			decide_top_up: { Args: { p_confirm: boolean; p_entry: string }; Returns: undefined };
 			delete_group: { Args: Record<PropertyKey, never>; Returns: undefined };
 			finish_supply: { Args: { p_supply: string }; Returns: undefined };
@@ -656,7 +660,9 @@ export type Database = {
 			leave_group: { Args: Record<PropertyKey, never>; Returns: undefined };
 			log_coffee: { Args: { p_bag?: string; p_units: number }; Returns: string };
 			log_milk: { Args: { p_supply?: string }; Returns: string };
+			mark_seen: { Args: Record<PropertyKey, never>; Returns: undefined };
 			my_group_id: { Args: Record<PropertyKey, never>; Returns: string };
+			ownership_claim: { Args: Record<PropertyKey, never>; Returns: number };
 			pay_back_member: {
 				Args: { p_amount_cents: number; p_note?: string; p_participant: string };
 				Returns: string;
@@ -671,6 +677,7 @@ export type Database = {
 			request_top_up: { Args: { p_amount_cents: number; p_note?: string }; Returns: string };
 			restore_group: { Args: Record<PropertyKey, never>; Returns: string };
 			reverse_entry: { Args: { p_entry: string; p_note?: string }; Returns: undefined };
+			set_currency: { Args: { p_currency: string }; Returns: undefined };
 			set_display_name: { Args: { p_display_name: string }; Returns: undefined };
 			set_treasurer: { Args: { p_participant: string }; Returns: undefined };
 			toggle_bean_note: { Args: { p_bag: string; p_note: string }; Returns: boolean };

@@ -10,6 +10,9 @@ export default defineConfig({
 	workers: 1,
 	use: {
 		...devices['Pixel 7'],
+		// A British phone: new groups default to pounds (from the browser's region),
+		// which the money assertions expect.
+		locale: 'en-GB',
 		baseURL: 'http://localhost:4173',
 		reducedMotion: 'reduce',
 		// Locally, the installed Google Chrome; CI installs Playwright's own browser.

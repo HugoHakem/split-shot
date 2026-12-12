@@ -78,3 +78,73 @@ export function coffeesLabel(coffees: number, shots: number, short = false): str
 	const word = short ? '' : coffees === 1 ? ' coffee' : ' coffees';
 	return shots === coffees ? `${coffees}${word}` : `${coffees}${word} (${shots} shots)`;
 }
+
+/**
+ * Currencies a group can use: all with cents, as amounts are stored in
+ * hundredths. The same list as internal.clean_currency in the database.
+ */
+export const CURRENCIES = [
+	'GBP',
+	'EUR',
+	'USD',
+	'CHF',
+	'CAD',
+	'AUD',
+	'NZD',
+	'SEK',
+	'NOK',
+	'DKK',
+	'PLN',
+	'CZK',
+	'INR',
+	'BRL',
+	'MXN',
+	'ZAR'
+] as const;
+export type Currency = (typeof CURRENCIES)[number];
+
+/** "Pound sterling (£)", in the reader's language. */
+export function currencyLabel(code: string): string {
+	const name = new Intl.DisplayNames(undefined, { type: 'currency' }).of(code) ?? code;
+	const symbol =
+		new Intl.NumberFormat(undefined, {
+			style: 'currency',
+			currency: code,
+			currencyDisplay: 'narrowSymbol'
+		})
+			.formatToParts(0)
+			.find((p) => p.type === 'currency')?.value ?? code;
+	return symbol === code ? `${name} (${code})` : `${name} (${symbol})`;
+}
+
+const EURO_REGIONS = new Set(
+	'AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK'.split(' ')
+);
+const REGION_CURRENCY: Record<string, Currency> = {
+	GB: 'GBP',
+	US: 'USD',
+	CH: 'CHF',
+	CA: 'CAD',
+	AU: 'AUD',
+	NZ: 'NZD',
+	SE: 'SEK',
+	NO: 'NOK',
+	DK: 'DKK',
+	PL: 'PLN',
+	CZ: 'CZK',
+	IN: 'INR',
+	BR: 'BRL',
+	MX: 'MXN',
+	ZA: 'ZAR'
+};
+
+/** A best guess from the browser's region (en-GB → GBP, fr-FR → EUR); GBP otherwise. */
+export function guessCurrency(languages: readonly string[] = navigator.languages): Currency {
+	for (const tag of languages) {
+		const region = new Intl.Locale(tag).maximize().region;
+		if (!region) continue;
+		if (EURO_REGIONS.has(region)) return 'EUR';
+		if (region in REGION_CURRENCY) return REGION_CURRENCY[region];
+	}
+	return 'GBP';
+}

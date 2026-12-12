@@ -27,6 +27,8 @@ One readable setup file, `supabase/migrations/0001_init.sql`, in sections: table
 - **Which group.** `internal.me()` and `public.my_group_id()` read the request's `x-group-id` header and narrow the caller's own memberships to it. The header grants nothing: naming a group you are not in returns nothing.
 - **Money is a ledger**, modelled on [Spliit](https://spliit.app): an entry has a payer and is split over participants by shares; the group's pot is a participant like any member. Balances are computed, never stored; corrections are reversing entries; amounts are integer cents.
 - **Supplies and logs.** A supply is a bag of beans or a carton of milk. A coffee log is one or two units (single or double) from a bag; a milk log is one portion from a carton. While a supply is open its cost is estimated per unit; when it is finished, its price is split by the units each person logged from it.
+- **Currency** is set per group (a list of currencies with cents, since amounts are stored in hundredths) and can change only until the first ledger entry.
+- **Absent owner.** `internal.last_seen` keeps the day each member last opened the app (written at most once a day by `mark_seen`). It sits in the `internal` schema, out of the API, so members can't read each other's. After 30 days without the owner, `ownership_claim` tells whoever runs the pot (or any member, if the owner ran it) that they may take over with `claim_ownership`.
 - **Tests** are pgTAP files in `supabase/tests/`, run with `pnpm test:db`.
 
 ## The cup

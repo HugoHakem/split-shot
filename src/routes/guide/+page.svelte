@@ -115,15 +115,20 @@
 				The person who <strong>runs the pot</strong> confirms top-ups, buys supplies with pot money and
 				pays people back. They can hand the pot to someone else too.
 			</p>
+			<p>
+				<strong>Owner gone quiet?</strong> If the owner hasn't opened Split Shot for 30 days, the person
+				who runs the pot can take over as owner from their profile page. If the owner ran the pot too,
+				any member can take over both.
+			</p>
 		</section>
 
 		<section id="privacy">
 			<h2>Your data</h2>
 			<p>
-				Split Shot stores your display name, your taps, and the group's purchases and payments. An
-				email is optional and only used to sign you in. Only the members of a group can see it.
-				Leaving a group keeps the history (so the money still adds up) but you no longer appear as a
-				member; a group with nobody left is deleted after 30 days.
+				Split Shot stores your display name, the last day you opened it, your taps, and the group's
+				purchases and payments. An email is optional and only used to sign you in. Only the members
+				of a group can see it. Leaving a group keeps the history (so the money still adds up) but
+				you no longer appear as a member; a group with nobody left is deleted after 30 days.
 			</p>
 		</section>
 

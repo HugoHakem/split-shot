@@ -97,6 +97,13 @@ alter table public.groups
   add constraint groups_treasurer_fk foreign key (treasurer_id)
   references public.participants (id) on delete set null;
 
+-- The day each member last opened the app (a day, not a time), so an absent
+-- owner can be replaced. In the internal schema: no member can read another's.
+create table internal.last_seen (
+  participant_id uuid primary key references public.participants (id) on delete cascade,
+  seen_on date not null default current_date
+);
+
 -- Money. kind:
 --   supply  the purchase of a bag of beans or of milk (paid by the pot or a
 --           member); split by units when it is finished
@@ -229,6 +236,22 @@ as $$
   where p.user_id = auth.uid() and p.kind = 'member' and p.left_at is null
     and g.deleted_at is null
     and (internal.requested_group() is null or p.group_id = internal.requested_group())
+$$;
+
+-- A currency the app can show: three letters, with cents (no yen-like
+-- currencies, since amounts are stored in hundredths).
+create function internal.clean_currency(p_currency text)
+returns text
+language plpgsql immutable set search_path = ''
+as $$
+declare
+  v text := upper(btrim(coalesce(p_currency, '')));
+begin
+  if v not in ('GBP', 'EUR', 'USD', 'CHF', 'CAD', 'AUD', 'NZD', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'INR', 'BRL', 'MXN', 'ZAR') then
+    raise exception 'This currency is not supported.' using errcode = '22023';
+  end if;
+  return v;
+end;
 $$;
 
 -- The caller's membership in the group the request is for (or an error). With
@@ -504,7 +527,7 @@ create policy audit_events_read on public.audit_events for select to authenticat
 -- 5. Group functions
 -- ───────────────────────────────────────────────────────────────────────────
 
-create function public.create_group(p_name text, p_display_name text)
+create function public.create_group(p_name text, p_display_name text, p_currency text default 'GBP')
 returns uuid
 language plpgsql security definer set search_path = ''
 as $$
@@ -529,8 +552,8 @@ begin
   ) then
     raise exception 'Only allowed email addresses can create groups on this server.' using errcode = '42501';
   end if;
-  insert into public.groups (name, invite_code)
-  values (internal.clean_name(p_name, 60), internal.new_invite_code())
+  insert into public.groups (name, invite_code, currency)
+  values (internal.clean_name(p_name, 60), internal.new_invite_code(), internal.clean_currency(p_currency))
   returning id into v_group;
 
   insert into public.participants (group_id, kind, display_name) values (v_group, 'pot', 'Pot');
@@ -731,6 +754,93 @@ begin
   update public.groups set invite_code = v_code where id = v_me.group_id;
   perform internal.audit(v_me.group_id, v_me.id, 'group.refresh_invite', v_me.group_id);
   return v_code;
+end;
+$$;
+
+-- Owner: change the currency, only before any money is recorded (amounts
+-- already in the ledger would change meaning).
+create function public.set_currency(p_currency text)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_currency text := internal.clean_currency(p_currency);
+begin
+  perform internal.assert_owner(v_me);
+  if exists (select 1 from public.entries where group_id = v_me.group_id) then
+    raise exception 'The currency can only change before any money is recorded.' using errcode = '42501';
+  end if;
+  update public.groups set currency = v_currency where id = v_me.group_id;
+  perform internal.audit(v_me.group_id, v_me.id, 'group.set_currency', v_me.group_id,
+    jsonb_build_object('currency', v_currency));
+end;
+$$;
+
+-- The caller opened the app today (at most one write a day).
+create function public.mark_seen()
+returns void
+language sql security definer set search_path = ''
+as $$
+  insert into internal.last_seen (participant_id) values ((internal.me()).id)
+  on conflict (participant_id) do update set seen_on = current_date
+  where internal.last_seen.seen_on < current_date
+$$;
+
+-- Days since the owner last opened the app, if the caller may take over:
+-- the owner has been away 30 days or more, and the caller runs the pot (or,
+-- when the owner also ran it, the caller is any member). Null otherwise.
+-- Reveals nothing about anyone's activity to members who can't take over.
+create function public.ownership_claim()
+returns integer
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_owner public.participants;
+  v_treasurer uuid;
+  v_days integer;
+begin
+  if v_me.role = 'owner' then
+    return null;
+  end if;
+  select * into v_owner from public.participants
+  where group_id = v_me.group_id and kind = 'member' and role = 'owner' and left_at is null;
+  if v_owner.id is null then
+    return null;
+  end if;
+  select treasurer_id into v_treasurer from public.groups where id = v_me.group_id;
+  if v_treasurer is not null and v_treasurer <> v_owner.id and v_treasurer <> v_me.id then
+    return null;
+  end if;
+  select current_date - coalesce(ls.seen_on, v_owner.joined_at::date) into v_days
+  from (select 1) one
+  left join internal.last_seen ls on ls.participant_id = v_owner.id;
+  return case when v_days >= 30 then v_days end;
+end;
+$$;
+
+-- Take over from an absent owner (see ownership_claim). Whoever takes over
+-- also runs the pot if the owner did.
+create function public.claim_ownership()
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_owner uuid;
+begin
+  if public.ownership_claim() is null then
+    raise exception 'Only whoever runs the pot can take over, once the owner has been away for 30 days.'
+      using errcode = '42501';
+  end if;
+  select id into v_owner from public.participants
+  where group_id = v_me.group_id and kind = 'member' and role = 'owner' and left_at is null;
+  update public.participants set role = 'member' where id = v_owner;
+  update public.participants set role = 'owner' where id = v_me.id;
+  update public.groups set treasurer_id = v_me.id
+  where id = v_me.group_id and (treasurer_id is null or treasurer_id = v_owner);
+  perform internal.audit(v_me.group_id, v_me.id, 'group.claim_ownership', v_owner);
 end;
 $$;
 

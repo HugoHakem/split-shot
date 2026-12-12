@@ -79,6 +79,10 @@ function describe(
 			return `${who} removed ${name(target)}`;
 		case 'group.transfer_ownership':
 			return `${who} made ${name(target)} the owner`;
+		case 'group.claim_ownership':
+			return `${who} took over as owner from ${name(target)}`;
+		case 'group.set_currency':
+			return `${who} set the currency to ${str(details.currency)}`;
 		case 'group.rename':
 			return `${who} renamed the group to “${str(details.name)}”`;
 		case 'group.refresh_invite':

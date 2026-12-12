@@ -87,6 +87,10 @@ class GroupState {
 			this.group = groups.data;
 			this.participants = groups.data ? participants.data : [];
 			this.loadedFor = userId;
+			// Opening the app counts as being around (a day, written once a day), so
+			// an owner who has gone quiet can be replaced. Nothing to wait for, but
+			// the request only goes out once something subscribes to it.
+			if (groups.data) void supabase.rpc('mark_seen').then(() => {});
 		} finally {
 			this.loading = false;
 		}

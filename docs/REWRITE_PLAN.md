@@ -184,15 +184,15 @@
 8. **Motion polish**: pour, latte art, gauge, haptics.
 9. **Launch**: self-hosting guide, end-to-end tests green, production Supabase settings, first public release.
 
-## 11. Open questions
+## 11. Open questions (decided 2026-12-12)
 
-- **Best taste** award with pot-bought bags: who gets credit?
-- **Currency**: GBP only, or a per-group setting (cheap to add now)?
-- **Leftover credit on leave**: automatic refund request, or treasurer decides?
-- **Translations**: English only for now?
-- **Absent owner**: if the owner disappears (lost phone, no email), let whoever runs the pot claim ownership after some weeks of inactivity?
-- **More latte art**: several drawings, picked per pour or per person?
-- **Offline taps**: queue them and send when back online, or keep refusing (today: a notice, nothing queued)?
+- **Best taste** award with pot-bought bags: credit goes to whoever added the bag (they picked it), whoever paid. Unchanged.
+- **Currency**: per group, chosen when starting it (guessed from the browser's region), changeable by the owner until the first ledger entry. Currencies with cents only. Done.
+- **Leftover credit on leave**: whoever runs the pot decides, with the existing pay-back tool. Unchanged.
+- **Translations**: English only for launch.
+- **Absent owner**: after 30 days without the owner opening the app, whoever runs the pot can take over (any member, if the owner ran the pot too, taking both roles). Done.
+- **More latte art**: after launch.
+- **Offline taps**: keep refusing for launch (money is never guessed).
 
 ## 12. Revision (2026-12-12): Warm craft look, and supplies
 

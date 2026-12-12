@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Screen from '#lib/components/Screen.svelte';
-	import { errorMessage } from '#lib/format.js';
+	import { CURRENCIES, currencyLabel, errorMessage, guessCurrency } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
 	import { auth } from '#lib/session.svelte.js';
 	import { supabase } from '#lib/supabase.js';
@@ -11,6 +11,7 @@
 
 	let groupName = $state('');
 	let yourName = $state('');
+	let currency = $state<string>(guessCurrency());
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 
@@ -22,7 +23,8 @@
 			await auth.ensureSignedIn();
 			const { data: groupId, error: rpcError } = await supabase.rpc('create_group', {
 				p_name: groupName,
-				p_display_name: yourName
+				p_display_name: yourName,
+				p_currency: currency
 			});
 			if (rpcError) throw rpcError;
 			await group.use(groupId);
@@ -69,6 +71,16 @@
 				placeholder="How the others know you"
 				autocomplete="given-name"
 			/>
+		</label>
+
+		<label class="flex flex-col gap-2">
+			<span class={ui.label}>Currency</span>
+			<select class={ui.input} name="currency" bind:value={currency}>
+				{#each CURRENCIES as code (code)}
+					<option value={code}>{currencyLabel(code)}</option>
+				{/each}
+			</select>
+			<span class="text-sm text-muted">You can change it until the first purchase or top-up.</span>
 		</label>
 
 		{#if error}<p class={ui.error} role="alert">{error}</p>{/if}

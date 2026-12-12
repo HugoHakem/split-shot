@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import ThemeIcon from '#lib/components/ThemeIcon.svelte';
-	import { errorMessage, formatMoney, initials } from '#lib/format.js';
+	import { CURRENCIES, currencyLabel, errorMessage, formatMoney, initials } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
 	import { coffee } from '#lib/coffee.svelte.js';
 	import { pot } from '#lib/pot.svelte.js';
@@ -101,6 +101,57 @@
 		else await group.load();
 	}
 
+	// ── Taking over from an owner who has been away 30 days ──
+	// Days since the owner last opened the app, when this member may take over.
+	let claimDays = $state<number | null>(null);
+	let claimBusy = $state(false);
+	let claimError = $state<string | null>(null);
+	const owner = $derived(group.members.find((m) => m.role === 'owner') ?? null);
+	const claimTakesPot = $derived(!!owner && group.group?.treasurer_id === owner.id);
+
+	$effect(() => {
+		if (!group.me || group.isOwner) {
+			claimDays = null;
+			return;
+		}
+		void supabase.rpc('ownership_claim').then(({ data }) => (claimDays = data ?? null));
+	});
+
+	async function claim() {
+		claimBusy = true;
+		claimError = null;
+		const { error } = await supabase.rpc('claim_ownership');
+		claimBusy = false;
+		if (error) {
+			claimError = errorMessage(error);
+			return;
+		}
+		claimDays = null;
+		await group.load();
+	}
+
+	// ── Group settings (owner) ──
+	// The currency can change until money is recorded (as in the database).
+	let currencyLocked = $state(true);
+	let currencyError = $state<string | null>(null);
+
+	$effect(() => {
+		if (!group.isOwner || !group.group) return;
+		void supabase
+			.from('entries')
+			.select('id', { count: 'exact', head: true })
+			.then(({ count }) => (currencyLocked = (count ?? 1) > 0));
+	});
+
+	async function setCurrency(event: Event) {
+		currencyError = null;
+		const { error } = await supabase.rpc('set_currency', {
+			p_currency: (event.currentTarget as HTMLSelectElement).value
+		});
+		if (error) currencyError = errorMessage(error);
+		await group.load();
+	}
+
 	// ── Members (the owner manages them) ──
 	let managing = $state<string | null>(null);
 	let confirming = $state<'owner' | 'remove' | null>(null);
@@ -193,6 +244,21 @@
 
 <div class="flex flex-col gap-8 py-6">
 	<!-- You -->
+	{#if claimDays !== null && owner}
+		<section class={[ui.card, 'flex flex-col gap-3']} aria-labelledby="claim">
+			<h2 id="claim" class="font-semibold">The owner has been away</h2>
+			<p class="text-sm leading-relaxed text-muted">
+				{owner.display_name} hasn't opened Split Shot for {claimDays} days. You can take over as owner{claimTakesPot
+					? ' and run the pot'
+					: ''}, so the group can still invite people and manage members.
+			</p>
+			{#if claimError}<p class={ui.error} role="alert">{claimError}</p>{/if}
+			<button type="button" class={ui.primary} onclick={claim} disabled={claimBusy}>
+				Take over as owner
+			</button>
+		</section>
+	{/if}
+
 	<section class="flex flex-col gap-4" aria-labelledby="you">
 		<h2 id="you" class={ui.label}>You</h2>
 		<form class="flex gap-2" onsubmit={saveName}>
@@ -284,6 +350,30 @@
 	</section>
 
 	<!-- Members -->
+	{#if group.isOwner && group.group}
+		<section class="flex flex-col gap-4" aria-labelledby="group-settings">
+			<h2 id="group-settings" class={ui.label}>Group</h2>
+			<label class="flex flex-col gap-2">
+				<span class="font-semibold">Currency</span>
+				{#if currencyLocked}
+					<span class="text-sm text-muted">
+						{currencyLabel(group.group.currency)}. Fixed once money is recorded.
+					</span>
+				{:else}
+					<select class={ui.input} value={group.group.currency} onchange={setCurrency}>
+						{#each CURRENCIES as code (code)}
+							<option value={code}>{currencyLabel(code)}</option>
+						{/each}
+					</select>
+					<span class="text-sm text-muted">
+						You can change it until the first purchase or top-up.
+					</span>
+				{/if}
+			</label>
+			{#if currencyError}<p class={ui.error} role="alert">{currencyError}</p>{/if}
+		</section>
+	{/if}
+
 	<section class="flex flex-col gap-4" aria-labelledby="members">
 		<h2 id="members" class={ui.label}>Members · {group.members.length}</h2>
 		<ul class="flex flex-col">
