@@ -1138,7 +1138,21 @@ begin
 end;
 $$;
 
--- Undo "finished" (e.g. marked by mistake). Leavers' frozen shares stay.
+-- Who can reopen a finished supply: the treasurer, or whoever finished it, within
+-- a day (a mistake is noticed quickly; later, people may have paid on its split).
+create function internal.can_reopen(p_supply public.supplies, p_me public.participants)
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select p_supply.finished_at is not null and (
+    (p_supply.finished_by = p_me.id and p_supply.finished_at > now() - interval '1 day')
+    or exists (select 1 from public.groups g
+               where g.id = p_me.group_id
+                 and (g.treasurer_id = p_me.id or (g.treasurer_id is null and p_me.role = 'owner'))))
+$$;
+
+-- Undo "finished" (e.g. marked by mistake): balances go back to the estimate
+-- until it is finished again. Leavers' frozen shares stay.
 create function public.reopen_supply(p_supply uuid)
 returns void
 language plpgsql security definer set search_path = ''
@@ -1147,12 +1161,15 @@ declare
   v_me public.participants := internal.me();
   v_supply public.supplies;
 begin
-  perform internal.assert_treasurer(v_me);
   select * into v_supply from public.supplies
   where id = p_supply and group_id = v_me.group_id and voided_at is null and finished_at is not null
   for update;
   if v_supply.id is null then
     raise exception 'This is not finished.' using errcode = 'P0002';
+  end if;
+  if not internal.can_reopen(v_supply, v_me) then
+    raise exception 'Only the treasurer, or whoever finished it within a day, can reopen it.'
+      using errcode = '42501';
   end if;
   delete from public.entry_shares where entry_id = v_supply.entry_id and shares is not null;
   update public.supplies set finished_at = null, finished_by = null where id = v_supply.id;
@@ -1367,12 +1384,14 @@ $$;
 --   my_units        the caller's share of those
 --   my_logs         the caller's taps on it (a double is one coffee)
 --   unit_cents      final cost per unit once finished, estimate while open
+--   can_reopen      finished, and the caller may reopen it (internal.can_reopen)
 create function public.get_supplies()
 returns table (
   id uuid, kind text, name text, roaster text, origin text, size integer, price_cents integer,
   opened_at timestamptz, finished_at timestamptz, from_pot boolean, paid_by_name text,
   paid_by_me boolean, expected_units integer, units_logged bigint, my_units bigint, my_logs bigint,
-  unit_cents numeric, avg_rating numeric, rating_count bigint, my_rating smallint
+  unit_cents numeric, avg_rating numeric, rating_count bigint, my_rating smallint,
+  can_reopen boolean
 )
 language plpgsql stable security definer set search_path = ''
 as $$
@@ -1388,7 +1407,8 @@ begin
          round(case when s.finished_at is not null and coalesce(l.units, 0) > 0
                     then s.price_cents::numeric / l.units
                     else internal.estimated_unit_cents(s, g) end, 2),
-         round(v.avg, 1), coalesce(v.n, 0), mv.rating
+         round(v.avg, 1), coalesce(v.n, 0), mv.rating,
+         internal.can_reopen(s, v_me)
   from public.supplies s
   join public.groups g on g.id = s.group_id
   join public.entries e on e.id = s.entry_id

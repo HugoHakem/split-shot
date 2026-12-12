@@ -2,7 +2,7 @@
 -- Bag: £12.00, 250 g at 8 g per shot → 31 expected shots → ~38.71p per shot.
 
 begin;
-select plan(10);
+select plan(16);
 
 create temp table ids (name text primary key, id uuid);
 grant all on ids to authenticated;
@@ -46,7 +46,7 @@ select results_eq($$ select avg_rating, rating_count, my_rating from public.get_
   $$ values (4.0::numeric, 1::bigint, 4::smallint) $$, 'ratings');
 
 -- Bob bought a bag himself.
-select public.add_supply('beans', 'My own', 250, 1000, false);
+insert into ids select 'mine', public.add_supply('beans', 'My own', 250, 1000, false);
 select is((select paid_by_me from public.get_supplies() where name = 'My own'), true, 'a member can add a bag they paid for');
 
 -- Finish the pot bag: the final cost per shot is the price over the shots actually logged.
@@ -55,6 +55,27 @@ select public.finish_supply((select id from ids where name = 'bag'));
 select is((select unit_cents from public.get_supplies() where name = 'Kenya AA'), 600.00::numeric,
   'finished: £12 over 2 shots = £6 per shot');
 select is((select name from public.get_supplies() limit 1), 'My own', 'open bags are listed first');
+
+-- Reopening: the treasurer (here the owner), or whoever finished it, within a day.
+select tests.login((select id from ids where name = 'bob'));
+select is((select can_reopen from public.get_supplies() where name = 'Kenya AA'), false,
+  'a member cannot reopen a bag someone else finished');
+select throws_ok($$ select public.reopen_supply((select id from ids where name = 'bag')) $$,
+  '42501', null, 'nor reopen it');
+select public.finish_supply((select id from ids where name = 'mine'));
+select is((select can_reopen from public.get_supplies() where name = 'My own'), true,
+  'whoever finished a bag can reopen it');
+select lives_ok($$ select public.reopen_supply((select id from ids where name = 'mine')) $$,
+  'and does');
+select public.finish_supply((select id from ids where name = 'mine'));
+select tests.logout();
+update public.supplies set finished_at = finished_at - interval '2 days' where id = (select id from ids where name = 'mine');
+select tests.login((select id from ids where name = 'bob'));
+select throws_ok($$ select public.reopen_supply((select id from ids where name = 'mine')) $$,
+  '42501', null, 'but not after a day: people may have paid on its split');
+select tests.login((select id from ids where name = 'alice'));
+select lives_ok($$ select public.reopen_supply((select id from ids where name = 'mine')) $$,
+  'the treasurer still can');
 
 select * from finish();
 rollback;

@@ -189,12 +189,31 @@
 							{perUnit(s)} per {unit(s, 1)} · yours: {mine(s)}
 							{#if s.avg_rating}· ★ {s.avg_rating}{/if}
 						</p>
-						{#if group.isTreasurer}
+						{#if confirming === `reopen:${s.id}`}
+							<div class="mt-2 flex flex-col gap-3 squircle-box bg-surface2 p-4">
+								<p class="text-sm leading-relaxed">
+									Reopen it? Its split is undone: everyone's share goes back to an estimate until
+									it's finished again, and new {unit(s, 2)} may count against it.
+								</p>
+								<div class="flex gap-2">
+									<button type="button" class={ui.secondary} onclick={() => (confirming = null)}>
+										Keep it finished
+									</button>
+									<button
+										type="button"
+										class={ui.primary}
+										disabled={busy}
+										onclick={() => reopen(s)}
+									>
+										Reopen
+									</button>
+								</div>
+							</div>
+						{:else if s.can_reopen}
 							<button
 								type="button"
 								class={[ui.link, 'self-start text-sm text-muted']}
-								disabled={busy}
-								onclick={() => reopen(s)}
+								onclick={() => (confirming = `reopen:${s.id}`)}
 							>
 								Reopen (finished by mistake)
 							</button>

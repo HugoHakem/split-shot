@@ -635,6 +635,7 @@ export type Database = {
 				Args: Record<PropertyKey, never>;
 				Returns: {
 					avg_rating: number;
+					can_reopen: boolean;
 					expected_units: number;
 					finished_at: string;
 					from_pot: boolean;

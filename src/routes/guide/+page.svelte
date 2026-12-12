@@ -89,7 +89,8 @@
 			<p>
 				When a bag is empty or the milk is finished, mark it on the shelf. Its price is then
 				<strong>split by what each person logged</strong> from it: if you had a quarter of the shots,
-				you pay a quarter of the bag. Until then, the app shows an estimate.
+				you pay a quarter of the bag. Until then, the app shows an estimate. Marked it by mistake? You
+				can reopen it within a day; after that, ask the treasurer.
 			</p>
 		</section>
 
