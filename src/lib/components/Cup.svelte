@@ -42,6 +42,12 @@
 		[-50, -2, 5],
 		[4, -54, 5]
 	];
+	/** Crema bubbles: where (px), how big, and how long after the crema settles they form. */
+	const BUBBLES = [
+		{ x: 58, y: 50, size: 9, after: 0, pops: false },
+		{ x: 104, y: 92, size: 6, after: 110, pops: false },
+		{ x: 80, y: 116, size: 5, after: 200, pops: true }
+	];
 	/** How long each row of leaves, and the heart, take to bloom. */
 	const BLOOM = 300;
 	/** Where the coffee's box sits within the saucer. */
@@ -116,8 +122,22 @@
 					{/if}
 					<span class="coffee absolute inset-0 rounded-full" class:filled class:poured={pour > 0}>
 						<span class="swirl absolute -inset-1/4"></span>
-						<span class="bubble top-[50px] left-[58px] size-[9px]"></span>
-						<span class="bubble top-[92px] left-[104px] size-[6px]"></span>
+						<!-- Crema bubbles: under milk foam there are none. After a pour they form
+						     one after another as the crema settles, and the smallest pops. -->
+						{#if !latte}
+							{#each BUBBLES as b, i (i)}
+								{#if !b.pops || pour > 0}
+									<span
+										class={['bubble', pour > 0 && 'forming', b.pops && 'pops']}
+										style:top="{b.y}px"
+										style:left="{b.x}px"
+										style:width="{b.size}px"
+										style:height="{b.size}px"
+										style:--after="{b.after}ms"
+									></span>
+								{/if}
+							{/each}
+						{/if}
 						{#if pour > 0}
 							<span class="fresh absolute inset-0 rounded-full"></span>
 						{/if}
@@ -152,26 +172,57 @@
 							>
 								<defs>
 									<filter id="foam" x="-10%" y="-10%" width="120%" height="120%">
-										<feGaussianBlur stdDeviation="0.7" />
+										<feGaussianBlur stdDeviation="0.6" />
 									</filter>
-								</defs>
-								<g filter="url(#foam)">
-									{#each ROSETTA as leaf (leaf.d)}
+									<!-- The pull-through cuts the milk, so the crema itself shows down the middle. -->
+									<mask id="pull" maskUnits="userSpaceOnUse" x="0" y="0" width="168" height="168">
+										<rect width="168" height="168" fill="white" />
 										<path
-											class="layer"
-											d={leaf.d}
-											style:--at="{leaf.at}ms"
-											style:--for="{BLOOM}ms"
+											class="stem"
+											d={STEM}
+											pathLength="100"
+											style:--at="{MILK.pull}ms"
+											style:--for="{MILK.lift - MILK.pull}ms"
 										/>
-									{/each}
-									<path class="layer" d={HEART} style:--at="{MILK.c}ms" style:--for="{BLOOM}ms" />
+									</mask>
+								</defs>
+								<g mask="url(#pull)">
+									<!-- Darker crema where each leaf pushed it aside, then the foam on top. -->
+									<g transform="translate(1.2 2.4)">
+										{#each ROSETTA as leaf (leaf.d)}
+											<path
+												class="layer shade"
+												d={leaf.d}
+												style:--at="{leaf.at}ms"
+												style:--for="{BLOOM}ms"
+											/>
+										{/each}
+									</g>
+									<g filter="url(#foam)">
+										{#each ROSETTA as leaf (leaf.d)}
+											<path
+												class="layer"
+												d={leaf.d}
+												style:--at="{leaf.at}ms"
+												style:--for="{BLOOM}ms"
+											/>
+										{/each}
+									</g>
+								</g>
+								<g transform="translate(1.2 2.4)">
+									<path
+										class="layer shade"
+										d={HEART}
+										style:--at="{MILK.c}ms"
+										style:--for="{BLOOM}ms"
+									/>
 								</g>
 								<path
-									class="stem"
-									d={STEM}
-									pathLength="100"
-									style:--at="{MILK.pull}ms"
-									style:--for="{MILK.lift - MILK.pull}ms"
+									class="layer"
+									d={HEART}
+									filter="url(#foam)"
+									style:--at="{MILK.c}ms"
+									style:--for="{BLOOM}ms"
 								/>
 							</svg>
 						{/if}
@@ -282,6 +333,27 @@
 		mix-blend-mode: soft-light;
 		animation: spin 16s linear infinite;
 	}
+	.bubble.forming {
+		animation: form 420ms var(--ease-out) calc(var(--land) + var(--fill) + var(--after)) backwards;
+	}
+	/* A few seconds later the smallest bubble pops: a quick swell, then gone. */
+	.bubble.forming.pops {
+		animation:
+			form 420ms var(--ease-out) calc(var(--land) + var(--fill) + var(--after)) backwards,
+			pop 180ms ease-out calc(var(--land) + var(--fill) + 3400ms) forwards;
+	}
+	@keyframes form {
+		from {
+			opacity: 0;
+			transform: scale(0.3);
+		}
+	}
+	@keyframes pop {
+		to {
+			opacity: 0;
+			transform: scale(1.5);
+		}
+	}
 	.bubble {
 		position: absolute;
 		border-radius: 9999px;
@@ -298,10 +370,15 @@
 		transform-box: fill-box;
 		transform-origin: 50% 100%;
 	}
+	.layer.shade {
+		fill: #7a3f16;
+		fill-opacity: 0.3;
+	}
+	/* Black in the mask: where it is drawn, the milk is cut away. */
 	.stem {
 		fill: none;
-		stroke: #b9773f;
-		stroke-width: 1.8;
+		stroke: black;
+		stroke-width: 2.2;
 		stroke-linecap: round;
 		stroke-dasharray: 100;
 		stroke-dashoffset: 0;
@@ -398,7 +475,8 @@
 		.drain,
 		.swirl,
 		.ripple,
-		.drop {
+		.drop,
+		.bubble.forming {
 			animation: none;
 			transition: none;
 		}
