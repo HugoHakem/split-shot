@@ -37,6 +37,14 @@ test('start a group, add a bag, log and undo a coffee', async ({ page }) => {
 
 	await page.getByRole('button', { name: 'Undo last coffee' }).click();
 	await expect(page.getByText('1 double')).toBeHidden();
+
+	// The activity list records the bag, and the money export is offered.
+	await page.getByRole('link', { name: 'Pot' }).click();
+	await page.getByRole('link', { name: 'Activity and export' }).click();
+	await expect(
+		page.getByText(/You added House blend \(beans, £18\.00, from the pot\)/)
+	).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Money (CSV)' })).toBeVisible();
 });
 
 test('milk needs a carton on the shelf, then is its own tap', async ({ page }) => {

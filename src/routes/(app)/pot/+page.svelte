@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import Treasurer from './Treasurer.svelte';
 	import Segmented from '#lib/components/Segmented.svelte';
@@ -189,4 +190,8 @@
 	{#if group.isTreasurer || group.isOwner}
 		<Treasurer />
 	{/if}
+
+	<a href={resolve('/(app)/activity')} class={[ui.link, 'self-center text-sm text-muted']}>
+		Activity and export
+	</a>
 </div>

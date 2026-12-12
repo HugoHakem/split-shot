@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { errorMessage, initials } from '#lib/format.js';
+	import { errorMessage, formatMoney, initials } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
 	import { coffee } from '#lib/coffee.svelte.js';
 	import { pot } from '#lib/pot.svelte.js';
@@ -127,6 +127,23 @@
 
 	// ── Leave ──
 	let confirmLeave = $state(false);
+	// What leaving settles: the balance, with this person's share of open bags fixed at today's estimate.
+	const credit = $derived(coffee.balance?.credit_cents ?? 0);
+	const keeper = $derived(
+		group.treasurer && group.treasurer.id !== group.me?.id
+			? group.treasurer.display_name
+			: 'whoever runs the pot'
+	);
+	const settle = $derived.by(() => {
+		const money = formatMoney(Math.abs(credit), group.group?.currency ?? 'GBP');
+		if (group.me && group.group?.treasurer_id === group.me.id)
+			return credit === 0
+				? 'You run the pot: hand it to someone from the Pot page before you leave.'
+				: `You run the pot: hand it to someone from the Pot page before you leave, and settle your ${money} with them.`;
+		if (credit < 0) return `You owe the pot ${money}. Settle up with ${keeper} when you leave.`;
+		if (credit > 0) return `The pot owes you ${money}. Ask ${keeper} to pay you back.`;
+		return "You're all square with the pot.";
+	});
 	let leaveError = $state<string | null>(null);
 	// The owner hands the group to someone before leaving (unless they are the last one).
 	const others = $derived(group.members.filter((m) => m.id !== group.me?.id));
@@ -375,8 +392,8 @@
 		{:else}
 			<div class={[ui.card, 'flex flex-col gap-3']}>
 				<p class="text-sm leading-relaxed">
-					Your share of the open bag is fixed at today's estimate. Settle up with whoever runs the
-					pot.
+					<span class="font-semibold">{settle}</span>
+					Your share of any open bag is fixed at today's estimate.
 				</p>
 				{#if mustHandOver}
 					<fieldset class="flex flex-col gap-1">
