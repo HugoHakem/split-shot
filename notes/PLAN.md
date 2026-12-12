@@ -58,7 +58,7 @@
 
 ### 4.2 Groups, members, roles
 
-- `groups`: `name`, `invite_code`, `treasurer_id`, `pot_method ('paypal'|'other')`, `paypal_handle`, `pot_instructions`, `grams_per_unit` (default 8), `currency` (GBP), `deleted_at`.
+- `groups`: `name`, `invite_code`, `treasurer_id`, `pot_method ('paypal'|'other')`, `paypal_handle`, `pot_instructions`, `grams_per_unit` (default 9: single 9 g, double 18 g), `currency` (GBP), `deleted_at`.
 - `group_members`: `group_id`, `user_id`, `display_name`, `role ('owner'|'member')`, `joined_at`, `left_at`.
 - Treasurer is a column on the group, transferable by the owner or the current treasurer.
 
@@ -211,7 +211,7 @@ Decided after the design review on the canvas "Split Shot — design directions"
 - `bean_bags` becomes **`supplies`** with `kind ('beans'|'milk')`. Milk has a name (Whole, Oat…), a volume and a price, and is bought from the pot or by a member, exactly like a bag. Entry kind `bag` becomes `supply`.
 - `coffee_logs` becomes **`logs`** with `kind ('coffee'|'milk')`, `supply_id` and `units` (coffee: 1 or 2; milk: 1 portion). A supply's cost is split by its units once finished, as bags are today. Milk needs an open milk, as coffee needs an open bag.
 - **Several open supplies of a kind**: the Cup screen lets you pick which one (remembered on the device). With one open, no choice is shown.
-- Estimates: beans by `grams_per_unit` (8 g), milk by `ml_per_portion` (group setting, default 150 ml).
+- Estimates: beans by `grams_per_unit` (9 g), milk by `ml_per_portion` (group setting, default 150 ml).
 - Undo voids your latest log, coffee or milk.
 - The Bags tab becomes **Shelf**: open beans and milk, then finished ones.
 
