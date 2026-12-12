@@ -10,7 +10,7 @@ Open-source, mobile-first app for a lab's shared coffee: log shots, top up a pot
 - **PWA** via `@vite-pwa/sveltekit` 2 (`withPwa` wraps the SvelteKit plugin in `vite.config.ts`).
 - **Tailwind CSS 4** via `@tailwindcss/vite`; tokens in `src/routes/layout.css`.
 - **Supabase** (Postgres + RLS + auth) through `@supabase/supabase-js` in the browser. No server code of our own.
-- **pnpm**, Node ≥ 22.17. Netlify config in `netlify.toml`.
+- **pnpm**, Node ≥ 24 (LTS; from `.nix/flake.nix` via direnv). Netlify config in `netlify.toml`.
 
 ## SvelteKit 3 specifics (differs from older docs)
 
@@ -51,7 +51,8 @@ src/
 scripts/                 # wordmark-intro.js: reads design/opening/, writes src/lib/wordmark-intro.ts and design/opening/frames/
 design/opening/          # the opening's drawings (front.svg, turning.svg, side.svg: edit these) and generated key frames
 static/                  # icon.svg (app icon source), favicon.svg (rounded tile), PNG + maskable icons, _redirects
-docs/assets/             # wordmark-dark.svg / wordmark-light.svg for the README (generated from Wordmark.svelte)
+docs/                    # internal notes: REWRITE_PLAN.md, brainstorm; assets/ (README wordmarks, from Wordmark.svelte)
+docs-site/               # developer docs (Starlight, Astro 7): src/content/docs/*.md; pnpm docs:dev / docs:build; GitHub Pages
 supabase/                # 0001_init.sql, pgTAP tests, email templates, config.jsonc
 ```
 

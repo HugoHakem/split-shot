@@ -1,0 +1,62 @@
+/*
+ * Split Shot's "Crema" look for Starlight: the app's colours (src/routes/layout.css)
+ * mapped onto Starlight's palette, Inter for text and Bricolage Grotesque for
+ * headings. Starlight's gray scale runs from the text colour (white) to the
+ * page (black) in dark mode, and the other way round in light mode.
+ */
+:root {
+	--sl-font: 'Inter Variable', system-ui, sans-serif;
+	--sl-font-heading: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif;
+
+	--sl-color-accent-low: #3d2a17;
+	--sl-color-accent: #e9b97a;
+	--sl-color-accent-high: #f6dcb4;
+	--sl-color-white: #f6e7d2;
+	--sl-color-gray-1: #ecdcc6;
+	--sl-color-gray-2: #d3c1ad;
+	--sl-color-gray-3: #b9a797;
+	--sl-color-gray-4: #7d6a5b;
+	--sl-color-gray-5: #3a2a20;
+	--sl-color-gray-6: #231812;
+	--sl-color-black: #17100c;
+}
+
+:root[data-theme='light'] {
+	--sl-color-accent-low: #f3dfc4;
+	--sl-color-accent: #9a5520;
+	--sl-color-accent-high: #5e3210;
+	--sl-color-white: #24170f;
+	--sl-color-gray-1: #3a2a20;
+	--sl-color-gray-2: #4e3c30;
+	--sl-color-gray-3: #6b5646;
+	--sl-color-gray-4: #9c8676;
+	--sl-color-gray-5: #d6c3ad;
+	--sl-color-gray-6: #efe4d6;
+	--sl-color-gray-7: #f3eadf;
+	--sl-color-black: #f7f0e7;
+}
+
+/* Headings in the display face, tight like the app's. */
+.sl-markdown-content :is(h1, h2, h3),
+h1#_top,
+.hero h1 {
+	font-family: var(--sl-font-heading);
+	letter-spacing: -0.03em;
+}
+
+/* The wordmark in the header: a stacked mark, so give it some height. */
+.site-title img {
+	height: 2.6rem;
+	width: auto;
+}
+
+/* The splash page's wordmark. */
+.hero img {
+	max-width: min(22rem, 80vw);
+}
+
+/* Cards: one accent for all, rather than Starlight's rotating colours. */
+.card-grid > .card:nth-child(n) {
+	--sl-card-border: var(--sl-color-accent);
+	--sl-card-bg: var(--sl-color-accent-low);
+}

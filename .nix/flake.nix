@@ -33,7 +33,7 @@
         # General packages for your dev shell
         packages = (with pkgs; [
           pnpm
-          nodejs_22
+          mpkgs.nodejs_24 # Node 24 LTS (Astro and its tooling need >= 22.19)
           colima
           docker-client
           # e.g, package-name

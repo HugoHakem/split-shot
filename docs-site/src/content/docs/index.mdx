@@ -1,0 +1,42 @@
+---
+title: Split Shot
+description: Shared coffee, fairly split. An open-source app for a group's shared coffee, and how to run your own.
+template: splash
+hero:
+  tagline: Shared coffee, fairly split. Tap the cup for every shot, top up a shared pot, and split each bag by what everyone drank.
+  image:
+    light: ../../assets/wordmark-light.svg
+    dark: ../../assets/wordmark-dark.svg
+    alt: Split Shot
+  actions:
+    - text: Run your own
+      link: self-hosting/
+      icon: right-arrow
+    - text: How it's built
+      link: architecture/
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+<CardGrid>
+	<Card title="Run your own" icon="rocket">
+		A Supabase project and a static website, both on free tiers. About twenty minutes, start to
+		finish. [Start here](self-hosting/).
+	</Card>
+	<Card title="Configure it" icon="setting">
+		Who can create groups, and each group's shot size, milk portion and timezone.
+		[Configuration](configuration/).
+	</Card>
+	<Card title="Keep it up to date" icon="rocket">
+		New versions, database changes, backups and keeping a free project awake.
+		[Upgrading](upgrading/).
+	</Card>
+	<Card title="Help build it" icon="github">
+		A SvelteKit app talking straight to Postgres with row-level security.
+		[How it's built](architecture/) and [Contributing](contributing/).
+	</Card>
+</CardGrid>
+
+Using the app rather than running it? Its Guide, at `/guide` on any copy, explains logging coffee,
+the shelf and the pot.

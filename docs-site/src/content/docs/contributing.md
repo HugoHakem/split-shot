@@ -1,10 +1,13 @@
-# Contributing
+---
+title: "Contributing"
+description: "Set up a development copy, run the checks, and send a pull request."
+---
 
 Thanks for helping. Bug reports, ideas and pull requests are all welcome; for anything large, open an issue first so we can agree on the approach.
 
 ## Set up
 
-Requirements: Node 22.17+, [pnpm](https://pnpm.io) 10, and a Docker-compatible engine for the local database ([Colima](https://github.com/abiosoft/colima), OrbStack or Docker).
+Requirements: Node 24+, [pnpm](https://pnpm.io) 10, and a Docker-compatible engine for the local database ([Colima](https://github.com/abiosoft/colima), OrbStack or Docker).
 
 ```sh
 pnpm install
@@ -41,4 +44,4 @@ pnpm test:db         # if you touched the database
 - **Design**: colours come from the `--c-*` tokens in `src/routes/layout.css` (never hard-coded hex in markup, except the cup illustration's coffee and milk). Touch targets are at least 44 px. Every animation respects `prefers-reduced-motion`.
 - **Copy**: plain, friendly British English. Say what happens, not how it's implemented.
 
-See [architecture.md](architecture.md) for how the pieces fit together, and [REWRITE_PLAN.md](REWRITE_PLAN.md) for the decisions behind them.
+See [How it's built](../architecture/) for how the pieces fit together, and [the plan](https://github.com/HugoHakem/split-shot/blob/main/docs/REWRITE_PLAN.md) for the decisions behind them.

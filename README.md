@@ -23,10 +23,12 @@ Split Shot is a small, open-source web app you install on your phone's home scre
 
 ## Documentation
 
+The developer docs live at **[hugohakem.github.io/split-shot](https://hugohakem.github.io/split-shot/)** (source in [`docs-site/`](docs-site/src/content/docs/)):
+
 - **Using it**: the in-app [Guide](src/routes/guide/+page.svelte) (`/guide`).
-- **Running your own**: [docs/self-hosting.md](docs/self-hosting.md), with a one-click Netlify deploy.
-- **Contributing**: [docs/contributing.md](docs/contributing.md).
-- **How it's built**: [docs/architecture.md](docs/architecture.md).
+- **Running your own**: [Run your own](https://hugohakem.github.io/split-shot/self-hosting/), with a one-click Netlify deploy; then [Configuration](https://hugohakem.github.io/split-shot/configuration/) and [Upgrading](https://hugohakem.github.io/split-shot/upgrading/).
+- **How it's built**: [How it's built](https://hugohakem.github.io/split-shot/architecture/).
+- **Contributing**: [Contributing](https://hugohakem.github.io/split-shot/contributing/).
 
 ## Stack
 
@@ -37,7 +39,7 @@ Split Shot is a small, open-source web app you install on your phone's home scre
 
 ## Run locally
 
-Requirements: Node 22.17+, [pnpm](https://pnpm.io) 10, and a Docker-compatible engine for the local database (e.g. [Colima](https://github.com/abiosoft/colima) or Docker).
+Requirements: Node 24+, [pnpm](https://pnpm.io) 10, and a Docker-compatible engine for the local database (e.g. [Colima](https://github.com/abiosoft/colima) or Docker).
 
 ```sh
 pnpm install

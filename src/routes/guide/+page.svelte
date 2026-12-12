@@ -4,10 +4,10 @@
 	import Wordmark from '#lib/components/Wordmark.svelte';
 	import { ui } from '#lib/ui.js';
 
-	// Self-hosting, contributing and architecture. Until the developer docs site is
-	// published (plan, phase 9), they live as Markdown in the repository.
-	const REPO = 'https://github.com/HugoHakem/coffee-tracker';
-	const DEV_DOCS = REPO;
+	// Self-hosting, configuration, upgrading, architecture and contributing: the
+	// developer docs site (docs-site/, published to GitHub Pages).
+	const REPO = 'https://github.com/HugoHakem/split-shot';
+	const DEV_DOCS = 'https://hugohakem.github.io/split-shot/';
 </script>
 
 <svelte:head>

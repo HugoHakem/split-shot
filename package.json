@@ -11,6 +11,8 @@
 		"dev": "vite dev",
 		"build": "vite build",
 		"preview": "vite preview",
+		"docs:dev": "pnpm --filter split-shot-docs dev",
+		"docs:build": "pnpm --filter split-shot-docs build",
 		"prepare": "svelte-kit sync || echo \"\"",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
@@ -32,7 +34,7 @@
 		"@sveltejs/kit": "^3.2.0",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@tailwindcss/vite": "^4.3.5",
-		"@types/node": "^22",
+		"@types/node": "^24.19.5",
 		"@vite-pwa/sveltekit": "^2.0.6",
 		"eslint": "^10.15.0",
 		"eslint-config-prettier": "^10.1.8",
@@ -54,7 +56,7 @@
 	"description": "Share a lab coffee pot: log shots, top up the pot, split each bag fairly.",
 	"license": "MIT",
 	"engines": {
-		"node": ">=22.17"
+		"node": ">=24"
 	},
 	"dependencies": {
 		"@fontsource-variable/bricolage-grotesque": "^5.3.1",

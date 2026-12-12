@@ -1,0 +1,17 @@
+{
+	"name": "split-shot-docs",
+	"private": true,
+	"type": "module",
+	"description": "Split Shot's developer docs (Starlight), published to GitHub Pages.",
+	"scripts": {
+		"dev": "astro dev",
+		"build": "astro build",
+		"preview": "astro preview"
+	},
+	"dependencies": {
+		"@astrojs/starlight": "^0.43.3",
+		"@fontsource-variable/bricolage-grotesque": "^5.3.1",
+		"@fontsource-variable/inter": "^5.3.1",
+		"astro": "^7.5.1"
+	}
+}

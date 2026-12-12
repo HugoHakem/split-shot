@@ -34,3 +34,7 @@ Thumbs.db
 # local claude
 .claude/settings.local.json
 .claude/skills
+
+# Docs site (Starlight) output
+docs-site/dist
+docs-site/.astro

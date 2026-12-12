@@ -3,7 +3,7 @@
   publish = "build"
 
 [build.environment]
-  NODE_VERSION = "22.17.0"
+  NODE_VERSION = "24"
 
 # The service worker must never be cached, or updates would not reach installed apps.
 [[headers]]
@@ -28,7 +28,7 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
 
-# "Deploy to Netlify" asks self-hosters for these (see docs/self-hosting.md).
+# "Deploy to Netlify" asks self-hosters for these (see "Run your own" in the developer docs, docs-site/).
 [template.environment]
   PUBLIC_SUPABASE_URL = "Your Supabase project's API URL (Project Settings → API)"
   PUBLIC_SUPABASE_PUBLISHABLE_KEY = "Your Supabase project's publishable (anon) key"

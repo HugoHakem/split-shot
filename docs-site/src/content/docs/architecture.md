@@ -1,4 +1,7 @@
-# How Split Shot is built
+---
+title: "How it's built"
+description: "A static single-page app talking straight to Supabase, where the database enforces every rule."
+---
 
 Split Shot is a static single-page app talking straight to Supabase. There is no server code of our own: the database is the backend, and it enforces every rule.
 
