@@ -5,6 +5,11 @@
   </picture>
 </h1>
 
+<p align="center">
+  <a href="https://github.com/HugoHakem/split-shot/actions/workflows/ci.yml"><img src="https://github.com/HugoHakem/split-shot/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0" /></a>
+</p>
+
 **Shared coffee, fairly split.** Tap the cup for every coffee, top up a shared pot now and then, and when a bag of beans runs out everyone pays for what they drank.
 
 Split Shot is a small, open-source web app you install on your phone's home screen. Each group (a lab, an office, a flat, a club) runs its own pot, looked after by one person. It began as one research lab's coffee counter.
