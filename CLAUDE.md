@@ -10,7 +10,7 @@ Open-source, mobile-first app for a lab's shared coffee: log shots, top up a pot
 - **PWA** via `@vite-pwa/sveltekit` 2 (`withPwa` wraps the SvelteKit plugin in `vite.config.ts`).
 - **Tailwind CSS 4** via `@tailwindcss/vite`; tokens in `src/routes/layout.css`.
 - **Supabase** (Postgres + RLS + auth) through `@supabase/supabase-js` in the browser. No server code of our own.
-- **pnpm**, Node ≥ 24 (LTS; from `.nix/flake.nix` via direnv). Hosted on Cloudflare Pages: routes in `static/_redirects`, headers in `static/_headers`, Node version in `.node-version`.
+- **pnpm**, Node ≥ 24 (LTS; from `.nix/flake.nix` via direnv). Hosted on Cloudflare as a Worker serving static files (`wrangler.jsonc`, builds from `main`): routes in `static/_redirects`, headers in `static/_headers`, Node version in `.node-version`.
 
 ## SvelteKit 3 specifics (differs from older docs)
 

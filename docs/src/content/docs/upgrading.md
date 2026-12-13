@@ -5,7 +5,7 @@ description: Take new versions of Split Shot, apply database changes, back up, a
 
 ## The website
 
-If your host builds from your fork on GitHub (as with Cloudflare Pages), open the fork on GitHub and
+If your host builds from your fork on GitHub (as with Cloudflare), open the fork on GitHub and
 choose **Sync fork**: the host rebuilds on its own. Otherwise, pull the latest version and rebuild:
 
 ```sh

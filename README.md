@@ -34,7 +34,7 @@ A small, open-source web app for a lab, an office, a flat or a club: installed o
 
 ## Run your own
 
-Create a free [Supabase](https://supabase.com) project, apply the database setup, then publish the website on Cloudflare Pages (free) or any static host. About twenty minutes with the [step-by-step guide](https://hugohakem.github.io/split-shot/self-hosting/).
+Create a free [Supabase](https://supabase.com) project, apply the database setup, then publish the website on Cloudflare (free) or any static host. About twenty minutes with the [step-by-step guide](https://hugohakem.github.io/split-shot/self-hosting/).
 
 ## Documentation
 

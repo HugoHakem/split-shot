@@ -5,7 +5,7 @@ description: How a group uses Split Shot day to day, in short. Joining, logging 
 
 Split Shot keeps a shared coffee setup fair. Everyone taps the cup for each coffee they make.
 Beans and milk are bought together, and when a bag runs out its price is split by what each person
-actually drank. More in the app's [Guide](https://split-shot.pages.dev/guide).
+actually drank. More in the app's [Guide](https://split-shot.splitshot.workers.dev/guide).
 
 ## Joining
 

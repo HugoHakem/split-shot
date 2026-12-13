@@ -1,4 +1,4 @@
-# Cloudflare Pages: response headers (every matching rule applies).
+# Cloudflare: response headers (every matching rule applies).
 
 # Security headers for every page. Scripts are left to SvelteKit (no script CSP
 # here, so self-hosted Supabase URLs keep working); these only forbid what the
