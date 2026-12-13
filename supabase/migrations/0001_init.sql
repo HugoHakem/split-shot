@@ -89,6 +89,8 @@ create table public.participants (
   role text not null default 'member' check (role in ('owner', 'member')),
   joined_at timestamptz not null default now(),
   left_at timestamptz,
+  -- Set when the person deleted their account: they can't be brought back.
+  erased_at timestamptz,
   -- A member's own PayPal.me username, so others can pay them directly (groups without a pot).
   paypal_handle text check (paypal_handle ~ '^[A-Za-z0-9._-]{1,40}$'),
   check (kind = 'member' or user_id is null),
@@ -671,6 +673,14 @@ begin
   ) then
     return v_group;
   end if;
+  -- Back after leaving or being removed: their old place, name, history and balance.
+  select id into v_me from public.participants
+  where group_id = v_group and user_id = auth.uid() and kind = 'member' and left_at is not null
+  order by left_at desc limit 1;
+  if v_me is not null then
+    perform internal.rejoin(v_me, v_me, 'member.rejoin');
+    return v_group;
+  end if;
 
   insert into public.participants (group_id, kind, user_id, display_name)
   values (v_group, 'member', auth.uid(), internal.clean_name(p_display_name, 40))
@@ -771,6 +781,30 @@ begin
 end;
 $$;
 
+-- Someone who left (or was removed) is back: active again, and their share of
+-- each bag still open is counted by their shots again rather than frozen at the
+-- estimate of the day they left. Bags finished meanwhile stay as they were split.
+create function internal.rejoin(p_member uuid, p_actor uuid, p_action text)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_group uuid;
+begin
+  update public.participants set left_at = null
+  where id = p_member and kind = 'member' and left_at is not null and erased_at is null
+  returning group_id into v_group;
+  if v_group is null then
+    raise exception 'They can''t be brought back.' using errcode = 'P0002';
+  end if;
+  delete from public.entry_shares es
+  using public.supplies s
+  where es.participant_id = p_member and es.fixed_cents is not null
+    and s.entry_id = es.entry_id and s.finished_at is null and s.voided_at is null;
+  perform internal.audit(v_group, p_actor, p_action, p_member);
+end;
+$$;
+
 create function public.leave_group()
 returns void
 language plpgsql security definer set search_path = ''
@@ -813,7 +847,7 @@ begin
   loop
     perform internal.depart(v_member, v_member.id, 'member.leave');
   end loop;
-  update public.participants set display_name = 'Former member' where user_id = v_uid;
+  update public.participants set display_name = 'Former member', erased_at = now() where user_id = v_uid;
   -- Unlinks the participants (on delete set null) and removes the email.
   delete from auth.users where id = v_uid;
 end;
@@ -834,6 +868,33 @@ begin
     raise exception 'Member not found.' using errcode = 'P0002';
   end if;
   perform internal.depart(v_member, v_me.id, 'member.remove');
+end;
+$$;
+
+-- The owner brings back someone who left or was removed (not someone who
+-- deleted their account), as if they had rejoined.
+create function public.restore_member(p_participant uuid)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+  v_member public.participants;
+begin
+  perform internal.assert_owner(v_me);
+  select * into v_member from public.participants
+  where id = p_participant and group_id = v_me.group_id and kind = 'member'
+    and left_at is not null and erased_at is null;
+  if v_member.id is null then
+    raise exception 'They can''t be brought back.' using errcode = 'P0002';
+  end if;
+  if v_member.user_id is not null and exists (
+    select 1 from public.participants
+    where group_id = v_me.group_id and user_id = v_member.user_id and kind = 'member' and left_at is null
+  ) then
+    raise exception 'They are already back in the group.' using errcode = '22023';
+  end if;
+  perform internal.rejoin(v_member.id, v_me.id, 'member.restore');
 end;
 $$;
 

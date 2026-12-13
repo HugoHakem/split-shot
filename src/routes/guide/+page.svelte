@@ -137,7 +137,8 @@
 			<p>
 				The <strong>owner</strong> started the group (or was handed it). They can make a new invite link,
 				remove members, and hand ownership to someone else at any time, from the profile page. Before
-				leaving, an owner chooses who takes over.
+				leaving, an owner chooses who takes over. Someone who left, or was removed, can come back with
+				the invite link (or the owner brings them back) and picks up where they left off.
 			</p>
 			<p>
 				The person who <strong>runs the pot</strong> confirms top-ups (with the amount that actually arrived),

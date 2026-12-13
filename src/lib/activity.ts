@@ -77,6 +77,10 @@ function describe(
 			return `${who} left`;
 		case 'member.remove':
 			return `${who} removed ${name(target)}`;
+		case 'member.rejoin':
+			return `${who} came back`;
+		case 'member.restore':
+			return `${who} brought ${name(target)} back`;
 		case 'group.transfer_ownership':
 			return `${who} made ${name(target)} the owner`;
 		case 'group.claim_ownership':

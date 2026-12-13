@@ -1,7 +1,7 @@
 -- Groups: creation rules, joining, ownership, leaving, deletion and restore.
 
 begin;
-select plan(17);
+select plan(26);
 
 create temp table ids (name text primary key, id uuid);
 grant all on ids to authenticated;
@@ -53,6 +53,43 @@ select throws_ok($$ select public.transfer_ownership((select id from public.part
 select lives_ok($$ select public.transfer_ownership((select id from public.participants where display_name = 'Guest')) $$,
   'ownership handed to Guest');
 select lives_ok($$ select public.leave_group() $$, 'former owner leaves');
+
+-- Coming back with the invite link: their old place, not a new person.
+select tests.logout();
+create temp table invite2 as select invite_code from public.groups where name = 'Lab 3';
+grant all on invite2 to authenticated;
+insert into ids select 'owner_p', id from public.participants where user_id = (select id from ids where name = 'owner');
+select tests.login((select id from ids where name = 'owner'));
+select lives_ok($$ select public.join_group((select invite_code from invite2), 'Someone new') $$, 'a member who left rejoins');
+select results_eq($$ select id, display_name from public.participants where user_id = auth.uid() $$,
+  $$ select (select id from ids where name = 'owner_p'), 'Owner'::text $$, 'in their old place, with their name');
+
+-- The owner removes someone mid-bag, then brings them back: their share is counted by their shots again.
+select tests.login((select id from ids where name = 'guest'));
+insert into ids select 'bag', public.add_supply('beans', 'Kenya', 250, 1000, false);
+select tests.login((select id from ids where name = 'owner'));
+select public.log_coffee(2);
+select tests.login((select id from ids where name = 'guest'));
+select public.remove_member((select id from ids where name = 'owner_p'));
+select isnt((select fixed_cents from public.entry_shares where participant_id = (select id from ids where name = 'owner_p')),
+  null, 'removed mid-bag: their share is frozen');
+select lives_ok($$ select public.restore_member((select id from ids where name = 'owner_p')) $$, 'the owner brings them back');
+select is((select left_at from public.participants where id = (select id from ids where name = 'owner_p')), null, 'active again');
+select is((select count(*) from public.entry_shares where participant_id = (select id from ids where name = 'owner_p')),
+  0::bigint, 'and their share of the open bag is no longer frozen');
+select throws_ok($$ select public.restore_member((select id from ids where name = 'owner_p')) $$, 'P0002', null,
+  'someone in the group cannot be brought back');
+
+-- Someone who deleted their account cannot be brought back.
+select public.remove_member((select id from ids where name = 'owner_p'));
+select tests.logout();
+update public.participants set erased_at = now() where id = (select id from ids where name = 'owner_p');
+select tests.login((select id from ids where name = 'guest'));
+select throws_ok($$ select public.restore_member((select id from ids where name = 'owner_p')) $$, 'P0002', null,
+  'an erased member stays gone');
+select tests.login((select id from ids where name = 'other'));
+select throws_ok($$ select public.restore_member((select id from ids where name = 'owner_p')) $$, 'P0002', null,
+  'only a member of the group (its owner) can bring someone back');
 
 -- The last member leaving puts the group into the 30-day deletion window; the owner can restore it.
 select tests.login((select id from ids where name = 'guest'));

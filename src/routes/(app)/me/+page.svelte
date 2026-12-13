@@ -184,6 +184,28 @@
 		await group.load();
 	}
 
+	// ── Former members: the owner can bring back whoever left or was removed ──
+	const formers = $derived(
+		group.participants
+			.filter((p) => p.kind === 'member' && p.left_at && !p.erased_at)
+			.sort((a, b) => (b.left_at ?? '').localeCompare(a.left_at ?? ''))
+	);
+	const leftOn = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
+	let restoring = $state<string | null>(null);
+	let restoreError = $state<string | null>(null);
+
+	async function bringBack(id: string) {
+		restoring = id;
+		restoreError = null;
+		const { error } = await supabase.rpc('restore_member', { p_participant: id });
+		restoring = null;
+		if (error) {
+			restoreError = errorMessage(error);
+			return;
+		}
+		await Promise.all([group.load(), coffee.load()]);
+	}
+
 	// ── Leave ──
 	let confirmLeave = $state(false);
 	// What leaving settles: the balance, with this person's share of open bags fixed at today's estimate.
@@ -457,14 +479,15 @@
 							{#if confirming === 'owner'}
 								<p class="text-sm leading-relaxed">
 									Make {member.display_name} the owner? They can manage members and the invite link; you
-									stay in the group as a member.
+									stay in the group as a member. Only they can make you owner again.
 								</p>
 							{:else if confirming === 'remove'}
 								<p class="text-sm leading-relaxed">
 									Remove {member.display_name}? Their share of the open bag is fixed at today's
 									estimate, and they can settle up {group.hasPot
 										? 'with whoever runs the pot'
-										: 'with the others'}.
+										: 'with the others'}. You can bring them back from Former members, or they can
+									rejoin with the invite link.
 								</p>
 							{/if}
 							{#if memberError}<p class={ui.error} role="alert">{memberError}</p>{/if}
@@ -502,6 +525,44 @@
 			{/each}
 		</ul>
 	</section>
+
+	{#if group.isOwner && formers.length > 0}
+		<!-- Whoever left or was removed: back with their name, history and balance. -->
+		<section class="flex flex-col gap-2" aria-labelledby="formers">
+			<h2 id="formers" class={ui.label}>Former members · {formers.length}</h2>
+			<ul class="flex flex-col">
+				{#each formers as former (former.id)}
+					<li class="flex min-h-14 items-center gap-3 border-b border-line last:border-0">
+						<span
+							class="flex size-9 shrink-0 items-center justify-center rounded-full border border-line text-[13px] font-semibold text-muted"
+							aria-hidden="true"
+						>
+							{initials(former.display_name)}
+						</span>
+						<span class="min-w-0 flex-1">
+							<span class="block truncate font-medium">{former.display_name}</span>
+							<span class="text-[13px] text-muted">
+								Left {leftOn.format(new Date(former.left_at ?? ''))}
+							</span>
+						</span>
+						<button
+							type="button"
+							class="min-h-11 pill border border-line px-4 text-sm font-semibold"
+							disabled={restoring !== null}
+							onclick={() => bringBack(former.id)}
+						>
+							{restoring === former.id ? 'Bringing back…' : 'Bring back'}
+						</button>
+					</li>
+				{/each}
+			</ul>
+			{#if restoreError}<p class={ui.error} role="alert">{restoreError}</p>{/if}
+			<p class="text-sm text-muted">
+				They come back with their name, history and balance. They can also rejoin themselves with
+				the invite link.
+			</p>
+		</section>
+	{/if}
 
 	<section class="flex flex-col gap-4" aria-labelledby="appearance">
 		<h2 id="appearance" class={ui.label}>Appearance</h2>
@@ -549,6 +610,9 @@
 				<p class="text-sm leading-relaxed">
 					<span class="font-semibold">{settle}</span>
 					Your share of any open bag is fixed at today's estimate.
+					{#if others.length > 0}
+						You can come back with the invite link and pick up where you left off.
+					{/if}
 				</p>
 				{#if mustHandOver}
 					<fieldset class="flex flex-col gap-1">

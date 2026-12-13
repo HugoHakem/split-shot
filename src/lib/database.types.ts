@@ -424,6 +424,7 @@ export type Database = {
 			participants: {
 				Row: {
 					display_name: string;
+					erased_at: string | null;
 					group_id: string;
 					id: string;
 					joined_at: string;
@@ -436,6 +437,7 @@ export type Database = {
 				ComputedFields: never;
 				Insert: {
 					display_name: string;
+					erased_at?: string | null;
 					group_id: string;
 					id?: string;
 					joined_at?: string;
@@ -447,6 +449,7 @@ export type Database = {
 				};
 				Update: {
 					display_name?: string;
+					erased_at?: string | null;
 					group_id?: string;
 					id?: string;
 					joined_at?: string;
@@ -747,6 +750,7 @@ export type Database = {
 			reopen_supply: { Args: { p_supply: string }; Returns: undefined };
 			request_top_up: { Args: { p_amount_cents: number; p_note?: string }; Returns: string };
 			restore_group: { Args: Record<PropertyKey, never>; Returns: string };
+			restore_member: { Args: { p_participant: string }; Returns: undefined };
 			retire_pot: { Args: Record<PropertyKey, never>; Returns: undefined };
 			reverse_entry: { Args: { p_entry: string; p_note?: string }; Returns: undefined };
 			set_currency: { Args: { p_currency: string }; Returns: undefined };
