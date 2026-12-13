@@ -27,7 +27,13 @@ In the Supabase dashboard, under **Authentication**:
 
 Under **Integrations → Data API**, the app needs only the `public` schema; you can turn off GraphQL, which it does not use. If fake groups ever appear, turn on CAPTCHA protection under **Authentication → Attack Protection**. Supabase already limits sign-ins per IP address (**Authentication → Rate Limits**), and the database limits what one person can do in a day (15 coffees, 3 name changes, 3 new groups, 10 groups in all, and so on: `internal.daily_limit` in the migration), so a script cannot flood a group.
 
-For real use, set up your own email provider under **Emails → SMTP settings**: Supabase's built-in sender is meant for testing and allows only a few emails an hour.
+For real use, set up your own email provider under **Emails → SMTP settings**. Supabase's built-in sender is meant for testing: it only delivers to members of your Supabase team, 2 emails an hour. Any SMTP service works; the usual ones (Resend, Postmark, Amazon SES) want a domain of your own. Without one, a Gmail account does it for free:
+
+1. Create a Gmail account for your copy (a university or work Google account usually can't do step 2).
+2. Turn on **2-Step Verification**, then create an **App password** (Google Account → Security → App passwords).
+3. In Supabase, fill in host `smtp.gmail.com`, port `465`, the Gmail address as username and sender, the app password, and a sender name such as *Split Shot*.
+
+Gmail sends up to about 500 emails a day, plenty for a group. Saving SMTP settings raises Supabase's limit to 30 emails an hour.
 
 ## 3. Deploy the app
 

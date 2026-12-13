@@ -96,8 +96,9 @@
 			<h2>Where it is stored</h2>
 			<p>
 				In a database at <strong>Supabase</strong>{#if PUBLIC_DATA_REGION}, in {PUBLIC_DATA_REGION}{/if}.
-				The website itself is served by a hosting service. Both keep the usual short-lived server
-				logs, including IP addresses, for security.
+				The website itself is served by a hosting service, and sign-in codes are sent through an
+				email service. They keep the usual short-lived server logs, including IP addresses, for
+				security.
 			</p>
 			<p>
 				<strong>On your phone</strong>, the app keeps your sign-in and a few settings (light or
