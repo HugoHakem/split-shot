@@ -31,14 +31,14 @@ For real use, set up your own email provider under **Emails → SMTP settings**:
 
 ## 3. Deploy the app
 
-### On Cloudflare Pages
+### On Cloudflare
 
-Free, with no limit on what your group uses it for.
+Free, with no limit on what your group uses it for. The site runs as a Cloudflare Worker that only serves the built files ([`wrangler.jsonc`](https://github.com/HugoHakem/split-shot/blob/main/wrangler.jsonc)).
 
 1. Fork [the repository](https://github.com/HugoHakem/split-shot) to your GitHub account.
-2. In the Cloudflare dashboard, open **Workers & Pages → Create → Pages → Connect to Git**, and pick your fork.
-3. Set **Build command** to `pnpm build` and **Build output directory** to `build`. The Node version comes from `.node-version`; add `PNPM_VERSION` = `10.13.1` (the version in `package.json`, which Cloudflare doesn't read) to the variables below.
-4. Add these variables, then deploy. The first two come from **Project Settings → API** in Supabase:
+2. In the Cloudflare dashboard, open **Workers & Pages → Create → Import a repository**, and pick your fork. Keep the project name `split-shot`, or change `name` in `wrangler.jsonc` to match.
+3. Set **Build command** to `pnpm build`, and keep **Deploy command** as `npx wrangler deploy`.
+4. Under **Settings → Build → Variables and secrets**, add the variables below as plain text, plus `PNPM_VERSION` = `10.13.1` (the version in `package.json`, which Cloudflare doesn't read). They must be *build* variables: they are built into the website. Then retry the build. The first two come from **Project Settings → API** in Supabase:
 
 | Variable                          | Value                                                  |
 | --------------------------------- | ------------------------------------------------------ |
@@ -58,7 +58,7 @@ PUBLIC_SUPABASE_URL=… PUBLIC_SUPABASE_PUBLISHABLE_KEY=… pnpm build   # plus 
 
 Then publish the `build/` folder. Two things matter:
 
-- **The app's paths must serve `200.html`**, so the app's own router handles them, while the landing page (`index.html`), `guide.html` and `privacy.html` are served as they are, and unknown paths get `404.html`. [`static/_redirects`](https://github.com/HugoHakem/split-shot/blob/main/static/_redirects) lists them in Cloudflare Pages' format; elsewhere, set up the same.
+- **The app's paths must serve `200.html`**, so the app's own router handles them, while the landing page (`index.html`), `guide.html` and `privacy.html` are served as they are, and unknown paths get `404.html`. [`static/_redirects`](https://github.com/HugoHakem/split-shot/blob/main/static/_redirects) lists them in Cloudflare's format; elsewhere, set up the same.
 - **`/sw.js` must not be cached**, or installed apps would never update. Hashed files under `/_app/immutable/` can be cached forever.
 
 The values are read at build time: after changing them, rebuild.
