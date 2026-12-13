@@ -30,6 +30,9 @@
 	const PREVIEW = 3;
 
 	let all = $state(false);
+	/** By month, the latest few months first; "Show older" adds more (years of bags add up). */
+	const MONTHS_STEP = 3;
+	let months = $state(MONTHS_STEP);
 	let grouping = $state<Grouping>('recent');
 	/** Lines opened to show their details (a supply's id, or a merged line's key). */
 	let opened = $state<string[]>([]);
@@ -128,7 +131,7 @@
 			value={grouping}
 			onchange={(v) => (grouping = v as Grouping)}
 		/>
-		{#each groups as g (g.heading)}
+		{#each grouping === 'recent' ? groups.slice(0, months) : groups as g (g.heading)}
 			<div class="flex flex-col">
 				<h3 class="mt-2 text-sm font-semibold">{g.heading}</h3>
 				<ul class="flex flex-col">
@@ -163,6 +166,15 @@
 				</ul>
 			</div>
 		{/each}
+		{#if grouping === 'recent' && groups.length > months}
+			<button
+				type="button"
+				class={[ui.link, 'flex min-h-11 items-center self-start text-sm']}
+				onclick={() => (months += MONTHS_STEP)}
+			>
+				Show older
+			</button>
+		{/if}
 	{:else}
 		<ul class="flex flex-col">
 			{#each supplies.slice(0, PREVIEW) as s (s.id)}{@render bag(s)}{/each}

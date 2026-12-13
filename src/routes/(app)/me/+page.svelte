@@ -218,6 +218,8 @@
 	);
 	const leftOn = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
 	let restoring = $state<string | null>(null);
+	/** The five who left most recently; "Show all" for the rest. */
+	let allFormers = $state(false);
 	let restoreError = $state<string | null>(null);
 
 	async function bringBack(id: string) {
@@ -628,7 +630,7 @@
 		<section class="flex flex-col gap-2" aria-labelledby="formers">
 			<h2 id="formers" class={ui.label}>Former members · {formers.length}</h2>
 			<ul class="flex flex-col">
-				{#each formers as former (former.id)}
+				{#each allFormers ? formers : formers.slice(0, 5) as former (former.id)}
 					<li class="flex min-h-14 items-center gap-3 border-b border-line last:border-0">
 						<span
 							class="flex size-9 shrink-0 items-center justify-center rounded-full border border-line text-[13px] font-semibold text-muted"
@@ -653,6 +655,16 @@
 					</li>
 				{/each}
 			</ul>
+			{#if formers.length > 5}
+				<button
+					type="button"
+					class={[ui.link, 'flex min-h-11 items-center self-start text-sm']}
+					aria-expanded={allFormers}
+					onclick={() => (allFormers = !allFormers)}
+				>
+					{allFormers ? 'Show fewer' : `Show all ${formers.length}`}
+				</button>
+			{/if}
 			{#if restoreError}<p class={ui.error} role="alert">{restoreError}</p>{/if}
 			<p class="text-sm text-muted">
 				They come back with their name, history and balance. They can also rejoin themselves with

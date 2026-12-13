@@ -6,16 +6,34 @@
 	import { ui } from '#lib/ui.js';
 
 	let items = $state<Activity[] | null>(null);
+	/** Where the older entries start, if there are any (a hundred at a time). */
+	let next = $state<string | null>(null);
+	let loadingMore = $state(false);
 	let error = $state<string | null>(null);
 	let exporting = $state<'money' | 'coffees' | null>(null);
 
 	$effect(() => {
 		if (!group.group) return;
 		loadActivity().then(
-			(list) => (items = list),
+			(page) => ((items = page.items), (next = page.next)),
 			(e: unknown) => (error = errorMessage(e))
 		);
 	});
+
+	async function showOlder() {
+		if (!next) return;
+		loadingMore = true;
+		try {
+			const page = await loadActivity(next);
+			const seen = new Set((items ?? []).map((i) => i.id));
+			items = [...(items ?? []), ...page.items.filter((i) => !seen.has(i.id))];
+			next = page.next;
+		} catch (e) {
+			error = errorMessage(e);
+		} finally {
+			loadingMore = false;
+		}
+	}
 
 	/** "Today", "Yesterday", or the date. */
 	function day(at: Date): string {
@@ -104,6 +122,16 @@
 				</ul>
 			</section>
 		{/each}
+		{#if next}
+			<button
+				type="button"
+				class={[ui.link, 'flex min-h-11 items-center self-start text-sm']}
+				disabled={loadingMore}
+				onclick={showOlder}
+			>
+				{loadingMore ? 'Loading…' : 'Show older'}
+			</button>
+		{/if}
 	{/if}
 
 	<section class="flex flex-col gap-3" aria-labelledby="export">

@@ -130,6 +130,12 @@
 			);
 		return people.sort((x, y) => y.total - x.total || x.name.localeCompare(y.name));
 	});
+	/** Folded like the ranking: the top five and you, over eight people. */
+	let cabinetAll = $state(false);
+	const cabinetShown = $derived.by(() => {
+		if (cabinet.length <= FOLD_OVER || cabinetAll) return cabinet;
+		return cabinet.filter((p, i) => i < FOLDED_TOP || p.me);
+	});
 	let openPerson = $state<string | null>(null);
 	const monthLabel = (date: string) =>
 		new Date(date + 'T12:00:00').toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
@@ -262,7 +268,7 @@
 				<p class="text-sm text-muted">Each month's winners land here once the month is over.</p>
 			{:else}
 				<ul class="flex flex-col">
-					{#each cabinet as person (person.id)}
+					{#each cabinetShown as person (person.id)}
 						{@const open = openPerson === person.id}
 						<li class="flex flex-col border-b border-line last:border-0">
 							<button
@@ -302,6 +308,16 @@
 						</li>
 					{/each}
 				</ul>
+				{#if cabinet.length > FOLD_OVER}
+					<button
+						type="button"
+						class={[ui.link, 'flex min-h-11 items-center self-start text-sm']}
+						aria-expanded={cabinetAll}
+						onclick={() => (cabinetAll = !cabinetAll)}
+					>
+						{cabinetAll ? 'Show fewer' : `Show all ${cabinet.length}`}
+					</button>
+				{/if}
 			{/if}
 		</section>
 	{/if}

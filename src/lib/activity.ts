@@ -18,13 +18,23 @@ export interface Activity {
 	text: string;
 }
 
-/** Recent activity, most recent first, as sentences. */
-export async function loadActivity(limit = 100): Promise<Activity[]> {
-	const { data: events, error } = await supabase
+/** A page of activity: its sentences, where the next (older) page starts, if any. */
+export interface ActivityPage {
+	items: Activity[];
+	/** Pass back as `before` for the next page; null once there is no more. */
+	next: string | null;
+}
+
+/** Activity, most recent first, as sentences: a page of `limit` events before `before`. */
+export async function loadActivity(before?: string, limit = 100): Promise<ActivityPage> {
+	let query = supabase
 		.from('audit_events')
 		.select('*')
 		.order('created_at', { ascending: false })
 		.limit(limit);
+	// Up to and including the boundary (events can share a time); the page drops repeats.
+	if (before) query = query.lte('created_at', before);
+	const { data: events, error } = await query;
 	if (error) throw error;
 
 	// Names of the supplies and amounts of the entries the events point at.
@@ -38,12 +48,13 @@ export async function loadActivity(limit = 100): Promise<Activity[]> {
 	const supplyName = new Map(supplies.data.map((s) => [s.id, s.name]));
 	const entry = new Map(entries.data.map((e) => [e.id, e]));
 
-	return events
+	const items = events
 		.map((event) => {
 			const text = describe(event, supplyName, entry);
 			return text ? { id: event.id, at: new Date(event.created_at), text } : null;
 		})
 		.filter((a) => a !== null);
+	return { items, next: events.length === limit ? (events.at(-1)?.created_at ?? null) : null };
 }
 
 function describe(

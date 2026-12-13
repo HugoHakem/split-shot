@@ -90,6 +90,7 @@
 
 	// ── Payments to me, once received: reversible ──
 	let reversing = $state<string | null>(null);
+	let showAllReceived = $state(false);
 	async function reverse(e: Entry) {
 		if (await act(() => supabase.rpc('reverse_entry', { p_entry: e.id }))) reversing = null;
 	}
@@ -270,7 +271,7 @@
 		<section class="flex flex-col gap-2" aria-labelledby="received">
 			<h2 id="received" class={ui.label}>Received</h2>
 			<ul class="flex flex-col">
-				{#each pot.receivedByMe.slice(0, 5) as e (e.id)}
+				{#each showAllReceived ? pot.receivedByMe : pot.receivedByMe.slice(0, 5) as e (e.id)}
 					<li class="flex flex-col border-b border-line py-2 last:border-0">
 						<div class="flex min-h-11 items-center gap-3">
 							<span class="min-w-0 flex-1 text-sm text-muted">
@@ -313,6 +314,16 @@
 					</li>
 				{/each}
 			</ul>
+			{#if pot.receivedByMe.length > 5}
+				<button
+					type="button"
+					class={[ui.link, 'flex min-h-11 items-center self-start text-sm']}
+					aria-expanded={showAllReceived}
+					onclick={() => (showAllReceived = !showAllReceived)}
+				>
+					{showAllReceived ? 'Show fewer' : `Show all ${pot.receivedByMe.length}`}
+				</button>
+			{/if}
 		</section>
 	{/if}
 
