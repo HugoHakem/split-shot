@@ -184,17 +184,18 @@
 				/>
 			</label>
 
-			<label class="flex flex-col gap-2">
+			<div class="flex flex-col gap-2">
 				<span class={ui.label}>Currency</span>
-				<Select name="currency" bind:value={currency}>
-					{#each CURRENCIES as code (code)}
-						<option value={code}>{currencyLabel(code)}</option>
-					{/each}
-				</Select>
+				<Select
+					label="Currency"
+					name="currency"
+					options={CURRENCIES.map((code) => ({ value: code, label: currencyLabel(code) }))}
+					bind:value={currency}
+				/>
 				<span class="text-sm text-muted">
 					You can change it until the first purchase or top-up.
 				</span>
-			</label>
+			</div>
 
 			<!-- How the group shares costs: a pot kept by someone, or paying each other back. -->
 			<fieldset class="flex flex-col gap-2">

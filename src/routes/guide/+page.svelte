@@ -148,9 +148,9 @@
 			</p>
 			<p>
 				<strong>No pot?</strong> A group can also pay each other back, like Splitwise: whoever buys a
-				bag is paid back by those who drink it. The Settle tab shows the fewest payments that square everyone,
-				from finished bags, and a payment counts once whoever receives it confirms the amount that arrived.
-				Anyone can start a pot later.
+				bag is paid back by those who drink it. The Balance tab shows the fewest payments that square
+				everyone, from finished bags, and a payment counts once whoever receives it confirms the amount
+				that arrived. Anyone can start a pot later.
 			</p>
 			<p>
 				<strong>Owner gone quiet?</strong> If the owner hasn't opened Split Shot for 30 days, the person

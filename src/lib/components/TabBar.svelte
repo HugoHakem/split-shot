@@ -3,7 +3,9 @@
 	import { page } from '$app/state';
 	import { group } from '#lib/group.svelte.js';
 
-	// Stroke icons, 24×24: a cup, a bag, a pot (jar with a coin slot), bars.
+	// Stroke icons, 24×24: a cup, a bag, a pot (jar with a coin slot), bars. Without a pot,
+	// the pot's tab is Balance, with two arrows going opposite ways (paying each other back).
+	const BALANCE = ['M4 8h15', 'M15 4l4 4-4 4', 'M20 16H5', 'M9 12l-4 4 4 4'];
 	const tabs = [
 		{
 			href: resolve('/(app)/cup'),
@@ -72,11 +74,13 @@
 					stroke-linejoin="round"
 					aria-hidden="true"
 				>
-					{#each tab.paths as d (d)}<path {d} />{/each}
+					{#each tab.label === 'Pot' && !group.hasPot ? BALANCE : tab.paths as d (d)}<path
+							{d}
+						/>{/each}
 				</svg>
 			</span>
-			<!-- Without a pot, its tab is where people settle up. -->
-			{tab.label === 'Pot' && !group.hasPot ? 'Settle' : tab.label}
+			<!-- Without a pot, its tab is where people see what they owe and settle up. -->
+			{tab.label === 'Pot' && !group.hasPot ? 'Balance' : tab.label}
 		</a>
 	{/each}
 </nav>

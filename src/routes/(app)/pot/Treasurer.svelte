@@ -1,15 +1,21 @@
 <script lang="ts">
 	/**
-	 * Running the pot. Top-ups to confirm show as soon as there are some (it's the
-	 * job to do); the rest (recent payments, balances, how people pay, handing
-	 * over) folds away under "Manage the pot". The group's owner, when someone
+	 * Running the pot, folded away under "Manage the pot": recent payments,
+	 * balances, how people pay, handing over and retiring it. (Top-ups to confirm
+	 * sit at the top of the page, in ToConfirm.) The group's owner, when someone
 	 * else runs the pot, only sees the hand-over.
 	 */
 	import { slide } from 'svelte/transition';
 	import Segmented from '#lib/components/Segmented.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import { coffee } from '#lib/coffee.svelte.js';
-	import { errorMessage, formatMoney, parseMoney, paypalHandleFrom } from '#lib/format.js';
+	import {
+		errorMessage,
+		formatMoney,
+		initials,
+		parseMoney,
+		paypalHandleFrom
+	} from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
 	import { paymentTo, pot, type Entry } from '#lib/pot.svelte.js';
 	import { supabase } from '#lib/supabase.js';
@@ -59,24 +65,6 @@
 		} finally {
 			busy = false;
 		}
-	}
-
-	// ── Top-ups to confirm ──
-	const decide = (id: string, confirm: boolean) =>
-		act(() => supabase.rpc('decide_top_up', { p_entry: id, p_confirm: confirm }));
-	/** Confirming a different amount than recorded: only what arrived counts. */
-	let adjusting = $state<string | null>(null);
-	let received = $state('');
-	async function confirmDifferent(id: string) {
-		const cents = parseMoney(received);
-		if (!cents) {
-			error = 'Enter the amount that arrived, for example 8.00.';
-			return;
-		}
-		const ok = await act(() =>
-			supabase.rpc('decide_top_up', { p_entry: id, p_confirm: true, p_received_cents: cents })
-		);
-		if (ok) adjusting = null;
 	}
 
 	// ── Reverse a payment recorded by mistake ──
@@ -171,14 +159,16 @@
 	const retireBlockers = $derived(
 		[
 			pot.payBacks.length > 0
-				? `Pay-backs are on their way: each counts once ${pot.payBacks.length === 1 ? nameOf(paymentTo(pot.payBacks[0])) : 'they'} confirm${pot.payBacks.length === 1 ? 's' : ''} it arrived.`
+				? pot.payBacks.length === 1
+					? `A pay-back is waiting for ${nameOf(paymentTo(pot.payBacks[0]))} to confirm.`
+					: 'Pay-backs are waiting to be confirmed.'
 				: null,
 			cash > 0 && !pot.payBacks.length
-				? `It holds ${money(cash)}: give it back, or spend it on a bag.`
+				? `It holds ${money(cash)}: spend it, or give it back.`
 				: null,
 			cash < 0 ? `It's ${money(-cash)} short: someone owes it a top-up.` : null,
-			pot.pending.length > 0 ? 'Top-ups are waiting: confirm or turn them down.' : null,
-			openPotBag ? 'A bag bought from the pot is still open: finish it first.' : null
+			pot.pending.length > 0 ? 'Confirm or turn down the waiting top-ups.' : null,
+			openPotBag ? 'Finish the open bag bought from the pot.' : null
 		].filter((r): r is string => r !== null)
 	);
 	const retire = () => act(() => supabase.rpc('retire_pot'));
@@ -186,16 +176,29 @@
 	// ── Hand over ──
 	let successor = $state('');
 	const others = $derived(group.members.filter((m) => m.id !== group.group?.treasurer_id));
+	const successors = $derived(
+		others.map((m) => ({ value: m.id, label: m.display_name, badge: initials(m.display_name) }))
+	);
+
+	/** Handing over asks first: only the new keeper (or the owner) can hand it back. */
+	let confirmingHandOver = $state(false);
 
 	async function handOver(event: SubmitEvent) {
 		event.preventDefault();
 		if (!successor) return;
+		if (!confirmingHandOver) {
+			confirmingHandOver = true;
+			return;
+		}
 		const id = successor;
-		if (await act(() => supabase.rpc('set_treasurer', { p_participant: id }))) successor = '';
+		if (await act(() => supabase.rpc('set_treasurer', { p_participant: id }))) {
+			successor = '';
+			confirmingHandOver = false;
+		}
 	}
 </script>
 
-{#snippet payBackForm(name: string)}
+{#snippet payBackForm(id: string, name: string)}
 	<form class="flex items-center gap-2 pb-2" onsubmit={payBack} transition:slide={fold()}>
 		<label class="flex-1">
 			<span class="sr-only">Amount paid back to {name}</span>
@@ -216,10 +219,16 @@
 			Paid
 		</button>
 	</form>
+	{#if group.participants.find((p) => p.id === id)?.left_at}
+		<p class="pb-2 text-sm leading-relaxed text-muted">
+			<span class="block">{name} has left, so it counts at once.</span>
+			<span class="block">You can reverse it under Payments.</span>
+		</p>
+	{/if}
 	{#if tooMuch}
 		<p class="pb-2 text-sm leading-relaxed text-warn" transition:slide={fold()}>
-			The pot holds {money(Math.max(available, 0))}. To pay more, top it up yourself first (and
-			confirm it): you're owed what you put in.
+			<span class="block">The pot holds {money(Math.max(available, 0))}.</span>
+			<span class="block">To pay more, top it up yourself first.</span>
 		</p>
 	{/if}
 {/snippet}
@@ -230,8 +239,8 @@
 		<h3 class="text-sm font-semibold">Give it back</h3>
 		{#if givingBack && pot.giveBack.length > 0}
 			<p class="text-sm leading-relaxed text-muted">
-				To those it owes, from the finished bags. Pay them, then record it: each confirms it
-				arrived.
+				<span class="block">To those it owes, from the finished bags.</span>
+				<span class="block">Each confirms it arrived.</span>
 			</p>
 		{/if}
 		<ul class="flex flex-col">
@@ -254,7 +263,7 @@
 							{/if}
 						</div>
 						{#if paying === t.to && tab === 'settings'}
-							{@render payBackForm(nameOf(t.to))}
+							{@render payBackForm(t.to, nameOf(t.to))}
 						{/if}
 					</li>
 				{/each}
@@ -282,7 +291,7 @@
 	</div>
 {/snippet}
 
-<div class="flex flex-col gap-6 border-t border-line pt-6">
+<div class="flex flex-col gap-4 border-t border-line pt-3">
 	{#if error}<p class={ui.error} role="alert">{error}</p>{/if}
 
 	{#if needsSetup}
@@ -295,84 +304,6 @@
 				Set up
 			</button>
 		</div>
-	{/if}
-
-	{#if group.isTreasurer && pot.pending.length > 0}
-		<!-- Top-ups to confirm: the job to do, always in view -->
-		<section class="flex flex-col gap-2" aria-labelledby="confirm" transition:slide={fold()}>
-			<h2 id="confirm" class={ui.label}>To confirm · {pot.pending.length}</h2>
-			<p class="text-sm text-muted">Confirm once the money has arrived.</p>
-			<ul class="flex flex-col">
-				{#each pot.pending as entry (entry.id)}
-					<li class="flex flex-col border-b border-line last:border-0" transition:slide={fold()}>
-						<div class="flex min-h-16 items-center gap-3">
-							<span class="min-w-0 flex-1">
-								<span class="block truncate font-semibold">{nameOf(entry.paid_by)}</span>
-								<span class="text-sm text-muted">
-									{money(entry.amount_cents)} · {entry.method === 'paypal' ? 'PayPal' : 'other'} · {when.format(
-										new Date(entry.created_at)
-									)}
-								</span>
-							</span>
-							<button
-								type="button"
-								class="min-h-11 pill border border-line px-3 text-sm font-semibold text-muted"
-								disabled={busy}
-								onclick={() => decide(entry.id, false)}
-							>
-								Not received
-							</button>
-							<button
-								type="button"
-								class="min-h-11 pill bg-accent px-4 text-sm font-semibold text-on-accent"
-								disabled={busy}
-								onclick={() => decide(entry.id, true)}
-							>
-								Confirm
-							</button>
-						</div>
-						{#if adjusting === entry.id}
-							<form
-								class="flex items-center gap-2 pb-2"
-								onsubmit={(ev) => {
-									ev.preventDefault();
-									void confirmDifferent(entry.id);
-								}}
-								transition:slide={fold()}
-							>
-								<label class="flex-1">
-									<span class="sr-only">Amount that arrived</span>
-									<input
-										class={ui.input}
-										name="received"
-										inputmode="decimal"
-										bind:value={received}
-									/>
-								</label>
-								<button
-									type="submit"
-									class="min-h-13 squircle bg-accent px-4 text-sm font-semibold text-on-accent"
-									disabled={busy}
-								>
-									Confirm
-								</button>
-							</form>
-						{:else}
-							<button
-								type="button"
-								class={[ui.link, 'self-start pb-2 text-sm text-muted']}
-								onclick={() => {
-									adjusting = entry.id;
-									received = (entry.amount_cents / 100).toFixed(2);
-								}}
-							>
-								Received a different amount
-							</button>
-						{/if}
-					</li>
-				{/each}
-			</ul>
-		</section>
 	{/if}
 
 	<!-- Manage the pot: folded away until asked for -->
@@ -390,7 +321,7 @@
 				</span>
 				<span class="block text-sm text-muted">
 					{group.isTreasurer
-						? `${pot.pending.length === 0 ? 'Nothing to confirm' : 'Payments'}, balances, how people pay you`
+						? 'Payments, balances, how people pay you'
 						: 'You own the group: you can give the pot to someone else'}
 				</span>
 			</span>
@@ -532,14 +463,14 @@
 										{/if}
 									</div>
 									{#if paying === member.participant_id && tab === 'balances'}
-										{@render payBackForm(member.display_name)}
+										{@render payBackForm(member.participant_id, member.display_name)}
 									{/if}
 								</li>
 							{/each}
 						</ul>
 						<p class="text-sm text-muted">
-							Negative means they owe the pot. "Pay back" records money you gave someone from the
-							pot: it counts once they confirm it arrived.
+							<span class="block">Below zero, they owe the pot.</span>
+							<span class="block">Pay back: money you gave them from the pot.</span>
 						</p>
 					</section>
 				{/if}
@@ -609,29 +540,56 @@
 						<form class="flex flex-col gap-3" aria-labelledby="handover" onsubmit={handOver}>
 							<h2 id="handover" class={ui.label}>Hand over the pot</h2>
 							<p class="text-sm leading-relaxed text-muted">
-								The new keeper confirms top-ups and buys beans from now on, and sets up how people
-								pay them (the current payment details are removed). Give them the pot's money ({pot.status
-									? money(pot.status.cash_cents)
-									: '…'}) too.
+								<span class="block">They take over top-ups and buying the beans.</span>
+								<span class="block">
+									Give them the pot’s {pot.status ? money(pot.status.cash_cents) : 'money'} too.
+								</span>
 							</p>
 							<div class="flex gap-2">
-								<label class="flex-1">
-									<span class="sr-only">New keeper</span>
-									<Select name="successor" bind:value={successor} required>
-										<option value="" disabled>Choose someone</option>
-										{#each others as member (member.id)}
-											<option value={member.id}>{member.display_name}</option>
-										{/each}
-									</Select>
-								</label>
-								<button
-									type="submit"
-									class="min-h-13 squircle border border-line px-4 font-semibold"
-									disabled={busy || !successor}
-								>
-									Hand over
-								</button>
+								<div class="min-w-0 flex-1">
+									<Select
+										label="New keeper"
+										placeholder="Choose someone"
+										options={successors}
+										bind:value={successor}
+										onchange={() => (confirmingHandOver = false)}
+									/>
+								</div>
+								{#if !confirmingHandOver}
+									<button
+										type="submit"
+										class="min-h-13 squircle border border-line px-4 font-semibold"
+										disabled={busy || !successor}
+									>
+										Hand over
+									</button>
+								{/if}
 							</div>
+							{#if confirmingHandOver && successor}
+								<div
+									class="flex flex-col gap-3 squircle-box bg-surface2 p-4"
+									transition:slide={fold()}
+								>
+									<p class="text-sm leading-relaxed">
+										<span class="block font-semibold">Hand the pot to {nameOf(successor)}?</span>
+										<span class="block">
+											{group.isOwner
+												? 'As the owner, you can change it again later.'
+												: `Only ${nameOf(successor)} or the owner can hand it back.`}
+										</span>
+									</p>
+									<div class="flex gap-2">
+										<button
+											type="button"
+											class={ui.secondary}
+											onclick={() => (confirmingHandOver = false)}
+										>
+											Keep it
+										</button>
+										<button type="submit" class={ui.primary} disabled={busy}>Hand it over</button>
+									</div>
+								</div>
+							{/if}
 						</form>
 					{/if}
 					{#if group.isTreasurer}
@@ -639,8 +597,8 @@
 						<section class="flex flex-col gap-3" aria-labelledby="retire">
 							<h2 id="retire" class={ui.label}>Retire the pot</h2>
 							<p class="text-sm leading-relaxed text-muted">
-								No more pot: people pay each other back directly instead, and balances carry over.
-								Anyone can start a pot again later.
+								<span class="block">People pay each other back instead.</span>
+								<span class="block">Balances carry over, and a pot can start again.</span>
 							</p>
 							{#if retireBlockers.length > 0}
 								<ul class="flex list-disc flex-col gap-1 pl-5 text-sm text-muted">
@@ -655,7 +613,8 @@
 									transition:slide={fold()}
 								>
 									<p class="text-sm leading-relaxed">
-										Retire the pot? Top-ups stop, and the Pot tab becomes Settle up.
+										<span class="block font-semibold">Retire the pot?</span>
+										<span class="block">Top-ups stop; the Pot tab becomes Balance.</span>
 									</p>
 									<div class="flex gap-2">
 										<button type="button" class={ui.secondary} onclick={() => (retiring = false)}>
@@ -682,5 +641,5 @@
 		{/if}
 	</div>
 
-	<p class="-mt-3 text-xs text-muted">Only you see this section.</p>
+	<p class="-mt-1 text-xs text-muted">Only you see this section.</p>
 </div>

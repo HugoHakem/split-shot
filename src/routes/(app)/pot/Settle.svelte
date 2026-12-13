@@ -4,9 +4,12 @@
 	 * it, Splitwise-style. The fewest payments that square everyone are worked
 	 * out from finished bags (pot.suggestions). A payment waits until whoever
 	 * it's for confirms it, with the amount that arrived: only that is settled.
-	 * Any member can start a pot instead.
+	 * Any member can start a pot instead. Laid out like the Pot page: balance,
+	 * what to confirm, what to do, everyone else, then settings folded away.
 	 */
+	import { resolve } from '$app/paths';
 	import { slide } from 'svelte/transition';
+	import ToConfirm from './ToConfirm.svelte';
 	import { coffee } from '#lib/coffee.svelte.js';
 	import {
 		errorMessage,
@@ -89,30 +92,14 @@
 
 	const cancel = (e: Entry) => act(() => supabase.rpc('cancel_payment', { p_entry: e.id }));
 
-	// ── Payments to me ──
-	let adjusting = $state<string | null>(null);
-	let received = $state('');
-
-	const confirm = (e: Entry, cents = e.amount_cents) =>
-		act(() => supabase.rpc('decide_payment', { p_entry: e.id, p_received_cents: cents }));
-	const notReceived = (e: Entry) => act(() => supabase.rpc('decide_payment', { p_entry: e.id }));
-
-	async function confirmDifferent(e: Entry) {
-		const cents = parseMoney(received);
-		if (!cents) {
-			error = 'Enter the amount that arrived, for example 4.00.';
-			return;
-		}
-		if (await confirm(e, cents)) adjusting = null;
-	}
-
+	// ── Payments to me, once received: reversible ──
 	let reversing = $state<string | null>(null);
 	async function reverse(e: Entry) {
 		if (await act(() => supabase.rpc('reverse_entry', { p_entry: e.id }))) reversing = null;
 	}
 
-	// ── Getting paid by PayPal ──
-	let paypalOpen = $state(false);
+	// ── Settings: getting paid by PayPal, or keeping a pot instead ──
+	let settingsOpen = $state(false);
 	let handle = $state(group.me?.paypal_handle ?? '');
 	let saved = $state(false);
 	async function saveHandle(event: SubmitEvent) {
@@ -132,8 +119,8 @@
 
 <div class="flex flex-col gap-7 py-6">
 	<header class="flex flex-col gap-1">
-		<h1 class="font-display text-[34px] leading-none font-bold tracking-[-0.03em]">Settle up</h1>
-		<p class="text-sm text-muted">No pot: whoever buys a bag is paid back by those who drink it.</p>
+		<h1 class="font-display text-[34px] leading-none font-bold tracking-[-0.03em]">Balance</h1>
+		<p class="text-sm text-muted">Each bag is paid back by those who drink it.</p>
 	</header>
 
 	<!-- Where you stand -->
@@ -141,18 +128,25 @@
 		<h2 id="position" class={ui.label}>
 			{position < 0 ? 'You owe' : position > 0 ? 'You’re owed' : 'Your balance'}
 		</h2>
-		<p class="font-display text-[44px] leading-[1.05] font-bold tracking-[-0.04em] tabular-nums">
+		<p class="font-display text-[52px] leading-[1.05] font-bold tracking-[-0.04em] tabular-nums">
 			{money(Math.abs(position))}
 		</p>
 		<p class="text-sm leading-relaxed text-muted">
-			{position === 0 ? 'All square, on the finished bags.' : 'On the finished bags.'}
+			<!-- One short line each: where you stand, then what the open bag will add. -->
+			<span class="block">
+				{position === 0 ? 'All square on the finished bags.' : 'From the finished bags.'}
+			</span>
 			{#if estimate > 0}
-				About {money(estimate)} more for the open bag, once it’s finished.
+				<span class="block">Not counting about {money(estimate)} for the open bag.</span>
 			{/if}
 		</p>
 	</section>
 
+	<div class={ui.rule}></div>
+
 	{#if error}<p class={ui.error} role="alert">{error}</p>{/if}
+
+	<ToConfirm entries={incoming} ondone={() => Promise.all([pot.load(), coffee.load()])} />
 
 	<!-- What to pay, and what's coming to you -->
 	{#if toPay.length > 0 || toReceive.length > 0 || outgoing.length > 0}
@@ -250,85 +244,6 @@
 		</section>
 	{/if}
 
-	<!-- Payments to you, to confirm -->
-	{#if incoming.length > 0}
-		<section class="flex flex-col gap-2" aria-labelledby="confirm" transition:slide={fold()}>
-			<h2 id="confirm" class={ui.label}>To confirm · {incoming.length}</h2>
-			<p class="text-sm text-muted">Confirm once the money has arrived: only that is settled.</p>
-			<ul class="flex flex-col">
-				{#each incoming as e (e.id)}
-					<li
-						class="flex flex-col border-b border-line py-2 last:border-0"
-						transition:slide={fold()}
-					>
-						<div class="flex min-h-12 items-center gap-3">
-							<span class="min-w-0 flex-1">
-								<span class="block truncate font-semibold">{nameOf(e.paid_by)}</span>
-								<span class="text-sm text-muted">
-									{money(e.amount_cents)} · {when.format(new Date(e.created_at))}
-								</span>
-							</span>
-							<button
-								type="button"
-								class="min-h-11 pill border border-line px-3 text-sm font-semibold text-muted"
-								disabled={busy}
-								onclick={() => notReceived(e)}
-							>
-								Not received
-							</button>
-							<button
-								type="button"
-								class="min-h-11 pill bg-accent px-4 text-sm font-semibold text-on-accent"
-								disabled={busy}
-								onclick={() => confirm(e)}
-							>
-								Confirm
-							</button>
-						</div>
-						{#if adjusting === e.id}
-							<form
-								class="flex items-center gap-2 pb-2"
-								onsubmit={(ev) => {
-									ev.preventDefault();
-									void confirmDifferent(e);
-								}}
-								transition:slide={fold()}
-							>
-								<label class="flex-1">
-									<span class="sr-only">Amount that arrived</span>
-									<input
-										class={ui.input}
-										name="received"
-										inputmode="decimal"
-										bind:value={received}
-									/>
-								</label>
-								<button
-									type="submit"
-									class="min-h-13 squircle bg-accent px-4 text-sm font-semibold text-on-accent"
-									disabled={busy}
-								>
-									Confirm
-								</button>
-							</form>
-						{:else}
-							<button
-								type="button"
-								class={[ui.link, 'self-start text-sm text-muted']}
-								onclick={() => {
-									adjusting = e.id;
-									received = (e.amount_cents / 100).toFixed(2);
-								}}
-							>
-								Received a different amount
-							</button>
-						{/if}
-					</li>
-				{/each}
-			</ul>
-		</section>
-	{/if}
-
 	{#if toPay.length === 0 && toReceive.length === 0 && outgoing.length === 0 && incoming.length === 0}
 		<p class="text-sm text-muted">Nothing for you to pay or receive right now.</p>
 	{/if}
@@ -350,9 +265,7 @@
 					</li>
 				{/each}
 			</ul>
-			<p class="text-xs text-muted">
-				The fewest payments that square everyone, whoever bought what.
-			</p>
+			<p class="text-xs text-muted">The fewest payments that square everyone.</p>
 		</section>
 	{/if}
 
@@ -407,23 +320,18 @@
 		</section>
 	{/if}
 
-	<div class={ui.rule}></div>
-
-	<!-- How others pay you -->
-	<div class="flex flex-col">
+	<!-- Settings: folded away until asked for -->
+	<div class="flex flex-col border-t border-line pt-3">
 		<button
 			type="button"
-			class="flex min-h-12 w-full press items-center gap-3 text-left"
-			aria-expanded={paypalOpen}
-			onclick={() => (paypalOpen = !paypalOpen)}
+			class="flex min-h-14 w-full press items-center gap-3 text-left"
+			aria-expanded={settingsOpen}
+			aria-controls="settings"
+			onclick={() => (settingsOpen = !settingsOpen)}
 		>
 			<span class="min-w-0 flex-1">
-				<span class="block font-semibold">Get paid by PayPal</span>
-				<span class="block text-sm text-muted">
-					{group.me?.paypal_handle
-						? `paypal.me/${group.me.paypal_handle}`
-						: 'Add your PayPal.me, so people paying you back can use it'}
-				</span>
+				<span class="block font-semibold">Settings</span>
+				<span class="block text-sm text-muted">How people pay you, or keep a pot instead</span>
 			</span>
 			<svg
 				width="18"
@@ -436,63 +344,73 @@
 				stroke-linejoin="round"
 				class={[
 					'shrink-0 text-muted transition-transform duration-200',
-					paypalOpen && 'rotate-180'
+					settingsOpen && 'rotate-180'
 				]}
 				aria-hidden="true"
 			>
 				<path d="m6 9 6 6 6-6" />
 			</svg>
 		</button>
-		{#if paypalOpen}
-			<form class="flex gap-2 pt-2" onsubmit={saveHandle} transition:slide={fold()}>
-				<label class="flex-1">
-					<span class="sr-only">Your PayPal.me username or link</span>
-					<input
-						class={ui.input}
-						name="paypal"
-						bind:value={handle}
-						placeholder="paypal.me/yourname"
-						autocapitalize="off"
-						spellcheck="false"
-					/>
-				</label>
-				<button
-					type="submit"
-					class="min-h-13 squircle border border-line px-4 font-semibold"
-					disabled={busy}
-				>
-					{saved ? 'Saved' : 'Save'}
-				</button>
-			</form>
+		{#if settingsOpen}
+			<div id="settings" class="flex flex-col gap-6 pt-3" transition:slide={fold()}>
+				<form class="flex flex-col gap-2" aria-labelledby="paypal" onsubmit={saveHandle}>
+					<h2 id="paypal" class={ui.label}>Get paid by PayPal</h2>
+					<p class="text-sm text-muted">So people paying you back can use PayPal.</p>
+					<div class="flex gap-2">
+						<label class="flex-1">
+							<span class="sr-only">Your PayPal.me username or link</span>
+							<input
+								class={ui.input}
+								name="paypal"
+								bind:value={handle}
+								placeholder="paypal.me/yourname"
+								autocapitalize="off"
+								spellcheck="false"
+							/>
+						</label>
+						<button
+							type="submit"
+							class="min-h-13 squircle border border-line px-4 font-semibold"
+							disabled={busy}
+						>
+							{saved ? 'Saved' : 'Save'}
+						</button>
+					</div>
+				</form>
+
+				<section class="flex flex-col gap-2" aria-labelledby="start-pot">
+					<h2 id="start-pot" class={ui.label}>Keep a pot instead</h2>
+					<p class="text-sm text-muted">
+						<span class="block">Everyone tops up a pot that you keep.</span>
+						<span class="block">You buy the beans with it; balances carry over.</span>
+					</p>
+					{#if starting}
+						<div class="flex flex-col gap-3 squircle-box bg-surface2 p-4" transition:slide={fold()}>
+							<p class="text-sm leading-relaxed">Start a pot and keep it?</p>
+							<div class="flex gap-2">
+								<button type="button" class={ui.secondary} onclick={() => (starting = false)}>
+									Not now
+								</button>
+								<button type="button" class={ui.primary} disabled={busy} onclick={startPot}>
+									Start a pot
+								</button>
+							</div>
+						</div>
+					{:else}
+						<button
+							type="button"
+							class={[ui.link, 'self-start text-sm']}
+							onclick={() => (starting = true)}
+						>
+							Start a pot
+						</button>
+					{/if}
+				</section>
+			</div>
 		{/if}
 	</div>
 
-	<!-- Start a pot instead -->
-	<div class="flex flex-col gap-3">
-		{#if starting}
-			<div class="flex flex-col gap-3 squircle-box bg-surface2 p-4" transition:slide={fold()}>
-				<p class="text-sm leading-relaxed">
-					Start a pot and keep it? People then top it up instead of paying each other, and you
-					confirm their top-ups and buy beans with it. Balances carry over. You can hand it over, or
-					retire it once it’s empty.
-				</p>
-				<div class="flex gap-2">
-					<button type="button" class={ui.secondary} onclick={() => (starting = false)}>
-						Not now
-					</button>
-					<button type="button" class={ui.primary} disabled={busy} onclick={startPot}>
-						Start a pot
-					</button>
-				</div>
-			</div>
-		{:else}
-			<button
-				type="button"
-				class={[ui.link, 'self-start text-sm']}
-				onclick={() => (starting = true)}
-			>
-				Rather keep a pot? Start one
-			</button>
-		{/if}
-	</div>
+	<a href={resolve('/(app)/activity')} class={[ui.link, 'self-center text-sm text-muted']}>
+		Activity and export
+	</a>
 </div>

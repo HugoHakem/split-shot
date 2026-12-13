@@ -146,11 +146,11 @@
 			.then(({ count }) => (currencyLocked = (count ?? 1) > 0));
 	});
 
-	async function setCurrency(event: Event) {
+	const currencyOptions = CURRENCIES.map((code) => ({ value: code, label: currencyLabel(code) }));
+
+	async function setCurrency(code: string) {
 		currencyError = null;
-		const { error } = await supabase.rpc('set_currency', {
-			p_currency: (event.currentTarget as HTMLSelectElement).value
-		});
+		const { error } = await supabase.rpc('set_currency', { p_currency: code });
 		if (error) currencyError = errorMessage(error);
 		await group.load();
 	}
@@ -222,7 +222,7 @@
 				? 'You run the pot: hand it to someone from the Pot page before you leave.'
 				: `You run the pot: hand it to someone from the Pot page before you leave, and settle your ${money} with them.`;
 		if (!group.hasPot) {
-			if (credit < 0) return `You owe ${money}. Settle up from the Settle tab before you leave.`;
+			if (credit < 0) return `You owe ${money}. Settle up from the Balance tab before you leave.`;
 			if (credit > 0) return `You're owed ${money}. Ask to be paid back before you leave.`;
 			return "You're all square.";
 		}
@@ -406,23 +406,24 @@
 	{#if group.isOwner && group.group}
 		<section class="flex flex-col gap-4" aria-labelledby="group-settings">
 			<h2 id="group-settings" class={ui.label}>Group</h2>
-			<label class="flex flex-col gap-2">
+			<div class="flex flex-col gap-2">
 				<span class="font-semibold">Currency</span>
 				{#if currencyLocked}
 					<span class="text-sm text-muted">
 						{currencyLabel(group.group.currency)}. Fixed once money is recorded.
 					</span>
 				{:else}
-					<Select value={group.group.currency} onchange={setCurrency}>
-						{#each CURRENCIES as code (code)}
-							<option value={code}>{currencyLabel(code)}</option>
-						{/each}
-					</Select>
+					<Select
+						label="Currency"
+						options={currencyOptions}
+						value={group.group.currency}
+						onchange={setCurrency}
+					/>
 					<span class="text-sm text-muted">
 						You can change it until the first purchase or top-up.
 					</span>
 				{/if}
-			</label>
+			</div>
 			{#if currencyError}<p class={ui.error} role="alert">{currencyError}</p>{/if}
 		</section>
 	{/if}
