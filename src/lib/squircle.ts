@@ -65,7 +65,8 @@ const SVG = 'http://www.w3.org/2000/svg';
 function draw(el: HTMLElement, w: number, h: number) {
 	const cls = Object.keys(RADII).find((c) => el.classList.contains(c));
 	if (!cls || w === 0 || h === 0) return;
-	const d = squirclePath(w, h, RADII[cls]);
+	// A box set inside another can ask for a tighter radius, so their edges run parallel.
+	const d = squirclePath(w, h, Number(el.dataset.squircleRadius) || RADII[cls]);
 	el.style.clipPath = `path('${d}')`;
 
 	let outline = el.querySelector<SVGSVGElement>(':scope > svg[data-squircle]');
