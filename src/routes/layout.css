@@ -27,6 +27,8 @@
 	--c-warn: #f0a35e;
 	--c-dim: rgb(11 8 6 / 0.72);
 	--c-raised: #3a2a20;
+	/* Ink on paper: dark in both themes (QR codes must stay dark on light to scan; the poster). */
+	--c-ink: #24170f;
 	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 	--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 	color-scheme: dark;
@@ -54,7 +56,9 @@
 	}
 }
 
-:root[data-theme='light'] {
+/* .paper: something meant for print (the invite poster) is always light, whatever the theme. */
+:root[data-theme='light'],
+.paper {
 	--c-bg: #f7f0e7;
 	--c-surface: #efe4d6;
 	--c-surface2: #e6d7c4;
@@ -85,6 +89,7 @@
 	--color-accent-text: var(--c-accent-text);
 	--color-on-accent: var(--c-on-accent);
 	--color-porcelain: var(--c-porcelain);
+	--color-ink: var(--c-ink);
 	--color-saucer: var(--c-saucer);
 	--color-warn: var(--c-warn);
 	--color-raised: var(--c-raised);

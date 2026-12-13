@@ -13,6 +13,8 @@
 	import { setActiveGroup } from '#lib/active-group.js';
 	import { REPO_URL } from '#lib/links.js';
 	import { ui } from '#lib/ui.js';
+	import QrCode from '#lib/components/QrCode.svelte';
+	import { slide } from 'svelte/transition';
 
 	/** The theme row's icon: the new theme spreads from here. */
 	let themeIcon = $state<HTMLElement>();
@@ -76,7 +78,28 @@
 
 	// ── Invite ──
 	let copied = $state(false);
+	/** The invite as a QR code, to show from this phone. */
+	let showQr = $state(false);
+	const qrFold = () => ({
+		duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220
+	});
 	let inviteError = $state<string | null>(null);
+	let confirmNewLink = $state(false);
+	/** The link as people would read it: without the scheme. */
+	const inviteShown = $derived(inviteUrl.replace(/^https?:\/\//, ''));
+	/** Share, QR code, Poster: three equal tiles, an icon over a word. */
+	const inviteAction =
+		'flex min-h-16 press flex-col items-center justify-center gap-1 squircle border border-line text-sm font-semibold text-text no-underline';
+	const icon = {
+		width: 20,
+		height: 20,
+		viewBox: '0 0 24 24',
+		fill: 'none',
+		stroke: 'currentColor',
+		'stroke-width': 1.8,
+		'stroke-linecap': 'round',
+		'stroke-linejoin': 'round'
+	} as const;
 	const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
 
 	async function copyInvite() {
@@ -101,7 +124,10 @@
 		inviteError = null;
 		const { error } = await supabase.rpc('refresh_invite_code');
 		if (error) inviteError = errorMessage(error);
-		else await group.load();
+		else {
+			confirmNewLink = false;
+			await group.load();
+		}
 	}
 
 	// ── Taking over from an owner who has been away 30 days ──
@@ -380,25 +406,95 @@
 		</div>
 	</section>
 
-	<!-- Invite -->
+	<!-- Invite: the link (copy it), then three ways to pass it on. -->
 	<section class="flex flex-col gap-4" aria-labelledby="invite">
 		<h2 id="invite" class={ui.label}>Invite people</h2>
-		<div class={[ui.card, 'flex flex-col gap-3']}>
-			<p class="font-mono text-sm break-all text-muted">{inviteUrl}</p>
-			<div class="flex gap-2">
-				{#if canShare}
-					<button type="button" class={ui.primary} onclick={shareInvite}>Share link</button>
-				{/if}
-				<button type="button" class={canShare ? ui.secondary : ui.primary} onclick={copyInvite}>
-					{copied ? 'Copied' : 'Copy link'}
+		<div class={[ui.card, 'flex flex-col gap-4']}>
+			<div class="flex items-center gap-3">
+				<p class="min-w-0 flex-1 truncate font-mono text-sm text-muted">{inviteShown}</p>
+				<button
+					type="button"
+					class="min-h-11 shrink-0 pill border border-line px-4 text-sm font-semibold"
+					onclick={copyInvite}
+				>
+					{copied ? 'Copied' : 'Copy'}
 				</button>
 			</div>
-			{#if group.isOwner}
-				<button type="button" class={[ui.link, 'self-start text-sm']} onclick={newInvite}>
-					Make a new link (the old one stops working)
+			<div class={['grid gap-2', canShare ? 'grid-cols-3' : 'grid-cols-2']}>
+				{#if canShare}
+					<button type="button" class={inviteAction} onclick={shareInvite}>
+						<svg {...icon} aria-hidden="true">
+							<path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" />
+							<path d="M5 12v6a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-6" />
+						</svg>
+						Share
+					</button>
+				{/if}
+				<button
+					type="button"
+					class={[inviteAction, showQr && 'bg-surface2']}
+					aria-expanded={showQr}
+					aria-controls="invite-qr"
+					onclick={() => (showQr = !showQr)}
+				>
+					<svg {...icon} aria-hidden="true">
+						<rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.6" />
+						<rect x="14" y="3.5" width="6.5" height="6.5" rx="1.6" />
+						<rect x="3.5" y="14" width="6.5" height="6.5" rx="1.6" />
+						<path d="M14 14h2.5v2.5M20.5 14v.01M14 20.5h.01M17.5 18v2.5h3" />
+					</svg>
+					QR code
 				</button>
+				<a href={resolve('/(app)/poster')} class={inviteAction}>
+					<svg {...icon} aria-hidden="true">
+						<path d="M7 8V3.5h10V8" />
+						<rect x="3.5" y="8" width="17" height="8.5" rx="2" />
+						<path d="M7 14h10v6.5H7z" />
+					</svg>
+					Poster
+				</a>
+			</div>
+			{#if showQr}
+				<div id="invite-qr" class="flex flex-col items-center gap-2" transition:slide={qrFold()}>
+					<QrCode
+						value={inviteUrl}
+						label="QR code of the invite link to {group.group?.name}"
+						class="w-full max-w-72"
+					/>
+					<p class="text-sm text-muted">Scan it with a phone’s camera to join.</p>
+				</div>
 			{/if}
-			{#if inviteError}<p class={ui.error} role="alert">{inviteError}</p>{/if}
+			{#if group.isOwner}
+				<!-- The owner can replace the link if it got around: the old one, and its posters, stop working. -->
+				<div class="flex flex-col gap-3 border-t border-line pt-3">
+					{#if confirmNewLink}
+						<div class="flex flex-col gap-3" transition:slide={qrFold()}>
+							<p class="text-sm leading-relaxed">
+								<span class="block font-semibold">Make a new invite link?</span>
+								<span class="block">The current one and its posters stop working.</span>
+							</p>
+							<div class="flex gap-2">
+								<button type="button" class={ui.secondary} onclick={() => (confirmNewLink = false)}>
+									Keep it
+								</button>
+								<button type="button" class={ui.primary} onclick={newInvite}>Replace it</button>
+							</div>
+						</div>
+					{:else}
+						<div class="flex items-center gap-3">
+							<p class="min-w-0 flex-1 text-sm text-muted">Need a new link?</p>
+							<button
+								type="button"
+								class="min-h-11 shrink-0 pill border border-line px-4 text-sm font-semibold"
+								onclick={() => (confirmNewLink = true)}
+							>
+								Replace
+							</button>
+						</div>
+					{/if}
+					{#if inviteError}<p class={ui.error} role="alert">{inviteError}</p>{/if}
+				</div>
+			{/if}
 		</div>
 	</section>
 

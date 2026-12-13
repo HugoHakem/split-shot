@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto, onNavigate } from '$app/navigation';
+	import { page } from '$app/state';
 	import { cubicOut } from 'svelte/easing';
 	import { fade, type TransitionConfig } from 'svelte/transition';
 	import { resolve } from '$app/paths';
@@ -14,6 +15,9 @@
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
+
+	/** The invite poster is a sheet of paper: no header or tab bar around it. */
+	const bare = $derived(page.route.id === '/(app)/poster');
 
 	// The app first opens once the group and the Cup's data are both here, so
 	// nothing pops in after it appears. Later (switching group, refreshing) the
@@ -78,7 +82,9 @@
 
 <svelte:document onvisibilitychange={refresh} />
 
-{#if ready && group.me}
+{#if ready && group.me && bare}
+	{@render children()}
+{:else if ready && group.me}
 	<div class="mx-auto flex min-h-dvh max-w-md flex-col" in:arrive>
 		<header
 			style:view-transition-name="app-header"
