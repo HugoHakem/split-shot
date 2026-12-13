@@ -69,13 +69,15 @@ test('milk needs a carton on the shelf, then is its own tap', async ({ page }) =
 test('a second person joins from the invite link', async ({ page, browser }) => {
 	await startGroup(page, 'E2E Join', 'Cleo');
 	await page.getByRole('link', { name: 'Profile and group' }).click();
+	// Shown without the scheme (localhost:4173/join/…).
 	const invite = (await page.locator('p.font-mono').textContent())?.trim() ?? '';
-	expect(invite).toContain('/join/');
+	const path = invite.slice(invite.indexOf('/join/'));
+	expect(path).toMatch(/^\/join\/\w+$/);
 
 	// Another phone: a separate browser context, so a separate anonymous account.
 	const other = await browser.newContext();
 	const phone = await other.newPage();
-	await phone.goto(new URL(invite).pathname);
+	await phone.goto(path);
 	await phone.locator('input[name=name]').fill('Dev');
 	await phone.getByRole('button', { name: 'Join', exact: true }).click();
 	await skipWelcome(phone);
@@ -122,11 +124,13 @@ test('a group without a pot settles up, and can start one', async ({ page }) => 
 	await page.getByRole('button', { name: 'Create group' }).click();
 	await skipWelcome(page);
 
-	await page.getByRole('link', { name: 'Settle', exact: true }).click();
-	await expect(page.getByRole('heading', { name: 'Settle up' })).toBeVisible();
+	await page.getByRole('link', { name: 'Balance', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Balance', exact: true })).toBeVisible();
 	await expect(page.getByText('Nothing for you to pay or receive right now.')).toBeVisible();
 
-	await page.getByRole('button', { name: /Start one/ }).click();
+	// Folded under Settings; asked once more before it starts.
+	await page.getByRole('button', { name: /^Settings/ }).click();
+	await page.getByRole('button', { name: 'Start a pot' }).click();
 	await page.getByRole('button', { name: 'Start a pot' }).click();
 	await expect(page.getByRole('heading', { name: 'Pot', exact: true })).toBeVisible();
 });

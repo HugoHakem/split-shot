@@ -302,6 +302,16 @@ test('record the app tour', async ({ browser }) => {
 			{ supply_id: colombia, participant_id: id('Eli'), rating: 4 }
 		])
 	);
+	// A bag's notes come first (printed on it, or added by a member); people then pick them.
+	done(
+		await admin.from('bag_notes').insert([
+			{ supply_id: guji, note: 'chocolate', on_bag: true, added_by: anaId },
+			{ supply_id: guji, note: 'blueberry jam', on_bag: true, added_by: anaId },
+			{ supply_id: guji, note: 'floral', on_bag: false, added_by: id('Eli') },
+			{ supply_id: colombia, note: 'nutty', on_bag: true, added_by: anaId },
+			{ supply_id: colombia, note: 'caramel', on_bag: true, added_by: anaId }
+		])
+	);
 	done(
 		await admin.from('bean_notes').insert([
 			{ supply_id: guji, participant_id: id('Ben'), note: 'chocolate' },
