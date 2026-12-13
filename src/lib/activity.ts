@@ -144,6 +144,24 @@ function describe(
 	}
 }
 
+/**
+ * Every row of a query, a page at a time: the API returns at most 1000 rows per
+ * request (max_rows in supabase/config.jsonc), and a lab passes that within
+ * months. The query must have a stable order, so pages neither skip nor repeat.
+ */
+async function everyRow<T>(
+	page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: Error | null }>
+): Promise<T[]> {
+	const SIZE = 1000;
+	const rows: T[] = [];
+	for (let from = 0; ; from += SIZE) {
+		const { data, error } = await page(from, from + SIZE - 1);
+		if (error) throw error;
+		rows.push(...(data ?? []));
+		if (!data || data.length < SIZE) return rows;
+	}
+}
+
 /** One CSV field: quoted when it holds a comma, a quote or a line break. */
 const field = (value: string | number | null | undefined) => {
 	const text = value === null || value === undefined ? '' : String(value);
@@ -158,13 +176,20 @@ const personName = (id: string | null) =>
 /** Every money entry (top-ups, supplies, pay-backs) with how it was split. */
 export async function moneyCsv(): Promise<string> {
 	const [entries, shares] = await Promise.all([
-		supabase.from('entries').select('*').order('created_at'),
-		supabase.from('entry_shares').select('*')
+		everyRow((from, to) =>
+			supabase.from('entries').select('*').order('created_at').order('id').range(from, to)
+		),
+		everyRow((from, to) =>
+			supabase
+				.from('entry_shares')
+				.select('*')
+				.order('entry_id')
+				.order('participant_id')
+				.range(from, to)
+		)
 	]);
-	if (entries.error) throw entries.error;
-	if (shares.error) throw shares.error;
 	const split = new Map<string, string[]>();
-	for (const s of shares.data) {
+	for (const s of shares) {
 		const part = `${personName(s.participant_id)}${s.shares ? ` ×${s.shares}` : ` ${(s.fixed_cents ?? 0) / 100}`}`;
 		split.set(s.entry_id, [...(split.get(s.entry_id) ?? []), part]);
 	}
@@ -180,7 +205,7 @@ export async function moneyCsv(): Promise<string> {
 			'note',
 			'reversed'
 		],
-		...entries.data.map((e) => [
+		...entries.map((e) => [
 			e.created_at,
 			e.kind,
 			e.status,
@@ -197,15 +222,15 @@ export async function moneyCsv(): Promise<string> {
 /** Every tap: coffees and milks, with the supply they came from. */
 export async function coffeesCsv(): Promise<string> {
 	const [logs, supplies] = await Promise.all([
-		supabase.from('logs').select('*').order('logged_at'),
-		supabase.from('supplies').select('id, name')
+		everyRow((from, to) =>
+			supabase.from('logs').select('*').order('logged_at').order('id').range(from, to)
+		),
+		everyRow((from, to) => supabase.from('supplies').select('id, name').order('id').range(from, to))
 	]);
-	if (logs.error) throw logs.error;
-	if (supplies.error) throw supplies.error;
-	const supplyName = new Map(supplies.data.map((s) => [s.id, s.name]));
+	const supplyName = new Map(supplies.map((s) => [s.id, s.name]));
 	return csv([
 		['time', 'person', 'kind', 'units', 'from', 'undone'],
-		...logs.data.map((l) => [
+		...logs.map((l) => [
 			l.logged_at,
 			personName(l.participant_id),
 			l.kind,
