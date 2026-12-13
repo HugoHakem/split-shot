@@ -53,7 +53,7 @@ src/
     +page.svelte         # landing (prerendered)
     guide/               # how it works, for members; links to the developer docs (prerendered)
     (app)/               # members only (redirects otherwise): header + tab bar
-      cup/ shelf/ shelf/new/ pot/ league/ me/ poster/   # pot/Treasurer.svelte: the keeper's tools; pot/Settle.svelte: groups without a pot (the Balance page); pot/ToConfirm.svelte: money waiting to be confirmed, on both; poster/: the invite as an A4 poster (no header or tab bar)
+      cup/ shelf/ shelf/new/ pot/ league/ me/ poster/   # pot/Treasurer.svelte: the keeper's tools; pot/Settle.svelte: groups without a pot (the Balance page); pot/ToConfirm.svelte: money waiting to be confirmed, on both; poster/: the invite as an A4 poster, and a guide sheet to hang beside it (no header or tab bar)
     start/               # create a group
     join/ join/[code]/   # paste an invite / invite link
     signin/              # email + 6-digit code, for returning members
