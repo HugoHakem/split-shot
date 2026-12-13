@@ -14,6 +14,7 @@
 	import { REPO_URL } from '#lib/links.js';
 	import { ui } from '#lib/ui.js';
 	import QrCode from '#lib/components/QrCode.svelte';
+	import Wordmark from '#lib/components/Wordmark.svelte';
 	import { slide } from 'svelte/transition';
 
 	/** The theme row's icon: the new theme spreads from here. */
@@ -464,6 +465,8 @@
 						class="w-full max-w-72"
 					/>
 					<p class="text-sm text-muted">Scan it with a phone’s camera to join.</p>
+					<!-- Small, under the words: whoever scans sees what they are joining. -->
+					<Wordmark class="mt-2 mb-1 w-20" />
 				</div>
 			{/if}
 			{#if group.isOwner}
