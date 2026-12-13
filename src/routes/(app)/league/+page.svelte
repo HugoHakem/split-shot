@@ -30,6 +30,20 @@
 
 	const leader = $derived(rows[0]?.coffees > 0 ? rows[0] : null);
 	const top = $derived(Math.max(1, ...rows.map((r) => r.coffees)));
+
+	// A big group's ranking folds: the top five, then you if you're further down, and
+	// "Show all" for the rest. Up to eight people, everyone shows (nothing to fold).
+	const FOLD_OVER = 8;
+	const FOLDED_TOP = 5;
+	let showAll = $state(false);
+	const folds = $derived(rows.length > FOLD_OVER && !showAll);
+	/** Each shown row with its rank, and whether a gap (rows not shown) comes before it. */
+	const shown = $derived(
+		rows
+			.map((row, i) => ({ row, rank: i + 1 }))
+			.filter(({ row, rank }) => !folds || rank <= FOLDED_TOP || row.is_me)
+			.map((r, i, list) => ({ ...r, gap: i > 0 && r.rank - list[i - 1].rank > 1 }))
+	);
 	const monthName = (offset: number) => {
 		const now = new Date();
 		return new Date(now.getFullYear(), now.getMonth() + offset, 1).toLocaleDateString(undefined, {
@@ -163,10 +177,13 @@
 			<section class="flex flex-col gap-3" aria-labelledby="ranking">
 				<h2 id="ranking" class={ui.label}>Ranking</h2>
 				<ol class="flex flex-col gap-3">
-					{#each rows as row, i (row.participant_id)}
-						<li class="flex flex-col gap-1.5">
+					{#each shown as { row, rank, gap } (row.participant_id)}
+						{#if gap}
+							<li class="-my-1 pl-7 text-sm leading-none text-muted" aria-hidden="true">⋯</li>
+						{/if}
+						<li class="flex flex-col gap-1.5" value={rank}>
 							<div class="flex items-baseline gap-2">
-								<span class="w-5 text-sm text-muted tabular-nums">{i + 1}</span>
+								<span class="w-5 text-sm text-muted tabular-nums">{rank}</span>
 								<span class={['min-w-0 flex-1 truncate', row.is_me && 'font-semibold']}>
 									{row.display_name}{#if row.is_me}&nbsp;<span class="text-muted">(you)</span>{/if}
 									{#if !row.active}<span class="text-sm text-muted">(left)</span>{/if}
@@ -187,6 +204,16 @@
 						</li>
 					{/each}
 				</ol>
+				{#if rows.length > FOLD_OVER}
+					<button
+						type="button"
+						class={[ui.link, 'flex min-h-11 items-center self-start text-sm']}
+						aria-expanded={showAll}
+						onclick={() => (showAll = !showAll)}
+					>
+						{showAll ? 'Show fewer' : `Show all ${rows.length}`}
+					</button>
+				{/if}
 			</section>
 		{/if}
 
