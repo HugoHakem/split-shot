@@ -365,6 +365,8 @@
 		filter: blur(9px);
 		mix-blend-mode: soft-light;
 		animation: spin 16s linear infinite;
+		/* Blurred once into its own layer, then only turned: never re-blurred each frame. */
+		will-change: transform;
 	}
 	.bubble.forming {
 		animation: form 420ms var(--ease-out) calc(var(--land) + var(--fill) + var(--after)) backwards;

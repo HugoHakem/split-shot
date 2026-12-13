@@ -5,6 +5,10 @@
 	 * its tail follows it in. A bold, flat stroke of coffee with a soft shadow
 	 * and one soft highlight; its edges wobble a little as it flows. Only the
 	 * visible stretch is drawn, every frame, with rounded ends.
+	 *
+	 * The softness comes from faint copies of the shape stacked from wide to
+	 * narrow, not from blur filters: a blur over the whole screen, redone every
+	 * frame as the shape changes, made the pour stutter (in Safari above all).
 	 */
 	import { onMount } from 'svelte';
 	import { indexAt, ribbon, streamPath, type Point } from '#lib/pour.js';
@@ -18,8 +22,6 @@
 
 	let { to, duration, ondone }: Props = $props();
 
-	const id = $props.id();
-
 	// Sized to the screen: thick, entering from beyond the top-left corner.
 	const vw = window.innerWidth;
 	const width = Math.min(130, Math.max(70, vw * 0.24));
@@ -32,9 +34,19 @@
 		})
 	);
 
-	let shadow = $state<SVGPathElement>();
+	/** Faint copies, widest first, in steps too small to see: `steps` from `wide` to `narrow`. */
+	const layers = (steps: number, wide: number, narrow: number, alpha: number) =>
+		Array.from({ length: steps }, (_, i) => ({
+			scale: wide + ((narrow - wide) * i) / (steps - 1),
+			alpha
+		}));
+	// Together about as dark as the old blurred shadow at its middle, fading out at the edges.
+	const SHADOW = layers(7, 1.12, 0.98, 0.032);
+	const SHINE = layers(6, 0.3, 0.05, 0.06);
+
+	let shadows = $state<SVGPathElement[]>([]);
 	let body = $state<SVGPathElement>();
-	let shine = $state<SVGPathElement>();
+	let shines = $state<SVGPathElement[]>([]);
 
 	const easeOut = (x: number) => 1 - Math.pow(1 - x, 2.2);
 	const easeIn = (x: number) => x * x;
@@ -46,9 +58,13 @@
 		const end = indexAt(stream, head);
 		const round: [boolean, boolean] = [start > 0, end < last];
 		const phase = elapsed / 70;
-		shadow?.setAttribute('d', ribbon(stream, 1, -0.1, phase, start, end, round));
+		SHADOW.forEach(({ scale }, i) =>
+			shadows[i]?.setAttribute('d', ribbon(stream, scale, -0.1, phase, start, end, round))
+		);
 		body?.setAttribute('d', ribbon(stream, 1, 0, phase, start, end, round));
-		shine?.setAttribute('d', ribbon(stream, 0.16, 0.26, phase, start, end, round));
+		SHINE.forEach(({ scale }, i) =>
+			shines[i]?.setAttribute('d', ribbon(stream, scale, 0.26, phase, start, end, round))
+		);
 	}
 
 	onMount(() => {
@@ -70,14 +86,13 @@
 </script>
 
 <svg class="pointer-events-none fixed inset-0 z-50 size-full" aria-hidden="true">
-	<defs>
-		<filter id="{id}-shadow" x="-10%" y="-10%" width="120%" height="120%">
-			<feOffset dx="3" dy="8" />
-			<feGaussianBlur stdDeviation="7" />
-		</filter>
-		<filter id="{id}-soft"><feGaussianBlur stdDeviation="3" /></filter>
-	</defs>
-	<path bind:this={shadow} fill="rgb(40 16 4 / 0.22)" filter="url(#{id}-shadow)" />
+	<g transform="translate(4 10)">
+		{#each SHADOW as { alpha }, i (i)}
+			<path bind:this={shadows[i]} fill="rgb(40 16 4 / {alpha})" />
+		{/each}
+	</g>
 	<path bind:this={body} fill="#4a210b" />
-	<path bind:this={shine} fill="rgb(255 222 180 / 0.35)" filter="url(#{id}-soft)" />
+	{#each SHINE as { alpha }, i (i)}
+		<path bind:this={shines[i]} fill="rgb(255 222 180 / {alpha})" />
+	{/each}
 </svg>
