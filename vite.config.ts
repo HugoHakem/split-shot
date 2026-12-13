@@ -51,7 +51,8 @@ export default defineConfig({
 					],
 					shortcuts: [
 						{ name: 'Log a coffee', url: '/cup' },
-						{ name: 'Top up the pot', url: '/pot' }
+						// The same list for every group, so the second one has to fit with or without a pot.
+						{ name: 'Your balance', url: '/pot' }
 					]
 				},
 				generateSW: {
