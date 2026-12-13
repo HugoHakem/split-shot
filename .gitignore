@@ -8,8 +8,6 @@ node_modules/
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
-# Netlify
-.netlify
 
 # env
 .env
@@ -37,3 +35,7 @@ Thumbs.db
 # Docs site (Starlight) output
 docs/dist
 docs/.astro
+
+# Local state of hosting CLIs (Cloudflare wrangler, Netlify)
+.wrangler
+.netlify

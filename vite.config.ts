@@ -4,7 +4,7 @@ import adapter from '@sveltejs/adapter-static';
 import { defineConfig } from 'vitest/config';
 
 // Static single-page app: every route is rendered in the browser. `200.html` is the
-// fallback page that Netlify serves for any path (see static/_redirects).
+// fallback page served for the app's routes (see static/_redirects).
 const FALLBACK = '200.html';
 
 export default defineConfig({

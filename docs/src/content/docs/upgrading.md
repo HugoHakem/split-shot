@@ -5,9 +5,8 @@ description: Take new versions of Split Shot, apply database changes, back up, a
 
 ## The website
 
-If you deployed with the Netlify button, your copy is a fork on GitHub. To take a new version, open
-your fork on GitHub and choose **Sync fork**; Netlify rebuilds on its own. Elsewhere, pull the latest
-version and rebuild:
+If your host builds from your fork on GitHub (as with Cloudflare Pages), open the fork on GitHub and
+choose **Sync fork**: the host rebuilds on its own. Otherwise, pull the latest version and rebuild:
 
 ```sh
 git pull

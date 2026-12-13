@@ -1,2 +1,20 @@
-# Single-page app: let the client router handle every path.
-/*    /200.html   200
+# The app's routes all serve the app shell (200.html), whose router takes over.
+# Listed one by one: Cloudflare applies a rule even where a file exists, so a
+# catch-all would also answer the landing page and the app's own scripts. The
+# landing (index.html), the Guide and the privacy page are files of their own;
+# any other path gets 404.html, a copy of the shell, which shows "not found".
+# A new route under src/routes needs a line here.
+/activity      /200  200
+/cup           /200  200
+/dev/opening   /200  200
+/join          /200  200
+/join/*        /200  200
+/league        /200  200
+/me            /200  200
+/poster        /200  200
+/pot           /200  200
+/shelf         /200  200
+/shelf/new     /200  200
+/signin        /200  200
+/start         /200  200
+/welcome       /200  200

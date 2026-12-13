@@ -31,11 +31,14 @@ For real use, set up your own email provider under **Emails → SMTP settings**:
 
 ## 3. Deploy the app
 
-### On Netlify (one click)
+### On Cloudflare Pages
 
-[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/HugoHakem/split-shot)
+Free, with no limit on what your group uses it for.
 
-Netlify copies the repository to your GitHub account, builds it with the settings in [`netlify.toml`](https://github.com/HugoHakem/split-shot/blob/main/netlify.toml), and asks for these values. The first two come from **Project Settings → API** in Supabase:
+1. Fork [the repository](https://github.com/HugoHakem/split-shot) to your GitHub account.
+2. In the Cloudflare dashboard, open **Workers & Pages → Create → Pages → Connect to Git**, and pick your fork.
+3. Set **Build command** to `pnpm build` and **Build output directory** to `build`. The Node version comes from `.node-version`; add `PNPM_VERSION` = `10.13.1` (the version in `package.json`, which Cloudflare doesn't read) to the variables below.
+4. Add these variables, then deploy. The first two come from **Project Settings → API** in Supabase:
 
 | Variable                          | Value                                                  |
 | --------------------------------- | ------------------------------------------------------ |
@@ -55,7 +58,7 @@ PUBLIC_SUPABASE_URL=… PUBLIC_SUPABASE_PUBLISHABLE_KEY=… pnpm build   # plus 
 
 Then publish the `build/` folder. Two things matter:
 
-- **Every path must serve `200.html`**, so the app's own router handles it (Netlify reads `static/_redirects`; elsewhere, configure a "single-page app" fallback).
+- **The app's paths must serve `200.html`**, so the app's own router handles them, while the landing page (`index.html`), `guide.html` and `privacy.html` are served as they are, and unknown paths get `404.html`. [`static/_redirects`](https://github.com/HugoHakem/split-shot/blob/main/static/_redirects) lists them in Cloudflare Pages' format; elsewhere, set up the same.
 - **`/sw.js` must not be cached**, or installed apps would never update. Hashed files under `/_app/immutable/` can be cached forever.
 
 The values are read at build time: after changing them, rebuild.

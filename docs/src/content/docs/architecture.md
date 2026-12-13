@@ -8,7 +8,7 @@ Split Shot is a static single-page app talking straight to Supabase. There is no
 ```
 phone (PWA) ──HTTPS──▶ Supabase: Postgres + row-level security + auth
    │                       ▲
-   └── static files ◀── Netlify (or any static host)
+   └── static files ◀── Cloudflare Pages (or any static host)
 ```
 
 ## The app
