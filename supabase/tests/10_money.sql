@@ -5,7 +5,7 @@
 -- Bag: £18.50, 250 g, 8 g per single shot → 31 expected units → ~59.68p per unit.
 
 begin;
-select plan(28);
+select plan(29);
 
 create temp table ids (name text primary key, id uuid);
 grant all on ids to authenticated;
@@ -126,6 +126,27 @@ insert into ids values ('dave', tests.create_user('dave@else.test'));
 select tests.login((select id from ids where name = 'dave'));
 select is((select count(*) from public.entries), 0::bigint, 'an outsider cannot read the ledger');
 select throws_ok($$ select * from public.get_balances() $$, 'P0002', null, 'an outsider has no balances');
+
+-- Every cent is shared out: £1.65 split 5:2:5:1 gives 64 + 25 + 63 + 13 (largest remainders get the spare cents).
+select tests.logout();
+with e as (
+  insert into public.entries (group_id, kind, paid_by, amount_cents, created_by)
+  values ((select id from ids where name = 'group'), 'supply', (select id from ids where name = 'pot'), 165,
+          (select id from ids where name = 'alice_p'))
+  returning id
+), s as (
+  insert into public.entry_shares (entry_id, participant_id, shares)
+  select e.id, x.participant, x.shares from e, (values
+    ((select id from ids where name = 'alice_p'), 5), ((select id from ids where name = 'bob_p'), 2),
+    ((select id from ids where name = 'carol_p'), 5), ((select id from ids where name = 'pot'), 1)) x(participant, shares)
+  returning entry_id
+)
+insert into ids select 'split', entry_id from s limit 1;
+select results_eq(
+  $$ select cents from internal.allocations((select id from ids where name = 'group'))
+     where entry_id = (select id from ids where name = 'split') order by cents desc $$,
+  $$ values (64::bigint), (63::bigint), (25::bigint), (13::bigint) $$,
+  'a split shares out every cent, the spare ones to the largest remainders');
 
 select * from finish();
 rollback;

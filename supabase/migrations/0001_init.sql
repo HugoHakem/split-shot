@@ -386,7 +386,8 @@ as $$
   ),
   remaining as (
     select l.id as entry_id,
-           greatest(l.amount_cents - coalesce((select sum(f.cents) from fixed f where f.entry_id = l.id), 0), 0) as cents
+           -- Whole cents (sum() of bigint is numeric, which would skip the largest remainder below).
+           greatest(l.amount_cents - coalesce((select sum(f.cents) from fixed f where f.entry_id = l.id), 0), 0)::bigint as cents
     from live l
   ),
   prop as (
