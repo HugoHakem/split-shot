@@ -1,0 +1,153 @@
+---
+// A sheet of tags to print, cut and stick on a grinder's bean tank, saying which
+// bag is in it: for groups that switch beans halfway through a bag. Written on by
+// hand, so one sheet lasts. Explained in content/docs/grinder-tags.mdx.
+import '@fontsource-variable/inter';
+import '@fontsource-variable/bricolage-grotesque';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const TAGS = 10;
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Grinder tags · Split Shot</title>
+		<link rel="icon" href={`${base}/favicon.svg`} type="image/svg+xml" />
+	</head>
+	<body>
+		<header class="bar">
+			<a href={`${base}/grinder-tags/`}>← Grinder tags</a>
+			<p>A4, at 100% (no "fit to page"). Cut along the dashes.</p>
+			<button type="button" onclick="print()">Print</button>
+		</header>
+
+		<main class="sheet" aria-label="Ten grinder tags">
+			{
+				Array.from({ length: TAGS }, () => (
+					<section class="tag">
+						<img src={`${base}/wordmark-light.svg`} alt="Split Shot" />
+						<p class="label">Now in the grinder</p>
+						<div class="line" />
+						<p class="hint">Log your coffees against this bag.</p>
+					</section>
+				))
+			}
+		</main>
+	</body>
+</html>
+
+<style is:global>
+	/* The light Crema palette: a sheet is printed, whatever the reader's theme. */
+	:root {
+		--ink: #24170f;
+		--muted: #7a6656;
+		--line: #cdbcaa;
+		--paper: #fffdf9;
+		--desk: #efe7dd;
+	}
+	@page {
+		size: A4;
+		margin: 0;
+	}
+	* {
+		box-sizing: border-box;
+	}
+	body {
+		margin: 0;
+		background: var(--desk);
+		color: var(--ink);
+		font-family: 'Inter Variable', system-ui, sans-serif;
+	}
+
+	.bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem 1.5rem;
+		max-width: 210mm;
+		margin: 0 auto;
+		padding: 1.25rem 0.5rem;
+		font-size: 0.9rem;
+	}
+	.bar a {
+		color: var(--ink);
+		font-weight: 600;
+	}
+	.bar p {
+		margin: 0;
+		color: var(--muted);
+	}
+	.bar button {
+		min-height: 44px;
+		padding: 0 1.5rem;
+		border: 0;
+		border-radius: 999px;
+		background: #d99a54;
+		color: var(--ink);
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	/* A4: two columns of five tags, 90 × 50 mm, inside 12 mm margins. */
+	.sheet {
+		display: grid;
+		grid-template-columns: repeat(2, 90mm);
+		grid-auto-rows: 50mm;
+		gap: 5.75mm 6mm;
+		align-content: start;
+		width: 210mm;
+		height: 297mm;
+		margin: 0 auto 2rem;
+		padding: 12mm;
+		background: var(--paper);
+		box-shadow: 0 10px 30px rgb(60 30 10 / 0.12);
+	}
+	.tag {
+		display: flex;
+		flex-direction: column;
+		padding: 5mm 6mm;
+		border: 0.3mm dashed var(--line);
+		border-radius: 4mm;
+	}
+	.tag img {
+		height: 9mm;
+		align-self: flex-start;
+	}
+	.label {
+		margin: 3mm 0 0;
+		color: var(--muted);
+		font-size: 8pt;
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+	}
+	/* Where the bag's name is written, by hand. */
+	.line {
+		flex: 1;
+		border-bottom: 0.4mm solid var(--ink);
+	}
+	.hint {
+		margin: 2mm 0 0;
+		color: var(--muted);
+		font-size: 7.5pt;
+	}
+
+	@media print {
+		body {
+			background: none;
+		}
+		.bar {
+			display: none;
+		}
+		.sheet {
+			height: auto;
+			margin: 0;
+			box-shadow: none;
+		}
+	}
+</style>

@@ -40,6 +40,10 @@ export default defineConfig({
 				{
 					label: 'Develop',
 					items: ['architecture', 'contributing']
+				},
+				{
+					label: 'For your group',
+					items: ['grinder-tags']
 				}
 			]
 		})
