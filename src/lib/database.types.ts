@@ -495,6 +495,7 @@ export type Database = {
 					finished_by: string | null;
 					group_id: string;
 					id: string;
+					in_grinder_at: string | null;
 					kind: string;
 					name: string;
 					opened_at: string;
@@ -512,6 +513,7 @@ export type Database = {
 					finished_by?: string | null;
 					group_id: string;
 					id?: string;
+					in_grinder_at?: string | null;
 					kind: string;
 					name: string;
 					opened_at?: string;
@@ -528,6 +530,7 @@ export type Database = {
 					finished_by?: string | null;
 					group_id?: string;
 					id?: string;
+					in_grinder_at?: string | null;
 					kind?: string;
 					name?: string;
 					opened_at?: string;
@@ -695,6 +698,7 @@ export type Database = {
 					finished_at: string;
 					from_pot: boolean;
 					id: string;
+					in_grinder_at: string;
 					kind: string;
 					my_logs: number;
 					my_rating: number;
@@ -755,6 +759,7 @@ export type Database = {
 			reverse_entry: { Args: { p_entry: string; p_note?: string }; Returns: undefined };
 			set_currency: { Args: { p_currency: string }; Returns: undefined };
 			set_display_name: { Args: { p_display_name: string }; Returns: undefined };
+			set_in_grinder: { Args: { p_bag: string; p_in?: boolean }; Returns: undefined };
 			set_my_paypal: { Args: { p_handle: string }; Returns: undefined };
 			set_treasurer: { Args: { p_participant: string }; Returns: undefined };
 			start_pot: { Args: Record<PropertyKey, never>; Returns: undefined };

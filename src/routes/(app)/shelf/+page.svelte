@@ -19,11 +19,12 @@
 	/**
 	 * Open supplies by kind, the one in use first (the top of its stack), then the
 	 * others in their usual order, going round: the next one forward is always the
-	 * one after it (as on the Cup), and the old front goes to the back.
+	 * one after it (as on the Cup), and the old front goes to the back. Bags
+	 * emptied into the grinder have their own section, above.
 	 */
 	const stacks = $derived(
 		(['beans', 'milk'] as const).map((kind) => {
-			const items = coffee.open(kind);
+			const items = coffee.open(kind).filter((s) => !s.in_grinder_at);
 			const at = Math.max(
 				0,
 				items.findIndex((s) => s.id === coffee.current(kind)?.id)
@@ -242,6 +243,9 @@
 	}
 
 	const finish = (s: Supply) => run(() => supabase.rpc('finish_supply', { p_supply: s.id }));
+	/** The bag is empty but its beans are in the grinder (or, back out: marked by mistake). */
+	const toGrinder = (s: Supply, into = true) =>
+		run(() => supabase.rpc('set_in_grinder', { p_bag: s.id, p_in: into }));
 	const reopen = (s: Supply) => run(() => supabase.rpc('reopen_supply', { p_supply: s.id }));
 	const remove = (s: Supply) => run(() => supabase.rpc('void_supply', { p_supply: s.id }));
 	const notesOf = tastingNotes;
@@ -286,6 +290,24 @@
 				<a href={resolve('/(app)/shelf/new')} class={ui.link}>Add the next bag</a>
 			{/if}
 		</div>
+	{:else if coffee.lastBeans}
+		<div class={[ui.card, 'flex flex-col items-start gap-3']}>
+			<p class="font-semibold">The last beans are in the grinder</p>
+			<p class="text-sm leading-relaxed text-muted">
+				No bag is left on the shelf. Bought the next one? Add it: it's ground once the grinder is
+				empty.
+			</p>
+			<a href={resolve('/(app)/shelf/new')} class={ui.link}>Add the next bag</a>
+		</div>
+	{/if}
+
+	{#if coffee.inGrinder.length > 0}
+		<section class="flex flex-col gap-3" aria-label="In the grinder">
+			<h2 class={ui.label}>In the grinder</h2>
+			{#each coffee.inGrinder as s (s.id)}
+				{@render supplyCard(s)}
+			{/each}
+		</section>
 	{/if}
 
 	{#each stacks as stack (stack.kind)}
@@ -390,7 +412,9 @@
 		<div class="flex items-start justify-between gap-3">
 			<div class="min-w-0">
 				<span class={ui.label}>
-					{#if isBeans(s)}
+					{#if s.in_grinder_at}
+						{s.id === coffee.current('beans')?.id ? 'Now brewing · bag empty' : 'Bag empty'}
+					{:else if isBeans(s)}
 						{s.id === coffee.current('beans')?.id ? 'Now brewing' : 'Beans · open'}
 					{:else}
 						{s.id === coffee.current('milk')?.id ? 'Milk · in use' : 'Milk · open'}
@@ -458,13 +482,34 @@
 			/>
 		{/if}
 
-		{#if confirming === s.id}
+		{#if confirming === s.id && isBeans(s) && !s.in_grinder_at}
+			<!-- An empty bag isn't always finished: its last beans may be in the grinder's tank. -->
 			<div class="flex flex-col gap-3 squircle-box bg-surface2 p-4">
 				<p class="text-sm leading-relaxed">
-					Is it finished? Its cost is then split by what each person logged, and the price per {unit(
-						s,
-						1
-					)} is fixed.
+					Are its last beans in the grinder? Then it stays open until they're ground. Once it's
+					finished, its cost is split by what each person logged.
+				</p>
+				<div class="flex flex-col gap-2">
+					<button type="button" class={ui.primary} disabled={busy} onclick={() => toGrinder(s)}>
+						They're in the grinder
+					</button>
+					<button type="button" class={ui.secondary} disabled={busy} onclick={() => finish(s)}>
+						All ground: finish it
+					</button>
+					<button
+						type="button"
+						class={[ui.link, 'self-center text-muted']}
+						onclick={() => (confirming = null)}
+					>
+						Not yet
+					</button>
+				</div>
+			</div>
+		{:else if confirming === s.id}
+			<div class="flex flex-col gap-3 squircle-box bg-surface2 p-4">
+				<p class="text-sm leading-relaxed">
+					{s.in_grinder_at ? 'Is the grinder empty?' : 'Is it finished?'} Its cost is then split by what
+					each person logged, and the price per {unit(s, 1)} is fixed.
 				</p>
 				<div class="flex gap-2">
 					<button type="button" class={ui.secondary} onclick={() => (confirming = null)}>
@@ -478,8 +523,18 @@
 		{:else}
 			<div class="flex flex-wrap items-center gap-x-4">
 				<button type="button" class={ui.link} onclick={() => (confirming = s.id)}>
-					{isBeans(s) ? 'Bag is empty' : 'Milk is finished'}
+					{s.in_grinder_at ? 'Grinder is empty' : isBeans(s) ? 'Bag is empty' : 'Milk is finished'}
 				</button>
+				{#if s.in_grinder_at}
+					<button
+						type="button"
+						class={[ui.link, 'text-muted']}
+						disabled={busy}
+						onclick={() => toGrinder(s, false)}
+					>
+						Undo: still in the bag
+					</button>
+				{/if}
 				{#if Number(s.units_logged) === 0 && (s.paid_by_me || group.isTreasurer)}
 					<button
 						type="button"

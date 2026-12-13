@@ -69,6 +69,13 @@
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 
+	/** Bags emptied into the grinder: a new bag waits until they're ground, unless the grinder is empty. */
+	const grinder = $derived(coffee.inGrinder);
+	const grinderNames = $derived(
+		new Intl.ListFormat(undefined, { type: 'conjunction' }).format(grinder.map((s) => s.name))
+	);
+	let grinderEmpty = $state(false);
+
 	const currencySymbol = $derived(
 		new Intl.NumberFormat(undefined, {
 			style: 'currency',
@@ -104,6 +111,13 @@
 				p_notes: kind === 'beans' && notes.length > 0 ? notes : undefined
 			});
 			if (rpcError) throw rpcError;
+			// The grinder ran dry: what was in it is finished, split by what each person logged.
+			if (kind === 'beans' && grinderEmpty) {
+				for (const s of grinder) {
+					const { error: finishError } = await supabase.rpc('finish_supply', { p_supply: s.id });
+					if (finishError) throw finishError;
+				}
+			}
 			await coffee.load();
 			await goto(resolve('/(app)/shelf'), { replace: true });
 		} catch (e) {
@@ -278,6 +292,26 @@
 		</Segmented>
 		<p class="text-sm text-muted">{yieldText}</p>
 	</fieldset>
+
+	{#if kind === 'beans' && grinder.length > 0}
+		<fieldset class="flex flex-col gap-2">
+			<legend class={[ui.label, 'mb-2']}>{grinderNames} in the grinder</legend>
+			<Segmented
+				label="The grinder"
+				options={[
+					{ value: 'left', label: 'Some left' },
+					{ value: 'empty', label: 'It’s empty' }
+				]}
+				value={grinderEmpty ? 'empty' : 'left'}
+				onchange={(v) => (grinderEmpty = v === 'empty')}
+			/>
+			<p class="text-sm text-muted">
+				{grinderEmpty
+					? `${grinderNames} will be finished, and the coffees from now on count against this bag.`
+					: `Coffees keep counting against ${grinderNames} until the grinder is empty.`}
+			</p>
+		</fieldset>
+	{/if}
 
 	<label class="flex flex-col gap-2">
 		<span class={ui.label}>Price</span>

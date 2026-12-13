@@ -2,7 +2,7 @@
 -- Bag: £12.00, 250 g at 8 g per shot → 31 expected shots → ~38.71p per shot.
 
 begin;
-select plan(29);
+select plan(35);
 
 create temp table ids (name text primary key, id uuid);
 grant all on ids to authenticated;
@@ -89,12 +89,25 @@ select tests.login((select id from ids where name = 'bob'));
 insert into ids select 'mine', public.add_supply('beans', 'My own', 250, 1000, false);
 select is((select paid_by_me from public.get_supplies() where name = 'My own'), true, 'a member can add a bag they paid for');
 
+-- Emptied into the grinder's tank: only a label, the bag stays open.
+select lives_ok($$ select public.set_in_grinder((select id from ids where name = 'mine')) $$,
+  'a bag emptied into the grinder');
+select isnt((select in_grinder_at from public.get_supplies() where name = 'My own'), null,
+  'shows as in the grinder');
+select lives_ok($$ select public.log_coffee(1, (select id from ids where name = 'mine')) $$,
+  'and is still logged from');
+select public.set_in_grinder((select id from ids where name = 'mine'), false);
+select is((select in_grinder_at from public.get_supplies() where name = 'My own'), null,
+  'taken back out (marked by mistake)');
+
 -- Finish the pot bag: the final cost per shot is the price over the shots actually logged.
 select tests.login((select id from ids where name = 'alice'));
 select public.finish_supply((select id from ids where name = 'bag'));
 select is((select unit_cents from public.get_supplies() where name = 'Kenya AA'), 600.00::numeric,
   'finished: £12 over 2 shots = £6 per shot');
 select is((select name from public.get_supplies() limit 1), 'My own', 'open bags are listed first');
+select throws_ok($$ select public.set_in_grinder((select id from ids where name = 'bag')) $$,
+  'P0002', null, 'a finished bag cannot go into the grinder');
 
 -- Reopening: the treasurer (here the owner), or whoever finished it, within a day.
 select tests.login((select id from ids where name = 'bob'));
@@ -102,7 +115,10 @@ select is((select can_reopen from public.get_supplies() where name = 'Kenya AA')
   'a member cannot reopen a bag someone else finished');
 select throws_ok($$ select public.reopen_supply((select id from ids where name = 'bag')) $$,
   '42501', null, 'nor reopen it');
+select public.set_in_grinder((select id from ids where name = 'mine'));
 select public.finish_supply((select id from ids where name = 'mine'));
+select isnt((select in_grinder_at from public.get_supplies() where name = 'My own'), null,
+  'finishing a bag from the grinder keeps when it went in');
 select is((select can_reopen from public.get_supplies() where name = 'My own'), true,
   'whoever finished a bag can reopen it');
 select lives_ok($$ select public.reopen_supply((select id from ids where name = 'mine')) $$,

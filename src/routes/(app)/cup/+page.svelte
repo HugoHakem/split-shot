@@ -234,6 +234,17 @@
 						{/if}
 					</span>
 				</p>
+				{#if coffee.lastBeans}
+					<!-- Stock, said quietly: what's in the grinder is all that's left. -->
+					<p class="flex items-center text-xs text-muted">
+						The last beans are in the grinder ·&nbsp;<a
+							href={resolve('/(app)/shelf/new')}
+							class={[ui.link, 'text-xs']}
+						>
+							Add the next bag
+						</a>
+					</p>
+				{/if}
 			{:else if coffee.loaded}
 				<p class="flex min-h-11 items-center text-sm text-muted">
 					No open bag of beans.&nbsp;<a href={resolve('/(app)/shelf/new')} class={ui.link}>

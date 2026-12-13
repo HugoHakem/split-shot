@@ -164,11 +164,15 @@ create table public.supplies (
   size integer not null check (size between 50 and 10000),
   price_cents integer not null check (price_cents > 0),
   opened_at timestamptz not null default now(),
+  -- The bag is empty but its beans are in the grinder's tank, still being ground:
+  -- it stays open (logged from, split when finished), shown apart on the Shelf.
+  in_grinder_at timestamptz,
   finished_at timestamptz,
   finished_by uuid references public.participants (id),
   voided_at timestamptz,
   voided_by uuid references public.participants (id),
-  check (kind = 'beans' or (roaster is null and origin is null))
+  check (kind = 'beans' or (roaster is null and origin is null)),
+  check (kind = 'beans' or in_grinder_at is null)
 );
 create index supplies_group_idx on public.supplies (group_id, opened_at desc);
 
@@ -1648,6 +1652,27 @@ begin
 end;
 $$;
 
+-- A bag emptied into the grinder's tank (p_in), or taken back out of it (marked
+-- by mistake). Only a label: the bag stays open, so logging and its split are
+-- unchanged until someone finishes it, when the grinder runs dry.
+create function public.set_in_grinder(p_bag uuid, p_in boolean default true)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me public.participants := internal.me();
+begin
+  update public.supplies set in_grinder_at = case when p_in then coalesce(in_grinder_at, now()) end
+  where id = p_bag and group_id = v_me.group_id and kind = 'beans'
+    and voided_at is null and finished_at is null;
+  if not found then
+    raise exception 'This bag is not open.' using errcode = 'P0002';
+  end if;
+  perform internal.audit(v_me.group_id, v_me.id,
+    case when p_in then 'supply.to_grinder' else 'supply.from_grinder' end, p_bag);
+end;
+$$;
+
 -- Who can reopen a finished supply: the treasurer, or whoever finished it, within
 -- a day (a mistake is noticed quickly; later, people may have paid on its split).
 create function internal.can_reopen(p_supply public.supplies, p_me public.participants)
@@ -1960,13 +1985,14 @@ $$;
 --   my_units        the caller's share of those
 --   my_logs         the caller's taps on it (a double is one coffee)
 --   unit_cents      final cost per unit once finished, estimate while open
+--   in_grinder_at   when the bag was emptied into the grinder (still open), else null
 --   can_reopen      finished, and the caller may reopen it (internal.can_reopen)
 --   notes           tasting notes, most picked first: [{note, count, mine, on_bag}]
 --   can_edit_notes  the caller may remove its notes (internal.can_edit_notes)
 create function public.get_supplies()
 returns table (
   id uuid, kind text, name text, roaster text, origin text, size integer, price_cents integer,
-  opened_at timestamptz, finished_at timestamptz, from_pot boolean, paid_by_name text,
+  opened_at timestamptz, in_grinder_at timestamptz, finished_at timestamptz, from_pot boolean, paid_by_name text,
   paid_by_me boolean, expected_units integer, units_logged bigint, my_units bigint, my_logs bigint,
   unit_cents numeric, avg_rating numeric, rating_count bigint, my_rating smallint,
   can_reopen boolean, notes jsonb, can_edit_notes boolean
@@ -1978,7 +2004,7 @@ declare
 begin
   return query
   select s.id, s.kind, s.name, s.roaster, s.origin, s.size, s.price_cents,
-         s.opened_at, s.finished_at, payer.kind = 'pot', payer.display_name,
+         s.opened_at, s.in_grinder_at, s.finished_at, payer.kind = 'pot', payer.display_name,
          payer.id = v_me.id,
          internal.expected_units(s, g),
          coalesce(l.units, 0), coalesce(l.mine, 0), coalesce(l.my_logs, 0),

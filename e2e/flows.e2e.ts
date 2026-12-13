@@ -142,8 +142,16 @@ test('finish a bag: its cost is split by what was drunk', async ({ page }) => {
 	await page.getByRole('button', { name: 'Log a double' }).click();
 	await expect(page.getByText('a double', { exact: true })).toBeVisible();
 
+	// The bag is empty, but its last beans are in the grinder: it stays open, and
+	// the shelf says no bag is left.
 	await page.getByRole('link', { name: 'Shelf' }).click();
 	await page.getByRole('button', { name: 'Bag is empty' }).click();
+	await page.getByRole('button', { name: "They're in the grinder" }).click();
+	await expect(page.getByRole('region', { name: 'In the grinder' })).toBeVisible();
+	await expect(page.getByText('The last beans are in the grinder')).toBeVisible();
+
+	// The grinder runs dry: now it's finished.
+	await page.getByRole('button', { name: 'Grinder is empty' }).click();
 	await page.getByRole('button', { name: 'Finish it' }).click();
 	await expect(page.getByRole('heading', { name: 'Finished' })).toBeVisible();
 

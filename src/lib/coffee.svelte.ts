@@ -76,13 +76,32 @@ class CoffeeState {
 		return this.supplies.filter((s) => s.kind === kind && s.finished_at);
 	}
 
+	/** Open bags emptied into the grinder, the first poured in first: still logged from. */
+	get inGrinder(): Supply[] {
+		return this.open('beans')
+			.filter((s) => s.in_grinder_at)
+			.sort((a, b) => (a.in_grinder_at ?? '').localeCompare(b.in_grinder_at ?? ''));
+	}
+
+	/** Beans are open, but only in the grinder: no bag left on the shelf. */
+	get lastBeans(): boolean {
+		const open = this.open('beans');
+		return open.length > 0 && open.every((s) => s.in_grinder_at);
+	}
+
 	/**
 	 * The supply new logs of a kind come from: the only one open, or the one
-	 * picked on this device (the newest until something is picked).
+	 * picked on this device. Until something is picked, beans in the grinder
+	 * (they are ground before a new bag), else the newest.
 	 */
 	current(kind: SupplyKind): Supply | null {
 		const open = this.open(kind);
-		return open.find((s) => s.id === this.choice[kind]) ?? open[0] ?? null;
+		return (
+			open.find((s) => s.id === this.choice[kind]) ??
+			(kind === 'beans' ? this.inGrinder[0] : undefined) ??
+			open[0] ??
+			null
+		);
 	}
 
 	choose(kind: SupplyKind, id: string): void {

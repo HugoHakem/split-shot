@@ -94,6 +94,13 @@
 				can reopen it within a day; after that, ask whoever runs the pot.
 			</p>
 			<p>
+				Pour beans into a grinder's tank? An empty bag isn't finished yet: mark it <strong>
+					in the grinder
+				</strong>, and coffees keep counting against it until the grinder is empty. Then finish it,
+				or say so when you add the next bag. When the only beans left are in the grinder, the shelf
+				says it's time for a new bag.
+			</p>
+			<p>
 				<strong>Rate the beans</strong> and say what you taste: tap the
 				<strong>tasting notes</strong>
 				printed on the bag, or add your own while it has fewer than five. Finished bags keep them, so
