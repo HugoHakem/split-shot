@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+The machine halfway through turning to the side: the front has slid right
+and narrowed, the shaded side face opens on the left. The turn flows
+through this pose without stopping.
+
+The machine is made of pieces that keep their identity through the turn:
+  -top -leg-left -leg-right -tray -head (group head) -portafilter
+and details that ride along: -gauge (page colour) -needle (accent)
+-slit (page colour) -shade (shadow on the side face, fading out over the
+turn) -darken (shadow on the top's front face, deepening over the turn; the
+right leg and group head darken by themselves).
+Each piece morphs from front.svg through turning.svg to side.svg; keep
+every piece one closed outline. A detail missing from a drawing folds
+away at its edge (the front's left, the side's right).
+Paths only, no transforms or arcs (Inkscape: Path > Object to Path, then
+Path > Apply transform if needed). Then run: node scripts/wordmark-intro.js
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="120 361 1013 606" width="1013" height="606">
+	<title>Opening · the machine turning</title>
+	<rect id="background" x="120" y="361" width="1013" height="606" fill="#17100C"/>
+	<path id="turning-top" fill="#F6E7D2" d="M 415 390 L 628 369 L 800 382 Q 830 384 830 412 L 830 592 Q 830 619 802 619 L 411 619 L 411 416 Q 411 398 415 390 Z"/>
+	<path id="turning-leg-left" fill="#F6E7D2" d="M 414 590 L 545 590 C 546.66 590 548 591.34 548 593 L 548 915 C 548 916.66 546.66 918 545 918 L 414 918 C 412.34 918 411 916.66 411 915 L 411 593 C 411 591.34 412.34 590 414 590 Z"/>
+	<path id="turning-leg-right" fill="#F6E7D2" d="M 778 601 L 810 601 C 818.84 601 826 608.16 826 617 L 826 902 C 826 910.84 818.84 918 810 918 L 778 918 C 769.16 918 762 910.84 762 902 L 762 617 C 762 608.16 769.16 601 778 601 Z"/>
+	<path id="turning-tray" fill="#F6E7D2" d="M 414 913 L 806 913 Q 831 913 831 931 Q 831 951 811 951 L 414 951 Q 397 951 397 932 Q 397 913 414 913 Z"/>
+	<path id="turning-head" fill="#F6E7D2" d="M 665 575 L 775 575 C 783.28 575 790 581.72 790 590 L 790 619 C 790 627.28 783.28 634 775 634 L 665 634 C 656.72 634 650 627.28 650 619 L 650 590 C 650 581.72 656.72 575 665 575 Z"/>
+	<path id="turning-portafilter" fill="#F6E7D2" d="M 681.6 625 L 758.4 625 C 762.82 625 766.4 628.58 766.4 633 L 766.4 642 C 766.4 646.42 762.82 650 758.4 650 L 681.6 650 C 677.18 650 673.6 646.42 673.6 642 L 673.6 633 C 673.6 628.58 677.18 625 681.6 625 Z"/>
+	<path id="turning-shade" fill="#D4BFA6" d="M 628 369 L 628 589 L 548 609 L 411 609 L 411 416 Q 411 398 415 390 Z"/>
+	<path id="turning-darken" fill="#D4BFA6" fill-opacity="0.5" d="M 628 369 L 800 382 Q 830 384 830 412 L 830 592 Q 830 619 802 619 L 628 619 Z"/>
+	<path id="turning-slit" fill="#17100C" d="M 676.6 625 L 763.4 625 C 765.06 625 766.4 626.34 766.4 628 L 766.4 628 C 766.4 629.66 765.06 631 763.4 631 L 676.6 631 C 674.94 631 673.6 629.66 673.6 628 L 673.6 628 C 673.6 626.34 674.94 625 676.6 625 Z"/>
+	<path id="turning-gauge" fill="#17100C" d="M 730 432 C 743.69 432 754.78 450.8 754.78 474 C 754.78 497.2 743.69 516 730 516 C 716.31 516 705.22 497.2 705.22 474 C 705.22 450.8 716.31 432 730 432 Z"/>
+	<path id="turning-needle" fill="#E9B97A" d="M 727.45 472.42 L 739.84 452.42 L 744.94 455.58 L 732.55 475.58 Z M 730 468 C 731.96 468 733.54 470.69 733.54 474 C 733.54 477.31 731.96 480 730 480 C 728.04 480 726.46 477.31 726.46 474 C 726.46 470.69 728.04 468 730 468 Z"/>
+</svg>

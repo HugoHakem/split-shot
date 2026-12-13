@@ -1,0 +1,127 @@
+/*
+ * Split Shot's "Crema" look for Starlight: the app's colours (src/routes/layout.css)
+ * mapped onto Starlight's palette, Inter for text and Bricolage Grotesque for
+ * headings. Starlight's gray scale runs from the text colour (white) to the
+ * page (black) in dark mode, and the other way round in light mode.
+ */
+:root {
+	--sl-font: 'Inter Variable', system-ui, sans-serif;
+	--sl-font-heading: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif;
+
+	--sl-color-accent-low: #3d2a17;
+	--sl-color-accent: #e9b97a;
+	--sl-color-accent-high: #f6dcb4;
+	--sl-color-white: #f6e7d2;
+	--sl-color-gray-1: #ecdcc6;
+	--sl-color-gray-2: #d3c1ad;
+	--sl-color-gray-3: #b9a797;
+	--sl-color-gray-4: #7d6a5b;
+	--sl-color-gray-5: #3a2a20;
+	--sl-color-gray-6: #231812;
+	--sl-color-black: #17100c;
+}
+
+:root[data-theme='light'] {
+	--sl-color-accent-low: #f3dfc4;
+	--sl-color-accent: #9a5520;
+	--sl-color-accent-high: #5e3210;
+	--sl-color-white: #24170f;
+	--sl-color-gray-1: #3a2a20;
+	--sl-color-gray-2: #4e3c30;
+	--sl-color-gray-3: #6b5646;
+	--sl-color-gray-4: #9c8676;
+	--sl-color-gray-5: #d6c3ad;
+	--sl-color-gray-6: #efe4d6;
+	--sl-color-gray-7: #f3eadf;
+	--sl-color-black: #f7f0e7;
+}
+
+/* Headings in the display face, tight like the app's. */
+.sl-markdown-content :is(h1, h2, h3),
+h1#_top,
+.hero h1 {
+	font-family: var(--sl-font-heading);
+	letter-spacing: -0.03em;
+}
+
+/* The wordmark in the header: a stacked mark, so give it some height. */
+.site-title img {
+	height: 2.6rem;
+	width: auto;
+}
+
+/* The home page's title is the wordmark. */
+.hero h1 .wordmark {
+	width: min(24rem, 80vw);
+	height: auto;
+	vertical-align: bottom;
+}
+
+/* Cards: one accent for all, rather than Starlight's rotating colours. */
+.card-grid > .card:nth-child(n) {
+	--sl-card-border: var(--sl-color-accent);
+	--sl-card-bg: var(--sl-color-accent-low);
+}
+
+/* The home hero: Starlight's, with the app tour beside it (components/Hero.astro).
+   Centred on narrow screens; on wide ones the words sit left of the phone. */
+.hero {
+	grid-template-columns: 1fr;
+	justify-items: center;
+	text-align: center;
+	padding-block: 2rem 0;
+}
+.hero .stack,
+.hero .copy {
+	align-items: center;
+}
+.hero .tagline {
+	max-width: 36rem;
+}
+.hero .actions {
+	justify-content: center;
+}
+@media (min-width: 50rem) {
+	.hero {
+		justify-items: start;
+		text-align: start;
+	}
+	.hero .stack,
+	.hero .copy {
+		align-items: flex-start;
+	}
+	.hero .actions {
+		justify-content: flex-start;
+	}
+}
+
+/* Search centred in the header, between the wordmark and the links (the
+   wordmark is narrow, so Starlight's default left it hugging the logo). */
+@media (min-width: 50rem) {
+	.header {
+		grid-template-columns: 1fr minmax(auto, 28rem) 1fr;
+	}
+	.header > :nth-child(2) {
+		justify-content: center;
+	}
+	.header > .right-group {
+		justify-self: end;
+	}
+}
+
+/* On a phone, Starlight moves "Open the app", GitHub and the theme button into
+   the sidebar's menu. The home page has no sidebar, so no menu: keep them in
+   the header there instead. */
+@media (max-width: 49.99rem) {
+	:root:not([data-has-sidebar]) header .right-group {
+		display: flex;
+		gap: 0.75rem;
+	}
+}
+
+/* The GitHub mark at the size of the theme icon's disc (Starlight's 1em looks
+   small beside the text link). */
+.social-icons a svg {
+	width: 1.25rem;
+	height: 1.25rem;
+}

@@ -1,0 +1,23 @@
+---
+// Starlight's header links, with a text link to the official copy of the app
+// in front (APP_URL in astro.config.mjs; forks: point it at yours).
+import Default from '@astrojs/starlight/components/SocialIcons.astro';
+import { APP_URL } from '../../site.config.mjs';
+---
+
+<a class="app-link" href={APP_URL}>Open the app</a>
+<Default />
+
+<style>
+	.app-link {
+		color: var(--sl-color-text-accent);
+		font-size: var(--sl-text-sm);
+		font-weight: 600;
+		text-decoration: none;
+		white-space: nowrap;
+		padding-inline-end: 0.5rem;
+	}
+	.app-link:hover {
+		color: var(--sl-color-white);
+	}
+</style>

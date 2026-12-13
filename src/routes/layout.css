@@ -1,0 +1,237 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/bricolage-grotesque';
+
+/*
+ * Crema design tokens.
+ * Raw values live in --c-* custom properties so the theme can switch at runtime
+ * (system preference, or data-theme="light" | "dark" on <html>).
+ * Tailwind utilities (bg-bg, text-muted, …) map onto them through @theme inline.
+ * In inline styles, always use var(--c-*) rather than a hex value.
+ */
+:root {
+	--c-bg: #17100c;
+	--c-surface: #231812;
+	--c-surface2: #2a1d16;
+	--c-line: #3a2a20;
+	/* The cards behind a pile (Shelf, Cup): lighter than the page in the dark, so their edges show. */
+	--c-pile: #36271d;
+	--c-pile-line: #533c2d;
+	--c-text: #f6e7d2;
+	--c-muted: #b9a797;
+	--c-accent: #e9b97a;
+	--c-accent-text: #e9b97a;
+	--c-on-accent: #17100c;
+	--c-porcelain: #f6e7d2;
+	--c-saucer: #2a1d16;
+	--c-warn: #f0a35e;
+	--c-dim: rgb(11 8 6 / 0.72);
+	--c-raised: #3a2a20;
+	/* Ink on paper: dark in both themes (QR codes must stay dark on light to scan; the poster). */
+	--c-ink: #24170f;
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+	--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+	color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+	:root:not([data-theme='dark']) {
+		--c-bg: #f7f0e7;
+		--c-surface: #efe4d6;
+		--c-surface2: #e6d7c4;
+		--c-line: #d6c3ad;
+		--c-pile: #e6d7c4;
+		--c-pile-line: #d6c3ad;
+		--c-text: #24170f;
+		--c-muted: #6b5646;
+		--c-accent: #d99a55;
+		--c-accent-text: #9a5520;
+		--c-on-accent: #24170f;
+		--c-porcelain: #ffffff;
+		--c-saucer: #e6d7c4;
+		--c-warn: #9a4a12;
+		--c-dim: rgb(36 23 15 / 0.45);
+		--c-raised: #ffffff;
+		color-scheme: light;
+	}
+}
+
+/* .paper: something meant for print (the invite poster) is always light, whatever the theme. */
+:root[data-theme='light'],
+.paper {
+	--c-bg: #f7f0e7;
+	--c-surface: #efe4d6;
+	--c-surface2: #e6d7c4;
+	--c-line: #d6c3ad;
+	--c-pile: #e6d7c4;
+	--c-pile-line: #d6c3ad;
+	--c-text: #24170f;
+	--c-muted: #6b5646;
+	--c-accent: #d99a55;
+	--c-accent-text: #9a5520;
+	--c-on-accent: #24170f;
+	--c-porcelain: #ffffff;
+	--c-saucer: #e6d7c4;
+	--c-warn: #9a4a12;
+	--c-dim: rgb(36 23 15 / 0.45);
+	--c-raised: #ffffff;
+	color-scheme: light;
+}
+
+@theme inline {
+	--color-bg: var(--c-bg);
+	--color-surface: var(--c-surface);
+	--color-surface2: var(--c-surface2);
+	--color-line: var(--c-line);
+	--color-text: var(--c-text);
+	--color-muted: var(--c-muted);
+	--color-accent: var(--c-accent);
+	--color-accent-text: var(--c-accent-text);
+	--color-on-accent: var(--c-on-accent);
+	--color-porcelain: var(--c-porcelain);
+	--color-ink: var(--c-ink);
+	--color-saucer: var(--c-saucer);
+	--color-warn: var(--c-warn);
+	--color-raised: var(--c-raised);
+
+	--font-sans: 'Inter Variable', system-ui, sans-serif;
+	--font-display: 'Bricolage Grotesque Variable', 'Inter Variable', system-ui, sans-serif;
+}
+
+/*
+ * Squircle corners; pills stay fully round.
+ *   squircle      fields and buttons
+ *   squircle-box  notices and other plain boxes
+ *   squircle-lg   cards
+ * Browsers with corner-shape (Chromium 139+) draw the squircle natively, with a
+ * larger radius so it looks as round. Elsewhere, src/lib/squircle.ts clips
+ * squircle-box and squircle-lg to a squircle path; fields and buttons keep a
+ * plain rounded corner there, so their focus rings are never clipped.
+ */
+@utility squircle {
+	border-radius: 1rem;
+	@supports (corner-shape: squircle) {
+		border-radius: 1.75rem;
+		corner-shape: squircle;
+	}
+}
+
+@utility squircle-box {
+	border-radius: 1rem;
+	@supports (corner-shape: squircle) {
+		border-radius: 1.75rem;
+		corner-shape: squircle;
+	}
+}
+
+/*
+ * Press feedback for anything tappable: a quick, firm squeeze.
+ * Motion tokens: --ease-out for UI responses, --ease-in-out for things moving on screen.
+ */
+@utility press {
+	transition: transform 160ms var(--ease-out);
+	&:active:not(:disabled) {
+		transform: scale(0.97);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		transition: none;
+		&:active:not(:disabled) {
+			transform: none;
+		}
+	}
+}
+
+/* Pills (buttons, chips): fully round, with slightly smoother ends where supported. */
+@utility pill {
+	border-radius: calc(infinity* 1px);
+	@supports (corner-shape: squircle) {
+		corner-shape: superellipse(1.3);
+	}
+}
+
+@utility squircle-lg {
+	border-radius: 1.5rem;
+	@supports (corner-shape: squircle) {
+		border-radius: 2.75rem;
+		corner-shape: squircle;
+	}
+}
+
+/* The fallback's border: the clip would cut the CSS one, so an SVG outline replaces it. */
+.squircle-fallback .squircle-outlined {
+	position: relative;
+	border-color: transparent;
+}
+
+.squircle-outlined > svg[data-squircle] {
+	position: absolute;
+	top: -1px;
+	left: -1px;
+	width: calc(100% + 2px);
+	height: calc(100% + 2px);
+	overflow: visible;
+	pointer-events: none;
+	fill: none;
+	stroke: var(--c-line);
+	stroke-width: 2px;
+}
+
+@layer base {
+	html,
+	body {
+		background: var(--c-bg);
+		color: var(--c-text);
+		font-family: var(--font-sans);
+		-webkit-tap-highlight-color: transparent;
+	}
+
+	body {
+		min-height: 100dvh;
+	}
+
+	button {
+		cursor: pointer;
+	}
+
+	:focus-visible {
+		outline: 2px solid var(--c-accent);
+		outline-offset: 2px;
+	}
+}
+
+/* Page changes inside the app: a short crossfade; the header and tab bar
+   (named in their components) stay still. Frequent, so kept quick. */
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation-duration: 140ms;
+	animation-timing-function: var(--ease-out);
+}
+::view-transition-group(app-header),
+::view-transition-group(tab-bar) {
+	animation: none;
+}
+/* The tab bar is shown live, not crossfaded, so its shade slides to the new tab. */
+::view-transition-old(tab-bar) {
+	display: none;
+}
+::view-transition-new(tab-bar) {
+	animation: none;
+}
+
+/* Switching theme (theme.svelte.ts): the whole page, header and tab bar
+   included, is one picture; the new theme is revealed as a growing circle
+   (clip-path animated from script) over the old one, with no crossfade. */
+.theme-switching * {
+	view-transition-name: none !important;
+}
+.theme-switching::view-transition-old(root),
+.theme-switching::view-transition-new(root) {
+	animation: none;
+	mix-blend-mode: normal;
+}
+
+/* Shelf stacks (shelf/+page.svelte): cards glide between piled and fanned. */
+::view-transition-group(*.shelf-card) {
+	animation-duration: 380ms;
+	animation-timing-function: var(--ease-out);
+}

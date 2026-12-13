@@ -1,6 +1,8 @@
 {
-    "markdownlint.config": {
-        "MD060": false,
-        
-    }
+	"files.associations": {
+		"*.css": "tailwindcss"
+	},
+	"markdownlint.config": {
+		"MD060": false
+	}
 }

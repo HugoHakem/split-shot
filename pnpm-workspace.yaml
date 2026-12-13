@@ -1,0 +1,6 @@
+packages:
+  - .
+  - docs
+engineStrict: true
+onlyBuiltDependencies:
+  - esbuild

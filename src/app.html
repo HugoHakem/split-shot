@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="text-scale" content="scale" />
+		<!-- The browser and status bar match the page: dark by default, light when the phone is. -->
+		<meta name="theme-color" content="#17100C" media="(prefers-color-scheme: dark)" />
+		<meta name="theme-color" content="#F7F0E7" media="(prefers-color-scheme: light)" />
+		<!-- Before the page draws: a light or dark choice saved on this device (src/lib/theme.svelte.ts), and whether the landing opening has played this visit (Wordmark.svelte). -->
+		<script>
+			try {
+				var t = localStorage.getItem('theme');
+				if (t === 'light' || t === 'dark') {
+					document.documentElement.dataset.theme = t;
+					document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+						m.content = t === 'light' ? '#F7F0E7' : '#17100C';
+					});
+				}
+				if (sessionStorage.getItem('intro')) document.documentElement.classList.add('intro-seen');
+			} catch (e) {}
+		</script>
+		<!-- Until the stylesheet arrives, the page is already its own colour rather than white:
+		     the --c-bg values of src/routes/layout.css, following the phone unless a theme was chosen. -->
+		<style>
+			html {
+				background: #17100c;
+				color-scheme: dark;
+			}
+			@media (prefers-color-scheme: light) {
+				html:not([data-theme='dark']) {
+					background: #f7f0e7;
+					color-scheme: light;
+				}
+			}
+			html[data-theme='light'] {
+				background: #f7f0e7;
+				color-scheme: light;
+			}
+		</style>
+		<meta
+			name="description"
+			content="Shared coffee, fairly split: log shots, top up a shared pot, split each bag by what everyone drank."
+		/>
+		<meta name="mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+		<meta name="apple-mobile-web-app-title" content="Split Shot" />
+		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
+		<title>Split Shot</title>
+		%sveltekit.head%
+	</head>
+	<body data-sveltekit-preload-data="hover">
+		<div style="display: contents">%sveltekit.body%</div>
+	</body>
+</html>

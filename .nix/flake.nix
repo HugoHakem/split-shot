@@ -33,8 +33,10 @@
         # General packages for your dev shell
         packages = (with pkgs; [
           pnpm
-          nodejs_22
-          # e.g, package-name
+          mpkgs.nodejs_24 # Node 24 LTS (Astro and its tooling need >= 22.19)
+          colima
+          docker-client
+          ffmpeg-headless # turns the recorded app tour into MP4 (pnpm media)
         ]);
         
       in
