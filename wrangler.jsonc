@@ -1,0 +1,12 @@
+// Cloudflare Workers: the site is static files only (the build/ folder); no
+// Worker code runs. static/_redirects sends the app's routes to the app shell,
+// static/_headers sets caching and security headers, and any other path gets
+// build/404.html (a copy of the shell, which shows "not found") with a 404.
+{
+	"name": "split-shot",
+	"compatibility_date": "2026-12-01",
+	"assets": {
+		"directory": "./build",
+		"not_found_handling": "404-page"
+	}
+}
