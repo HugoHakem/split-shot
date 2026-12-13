@@ -17,6 +17,7 @@ design: row-level security in the database decides what each person can see and 
 | `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The project's publishable (anon) key, from the same page                     |
 | `PUBLIC_PRIVACY_CONTACT` (optional) | Who runs this copy and how to reach them, shown on the privacy page (`/privacy`), e.g. `Ada Lovelace, ada@example.org` |
 | `PUBLIC_DATA_REGION` (optional) | Where the Supabase project stores data, for the privacy page, e.g. `the EU (Frankfurt)` |
+| `PUBLIC_SITE_URL` (optional) | The site's own address, e.g. `https://coffee.example.org`: shared links then show the Split Shot preview image, which needs a full address |
 
 **Never** put the `service_role` key or any secret key here. Locally, put them in `.env.local`
 (see `.env.example`).

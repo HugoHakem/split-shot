@@ -15,6 +15,13 @@ export const variables = defineEnvVars({
 		static: true,
 		description: 'The Supabase publishable (anon) key'
 	},
+	// The site's own address, for link previews: their image needs a full URL. Optional.
+	PUBLIC_SITE_URL: {
+		public: true,
+		static: true,
+		description: 'Where this copy is served, e.g. "https://coffee.example.org"',
+		schema: (value) => value?.trim().replace(/\/+$/, '') || undefined
+	},
 	// Shown on the privacy page (/privacy). Both optional.
 	PUBLIC_PRIVACY_CONTACT: {
 		public: true,

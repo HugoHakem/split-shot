@@ -60,6 +60,8 @@ export default defineConfig({
 					globIgnores: [
 						// The landing page's tour and stills (static/media): loaded only when someone looks.
 						'**/media/**',
+						// The link preview image is for other sites, never shown in the app.
+						'**/og-image.png',
 						// Font files for other alphabets: still fetched when a name needs them, just
 						// not downloaded ahead by everyone (Latin, with accents, is kept).
 						'**/*-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2'

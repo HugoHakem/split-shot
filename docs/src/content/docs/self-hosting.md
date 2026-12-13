@@ -46,6 +46,7 @@ Free, with no limit on what your group uses it for. The site runs as a Cloudflar
 | `PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The publishable (anon) key                             |
 | `PUBLIC_PRIVACY_CONTACT` (optional) | Your name and email, for the privacy page (step 5)    |
 | `PUBLIC_DATA_REGION` (optional) | Your Supabase project's region, e.g. `the EU (Frankfurt)` |
+| `PUBLIC_SITE_URL` (optional) | Your site's address, for the image shown when someone shares a link |
 
 All are public by design: they are built into the website, and row-level security in the database decides what each person can see and do. **Never** use the `service_role` or a secret key here.
 
