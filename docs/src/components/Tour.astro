@@ -1,7 +1,7 @@
 ---
 /**
  * The app tour, beside the home page's hero (Hero.astro): one phone that shows
- * a single screen at a time (the recorded tour, then three stills), a bar to
+ * a single screen at a time (the recorded tour, then four stills), a bar to
  * pick one, and a line on what it shows. Swipe or scroll the phone sideways.
  * The files come from `pnpm media` (e2e/tour.media.ts).
  */
@@ -9,7 +9,8 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const media = (file: string) => `${base}media/${file}`;
 
 const slides = [
-	{ id: 'tour', label: 'Tour', title: 'Tap the cup', text: 'One tap for each coffee, a single or a double. Milk is its own tap, with latte art.' },
+	{ id: 'tour', label: 'Video', title: 'The tour', text: 'Thirty seconds of the app: a coffee and its milk poured, then the shelf, the pot and the League.' },
+	{ id: 'cup', label: 'Cup', title: 'Tap the cup', text: 'One tap for each coffee, a single or a double, from whichever bag is open. Milk is its own tap, with latte art.' },
 	{ id: 'shelf', label: 'Shelf', title: 'The shelf', text: 'Each bag of beans or milk is split by what people actually used. Rate it, add tasting notes.' },
 	{ id: 'pot', label: 'Pot', title: 'The pot', text: 'Top up by PayPal or however your group agrees; one person confirms. Balances come from the full history.' },
 	{ id: 'league', label: 'League', title: 'The League', text: 'A monthly top shot, playful awards and a trophy cabinet.' }
@@ -29,6 +30,9 @@ const slides = [
 					preload="metadata"
 					aria-label="A tour of Split Shot: a double poured, milk added with latte art, then the shelf, the pot and the League, ending on “Shared coffee, fairly split.”"
 				/>
+			</div>
+			<div class="tour-slide">
+				<img src={media('cup.webp')} alt="The cup: today's coffees, a latte with its art, and the bag the next tap pours from" loading="lazy" />
 			</div>
 			<div class="tour-slide">
 				<img src={media('shelf.webp')} alt="The shelf: the bag in use, its price per shot, ratings and tasting notes" loading="lazy" />
@@ -147,7 +151,7 @@ const slides = [
 	}
 	.tour-bar button {
 		min-height: 2.25rem;
-		padding: 0 0.8rem;
+		padding: 0 0.6rem;
 		border: 0;
 		border-radius: 999px;
 		background: none;

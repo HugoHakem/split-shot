@@ -160,6 +160,8 @@ test('record the app tour', async ({ browser }) => {
 	const whole = await supply('milk', 'Whole', 2000, 180);
 	const guji = await supply('beans', 'Ethiopia Guji', 1000, 2800, 'Square Mile', 'Ethiopia');
 	const oat = await supply('milk', 'Oat', 2000, 380);
+	// A second bag open beside the Guji, so the cup shows how to pick between them.
+	const kenya = await supply('beans', 'Kenya Kiambu', 500, 1650, 'Origin', 'Kenya');
 	done(
 		await ana.rpc('update_pot_settings', {
 			p_method: 'paypal',
@@ -170,6 +172,7 @@ test('record the app tour', async ({ browser }) => {
 
 	// ── Four other members and two months of history, written directly ──
 	const SWITCH = 20; // days ago the Guji was opened
+	const SECOND = 8; // and the Kenya beside it
 	const SWITCH_MILK = 5; // and the oat milk
 	const START = 62;
 	done(
@@ -188,6 +191,7 @@ test('record the app tour', async ({ browser }) => {
 		[colombia, START],
 		[whole, START],
 		[guji, SWITCH],
+		[kenya, SECOND],
 		[oat, SWITCH_MILK]
 	] as const)
 		done(
@@ -224,7 +228,7 @@ test('record the app tour', async ({ browser }) => {
 	for (let ago = START; ago >= 1; ago--) {
 		const day = daysAgo(ago);
 		if (day.getUTCDay() === 0 || day.getUTCDay() === 6) continue;
-		const beans = ago > SWITCH ? colombia : guji;
+		const beans = ago > SWITCH ? colombia : ago <= SECOND && chance(0.4) ? kenya : guji;
 		const milk = ago > SWITCH_MILK ? whole : oat;
 		const coffee = (who: string, hours: number, units: 1 | 2 = 1) =>
 			logs.push({
@@ -326,6 +330,8 @@ test('record the app tour', async ({ browser }) => {
 		await admin.from('bag_notes').insert([
 			{ supply_id: guji, note: 'chocolate', on_bag: true, added_by: anaId },
 			{ supply_id: guji, note: 'blueberry jam', on_bag: true, added_by: anaId },
+			{ supply_id: kenya, note: 'blackcurrant', on_bag: true, added_by: anaId },
+			{ supply_id: kenya, note: 'grapefruit', on_bag: true, added_by: anaId },
 			{ supply_id: guji, note: 'floral', on_bag: false, added_by: id('Eli') },
 			{ supply_id: colombia, note: 'nutty', on_bag: true, added_by: anaId },
 			{ supply_id: colombia, note: 'caramel', on_bag: true, added_by: anaId }
@@ -389,7 +395,10 @@ test('record the app tour', async ({ browser }) => {
 	await page.waitForTimeout(400); // its fade-in
 	await expect(page.getByRole('button', { name: 'Log a double' })).toBeVisible();
 	await page.unrouteAll();
-	await page.waitForTimeout(1200);
+	await page.waitForTimeout(1000);
+	// Two bags open: a tap on the bag's name swaps to the other one.
+	await page.getByRole('button', { name: /^Beans:/ }).click();
+	await page.waitForTimeout(1300);
 	await page.getByRole('button', { name: 'Log a double' }).click();
 	await page.waitForTimeout(3200);
 	await page.getByRole('button', { name: 'Add milk (Oat)' }).click();
@@ -406,7 +415,8 @@ test('record the app tour', async ({ browser }) => {
 	await page.getByRole('link', { name: 'Pot' }).click();
 	await page.waitForTimeout(1600);
 	await shot('pot');
-	await scrollToEnd(page);
+	// It fits on the screen: a moment to read it, no scrolling.
+	await page.waitForTimeout(1600);
 
 	await page.getByRole('link', { name: 'League' }).click();
 	await expect(page.getByText('Trophy cabinet')).toBeVisible();
