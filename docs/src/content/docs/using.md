@@ -5,9 +5,7 @@ description: How a group uses Split Shot day to day, in short. Joining, logging 
 
 Split Shot keeps a shared coffee setup fair. Everyone taps the cup for each coffee they make.
 Beans and milk are bought together, and when a bag runs out its price is split by what each person
-actually drank. The app's own Guide (at `/guide` on any copy, for example
-[split-shot.netlify.app/guide](https://split-shot.netlify.app/guide)) explains everything in
-detail. This page is the short version.
+actually drank. More in the app's [Guide](https://split-shot.netlify.app/guide).
 
 ## Joining
 
