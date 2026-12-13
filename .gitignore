@@ -36,6 +36,5 @@ Thumbs.db
 docs/dist
 docs/.astro
 
-# Local state of hosting CLIs (Cloudflare wrangler, Netlify)
+# Local state of the Cloudflare CLI (wrangler)
 .wrangler
-.netlify
