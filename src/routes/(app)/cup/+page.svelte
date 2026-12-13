@@ -5,7 +5,9 @@
 	import { coffee, type Supply } from '#lib/coffee.svelte.js';
 	import { errorMessage, formatMoney } from '#lib/format.js';
 	import { group } from '#lib/group.svelte.js';
+	import { pot } from '#lib/pot.svelte.js';
 	import { ui } from '#lib/ui.js';
+	import { cubicOut } from 'svelte/easing';
 
 	const SIZES = [
 		{ value: '1', label: 'single' },
@@ -45,7 +47,43 @@
 	});
 	const latest = $derived(coffee.today[0]);
 
-	const credit = $derived(coffee.balance?.credit_cents ?? 0);
+	// The count rolls like a counter: up when a coffee is logged, down on Undo. Not when the
+	// page first loads its numbers (0 → today's count), only once they're there.
+	let rollDir = 0;
+	let rollFrom = 0;
+	let rollReady = false;
+	$effect.pre(() => {
+		const n = count;
+		rollDir = rollReady ? Math.sign(n - rollFrom) : 0;
+		rollFrom = n;
+		rollReady = coffee.loaded;
+	});
+	/** As the words in Cycle: the new count rises in, the old one slips away a little faster
+	 *  (the other way round on Undo). Opacity only with reduced motion. */
+	function roll(_node: Element, { leaving }: { leaving: boolean }) {
+		if (rollDir === 0) return { duration: 0 };
+		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+		const travel = (leaving ? -rollDir : rollDir) * 70;
+		return {
+			duration: leaving ? 160 : 220,
+			easing: cubicOut,
+			css: (t: number) =>
+				still
+					? `opacity: ${t}`
+					: `opacity: ${t}; transform: translateY(${(1 - t) * travel}%); filter: blur(${(1 - t) * 2}px)`
+		};
+	}
+
+	// The chip says what the Pot or Balance page says: with a pot, credit left (counting the open
+	// bag); without one, where you stand on finished bags, payments on their way included.
+	const credit = $derived(
+		group.hasPot ? (coffee.balance?.credit_cents ?? 0) : (pot.myPosition ?? 0)
+	);
+	const showBalance = $derived(group.hasPot ? coffee.balance !== null : pot.myPosition !== null);
+	$effect(() => {
+		// Without a pot, the payments on their way live with the pot's data.
+		if (group.group && !group.hasPot) pot.load().catch(() => {});
+	});
 
 	const label = $derived(`Log a ${units === 1 ? 'single' : 'double'}`);
 
@@ -90,22 +128,49 @@
 <svelte:head><title>Cup · Split Shot</title></svelte:head>
 
 <div class="flex flex-1 flex-col items-center">
-	<!-- Today, as a sentence; then where you stand with the pot, as a chip to top up. -->
+	<!-- Today, as a sentence (with Undo); then where you stand with the pot, as a chip to top up. -->
 	<div class="mt-3 flex flex-col items-center text-center">
 		<p class="flex items-baseline gap-2.5">
-			<span class="font-display text-[64px] leading-none font-bold tracking-[-0.05em] tabular-nums">
-				{count}
+			<!-- A window the digits roll through (old and new share one cell while they swap). -->
+			<span
+				class="-my-2 inline-grid overflow-hidden py-2 font-display text-[64px] leading-none font-bold tracking-[-0.05em] tabular-nums"
+			>
+				{#key count}
+					<span class="[grid-area:1/1]" in:roll={{ leaving: false }} out:roll={{ leaving: true }}>
+						{count}
+					</span>
+				{/key}
 			</span>
 			<span class="font-display text-2xl font-semibold tracking-[-0.02em] text-muted">
 				{count === 1 ? 'coffee' : 'coffees'} today
 			</span>
 		</p>
-		{#if detail}<p class="mt-1 text-sm text-muted">{detail}</p>{/if}
-		{#if coffee.balance}
+		<!-- What today's count is made of, with Undo beside it: the line is always there (empty
+		     before the first log), so logging or undoing never moves the page. -->
+		<p class="flex min-h-11 items-center gap-1.5 text-sm text-muted">
+			{#if detail}
+				<span>{detail}</span>
+				{#if latest}
+					<span aria-hidden="true">·</span>
+					<button
+						type="button"
+						class="-mx-2 flex min-h-11 press items-center px-2 font-semibold text-accent-text"
+						aria-label="Undo last {latest.kind === 'milk' ? 'milk' : 'coffee'}"
+						onclick={undo}
+						disabled={undoing}
+					>
+						Undo
+					</button>
+				{/if}
+			{:else}
+				&nbsp;
+			{/if}
+		</p>
+		{#if showBalance}
 			<a
 				href={resolve('/(app)/pot')}
 				class={[
-					'mt-3 inline-flex min-h-11 press items-center gap-1.5 pill px-4 text-sm no-underline',
+					'mt-1 inline-flex min-h-11 press items-center gap-1.5 pill px-4 text-sm no-underline',
 					credit < 0 ? 'bg-warn/12 text-warn' : 'bg-surface2 text-muted'
 				]}
 			>
@@ -232,21 +297,7 @@
 			{/if}
 		</div>
 
-		{#if error || latest}
-			<div class="flex w-full flex-col items-center gap-3 text-center">
-				{#if error}<p class={ui.error} role="alert">{error}</p>{/if}
-				{#if latest}
-					<button
-						type="button"
-						class={[ui.link, 'text-sm font-medium text-muted']}
-						onclick={undo}
-						disabled={undoing}
-					>
-						Undo last {latest.kind === 'milk' ? 'milk' : 'coffee'}
-					</button>
-				{/if}
-			</div>
-		{/if}
+		{#if error}<p class={[ui.error, 'text-center']} role="alert">{error}</p>{/if}
 	</div>
 </div>
 

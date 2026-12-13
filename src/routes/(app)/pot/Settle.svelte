@@ -34,11 +34,7 @@
 	const meId = $derived(group.me?.id ?? '');
 	const mine = $derived(pot.balances.find((b) => b.participant_id === meId));
 	/** My position on finished bags, counting my waiting payments as on their way. */
-	const position = $derived(
-		Number(mine?.settled_cents ?? 0) +
-			pot.waiting.filter((e) => e.paid_by === meId).reduce((n, e) => n + e.amount_cents, 0) -
-			pot.waiting.filter((e) => paymentTo(e) === meId).reduce((n, e) => n + e.amount_cents, 0)
-	);
+	const position = $derived(pot.myPosition ?? 0);
 	const estimate = $derived(Number(mine?.estimate_cents ?? 0));
 
 	const toPay = $derived(pot.suggestions.filter((t) => t.from === meId));

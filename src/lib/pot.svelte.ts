@@ -74,6 +74,23 @@ class PotState {
 		return this.payments.filter((e) => e.kind === 'payment' && e.status === 'pending');
 	}
 
+	/**
+	 * Without a pot, where the caller stands (cents; positive: owed to them): their
+	 * balance on finished bags, counting payments already on their way. What the
+	 * Balance page shows, and the Cup's chip. Null until loaded.
+	 */
+	get myPosition(): number | null {
+		const me = group.me?.id;
+		const mine = this.balances.find((b) => b.participant_id === me);
+		if (!this.loaded || !mine) return null;
+		const sum = (list: Entry[]) => list.reduce((n, e) => n + e.amount_cents, 0);
+		return (
+			Number(mine.settled_cents) +
+			sum(this.waiting.filter((e) => e.paid_by === me)) -
+			sum(this.waiting.filter((e) => paymentTo(e) === me))
+		);
+	}
+
 	/** Confirmed payments to the caller: they can reverse one recorded by mistake. */
 	get receivedByMe(): Entry[] {
 		return this.payments.filter(
