@@ -82,6 +82,8 @@ function describe(
 			return `${who} started the group`;
 		case 'member.join':
 			return `${who} joined`;
+		case 'member.rename':
+			return `${str(details.from)} is now called ${who}`;
 		case 'member.new_device':
 			return `${who} moved to a new phone`;
 		case 'member.leave':

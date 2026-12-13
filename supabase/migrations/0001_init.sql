@@ -228,6 +228,7 @@ create table public.audit_events (
   created_at timestamptz not null default now()
 );
 create index audit_events_group_idx on public.audit_events (group_id, created_at desc);
+create index audit_events_actor_idx on public.audit_events (actor_id, action, created_at desc);
 
 -- Nobody writes to tables directly; reads are granted below and filtered by RLS.
 revoke all on all tables in schema public from anon, authenticated;
@@ -346,6 +347,34 @@ language sql security definer set search_path = ''
 as $$
   insert into public.audit_events (group_id, actor_id, action, target_id, details)
   values (p_group, p_actor, p_action, p_target, coalesce(p_details, '{}'));
+$$;
+
+-- Limits against floods (a script calling the API in a loop): how many times a
+-- member did something in the last 24 hours, from the activity log. Generous for
+-- real use; errcode 54000 (program_limit_exceeded).
+create function internal.daily_limit(p_actor uuid, p_action text, p_max integer, p_message text)
+returns void
+language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if (select count(*) from public.audit_events
+      where actor_id = p_actor and action = p_action and created_at > now() - interval '1 day') >= p_max then
+    raise exception '%', p_message using errcode = '54000';
+  end if;
+end;
+$$;
+
+-- The groups an account is in: ten at most, however many it starts or joins.
+create function internal.membership_limit()
+returns void
+language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if (select count(*) from public.participants
+      where user_id = auth.uid() and kind = 'member' and left_at is null) >= 10 then
+    raise exception 'You''re in ten groups already: leave one first.' using errcode = '54000';
+  end if;
+end;
 $$;
 
 create function internal.new_invite_code()
@@ -634,6 +663,12 @@ begin
   ) then
     raise exception 'Only allowed email addresses can create groups on this server.' using errcode = '42501';
   end if;
+  perform internal.membership_limit();
+  if (select count(*) from public.audit_events a join public.participants p on p.id = a.actor_id
+      where p.user_id = auth.uid() and a.action = 'group.create'
+        and a.created_at > now() - interval '1 day') >= 3 then
+    raise exception 'You can start three groups a day.' using errcode = '54000';
+  end if;
   insert into public.groups (name, invite_code, currency, has_pot)
   values (internal.clean_name(p_name, 60), internal.new_invite_code(), internal.clean_currency(p_currency),
           coalesce(p_pot, true))
@@ -673,6 +708,7 @@ begin
   ) then
     return v_group;
   end if;
+  perform internal.membership_limit();
   -- Back after leaving or being removed: their old place, name, history and balance.
   select id into v_me from public.participants
   where group_id = v_group and user_id = auth.uid() and kind = 'member' and left_at is not null
@@ -926,6 +962,7 @@ as $$
 declare
   v_me public.participants := internal.me();
 begin
+  perform internal.daily_limit(v_me.id, 'group.rename', 3, 'The group can be renamed three times a day.');
   perform internal.assert_owner(v_me);
   update public.groups set name = internal.clean_name(p_name, 60) where id = v_me.group_id;
   perform internal.audit(v_me.group_id, v_me.id, 'group.rename', v_me.group_id, jsonb_build_object('name', btrim(p_name)));
@@ -940,6 +977,7 @@ declare
   v_me public.participants := internal.me();
   v_code text := internal.new_invite_code();
 begin
+  perform internal.daily_limit(v_me.id, 'group.refresh_invite', 3, 'You can make a new invite link three times a day.');
   perform internal.assert_owner(v_me);
   update public.groups set invite_code = v_code where id = v_me.group_id;
   perform internal.audit(v_me.group_id, v_me.id, 'group.refresh_invite', v_me.group_id);
@@ -957,6 +995,7 @@ declare
   v_me public.participants := internal.me();
   v_currency text := internal.clean_currency(p_currency);
 begin
+  perform internal.daily_limit(v_me.id, 'group.set_currency', 5, 'The currency can change five times a day.');
   perform internal.assert_owner(v_me);
   if exists (select 1 from public.entries where group_id = v_me.group_id) then
     raise exception 'The currency can only change before any money is recorded.' using errcode = '42501';
@@ -1041,7 +1080,10 @@ as $$
 declare
   v_me public.participants := internal.me();
 begin
+  perform internal.daily_limit(v_me.id, 'member.rename', 3, 'You can change your name three times a day.');
   update public.participants set display_name = internal.clean_name(p_display_name, 40) where id = v_me.id;
+  perform internal.audit(v_me.group_id, v_me.id, 'member.rename', v_me.id,
+    jsonb_build_object('from', v_me.display_name));
 end;
 $$;
 
@@ -1124,6 +1166,7 @@ as $$
 declare
   v_me public.participants := internal.me();
 begin
+  perform internal.daily_limit(v_me.id, 'pot.update_settings', 10, 'How people pay you can change ten times a day.');
   perform internal.assert_treasurer(v_me);
   if p_method = 'paypal' and nullif(btrim(p_paypal_handle), '') is null then
     raise exception 'Enter your PayPal.me username.' using errcode = '22023';
@@ -1148,6 +1191,7 @@ declare
   v_method text;
   v_entry uuid;
 begin
+  perform internal.daily_limit(v_me.id, 'pot.top_up_request', 10, 'Ten top-ups a day at most: try again tomorrow.');
   if not (select has_pot from public.groups where id = v_me.group_id) then
     raise exception 'This group has no pot: pay people back directly.' using errcode = '22023';
   end if;
@@ -1230,6 +1274,7 @@ declare
   v_now boolean;
   v_waiting bigint;
 begin
+  perform internal.daily_limit(v_me.id, 'pot.pay_back', 20, 'Twenty pay-backs a day at most: try again tomorrow.');
   perform internal.assert_treasurer(v_me);
   if p_amount_cents is null or p_amount_cents <= 0 or p_amount_cents > 100000 then
     raise exception 'Amounts must be between 0.01 and 1000.' using errcode = '22023';
@@ -1291,6 +1336,7 @@ declare
   v_me public.participants := internal.me();
   v_entry public.entries;
 begin
+  perform internal.daily_limit(v_me.id, 'entry.reverse', 10, 'Ten reversals a day at most: try again tomorrow.');
   select * into v_entry from public.entries
   where id = p_entry and group_id = v_me.group_id and kind in ('top_up', 'refund', 'payment')
     and status = 'confirmed' and reversed_at is null;
@@ -1324,6 +1370,7 @@ as $$
 declare
   v_me public.participants := internal.me();
 begin
+  perform internal.daily_limit(v_me.id, 'pot.start', 3, 'A pot can start three times a day.');
   update public.groups
   set has_pot = true, treasurer_id = v_me.id, pot_method = 'paypal', paypal_handle = null, pot_instructions = null
   where id = v_me.group_id and not has_pot;
@@ -1345,6 +1392,7 @@ declare
   v_me public.participants := internal.me();
   v_pot uuid := internal.pot_of(v_me.group_id);
 begin
+  perform internal.daily_limit(v_me.id, 'pot.retire', 3, 'A pot can retire three times a day.');
   perform internal.assert_treasurer(v_me);
   if exists (select 1 from public.entries
              where group_id = v_me.group_id and kind = 'refund' and status = 'pending') then
@@ -1397,6 +1445,7 @@ declare
   v_me public.participants := internal.me();
   v_entry uuid;
 begin
+  perform internal.daily_limit(v_me.id, 'payment.record', 10, 'Ten payments a day at most: try again tomorrow.');
   if (select has_pot from public.groups where id = v_me.group_id) then
     raise exception 'This group keeps a pot: top it up instead.' using errcode = '22023';
   end if;
@@ -1524,6 +1573,11 @@ declare
   v_entry uuid;
   v_supply uuid;
 begin
+  if (select count(*) from public.supplies
+      where group_id = v_me.group_id and finished_at is null and voided_at is null) >= 10 then
+    raise exception 'Ten are open on the shelf already: finish one first.' using errcode = '54000';
+  end if;
+  perform internal.daily_limit(v_me.id, 'supply.add', 10, 'Ten bags or milks a day at most: try again tomorrow.');
   if p_kind is null or p_kind not in ('beans', 'milk') then
     raise exception 'Pick beans or milk.' using errcode = '22023';
   end if;
@@ -1785,6 +1839,14 @@ declare
   v_bag uuid;
   v_log uuid;
 begin
+  if (select count(*) from public.logs where participant_id = v_me.id and kind = 'coffee'
+      and voided_at is null and logged_at > now() - interval '1 day') >= 15 then
+    raise exception 'That''s 15 coffees today: is the button stuck?' using errcode = '54000';
+  end if;
+  if (select count(*) from public.logs where participant_id = v_me.id
+      and logged_at > now() - interval '1 day') >= 50 then
+    raise exception 'That''s a lot of taps today: try again tomorrow.' using errcode = '54000';
+  end if;
   if p_units is null or p_units not in (1, 2) then
     raise exception 'A shot is single (1) or double (2).' using errcode = '22023';
   end if;
@@ -1809,6 +1871,14 @@ declare
   v_milk uuid := internal.pick_supply(v_me.group_id, 'milk', p_supply);
   v_log uuid;
 begin
+  if (select count(*) from public.logs where participant_id = v_me.id and kind = 'milk'
+      and voided_at is null and logged_at > now() - interval '1 day') >= 15 then
+    raise exception 'That''s 15 milks today: is the button stuck?' using errcode = '54000';
+  end if;
+  if (select count(*) from public.logs where participant_id = v_me.id
+      and logged_at > now() - interval '1 day') >= 50 then
+    raise exception 'That''s a lot of taps today: try again tomorrow.' using errcode = '54000';
+  end if;
   if v_milk is null then
     raise exception 'There is no open milk to log from.' using errcode = 'P0002';
   end if;

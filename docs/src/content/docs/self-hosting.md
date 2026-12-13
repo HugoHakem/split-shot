@@ -25,7 +25,7 @@ In the Supabase dashboard, under **Authentication**:
 - **URL Configuration**: set the **Site URL** to your app's address (for example `https://coffee.example.org`), and add it to **Redirect URLs** as `https://coffee.example.org/**`.
 - **Emails → Templates**: replace **Magic link** and **Change email address** with the templates in [`supabase/templates/`](https://github.com/HugoHakem/split-shot/blob/main/supabase/templates). They send a 6-digit code instead of a link: a link would open in the browser, not in the app installed on the phone's home screen.
 
-Under **Integrations → Data API**, the app needs only the `public` schema; you can turn off GraphQL, which it does not use. If fake groups ever appear, turn on CAPTCHA protection under **Authentication → Attack Protection**.
+Under **Integrations → Data API**, the app needs only the `public` schema; you can turn off GraphQL, which it does not use. If fake groups ever appear, turn on CAPTCHA protection under **Authentication → Attack Protection**. Supabase already limits sign-ins per IP address (**Authentication → Rate Limits**), and the database limits what one person can do in a day (15 coffees, 3 name changes, 3 new groups, 10 groups in all, and so on: `internal.daily_limit` in the migration), so a script cannot flood a group.
 
 For real use, set up your own email provider under **Emails → SMTP settings**: Supabase's built-in sender is meant for testing and allows only a few emails an hour.
 
