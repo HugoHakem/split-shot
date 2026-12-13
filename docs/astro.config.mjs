@@ -34,16 +34,16 @@ export default defineConfig({
 			],
 			sidebar: [
 				{
+					label: 'Use it',
+					items: ['using', 'print']
+				},
+				{
 					label: 'Run your own',
 					items: ['self-hosting', 'configuration', 'upgrading']
 				},
 				{
 					label: 'Develop',
 					items: ['architecture', 'contributing']
-				},
-				{
-					label: 'For your group',
-					items: ['grinder-tags']
 				}
 			]
 		})

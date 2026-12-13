@@ -49,8 +49,10 @@
 		<section id="start">
 			<h2>Getting started</h2>
 			<p>
-				One person <strong>starts a group</strong> and shares its invite link. Everyone else opens the
-				link and picks a name: no account or password is needed.
+				One person <strong>starts a group</strong> and shares its invite link. Everyone else opens
+				the link and picks a name: no account or password is needed. To put it up by the machine,
+				print the <strong>poster</strong> from your Profile: its QR code joins the group, and a short
+				guide to hang beside it says what to do.
 			</p>
 			<p>
 				You can be in <strong>several groups</strong>, say your office and a tea club, and switch
