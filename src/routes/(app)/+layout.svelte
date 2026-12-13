@@ -18,6 +18,8 @@
 
 	/** The invite poster is a sheet of paper: no header or tab bar around it. */
 	const bare = $derived(page.route.id === '/(app)/poster');
+	/** On the profile page: its header bubble shows as open, like a tab. */
+	const onProfile = $derived(page.route.id === '/(app)/me');
 
 	// The app first opens once the group and the Cup's data are both here, so
 	// nothing pops in after it appears. Later (switching group, refreshing) the
@@ -95,9 +97,14 @@
 				href={resolve('/(app)/me')}
 				class="-mr-1 flex size-11 shrink-0 press items-center justify-center rounded-full"
 				aria-label="Profile and group"
+				aria-current={onProfile ? 'page' : undefined}
 			>
+				<!-- Open, it takes the open tab's look: a circle of crema, the initials in accent. -->
 				<span
-					class="flex size-10 items-center justify-center rounded-full border border-line font-display text-[15px] font-semibold"
+					class={[
+						'flex size-10 items-center justify-center rounded-full border font-display text-[15px] font-semibold transition-colors duration-200',
+						onProfile ? 'border-transparent bg-accent/20 text-accent-text' : 'border-line'
+					]}
 				>
 					{initials(group.me.display_name)}
 				</span>
