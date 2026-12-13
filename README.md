@@ -21,7 +21,7 @@ A small, open-source web app for a lab, an office, a flat or a club: installed o
   <img src="static/media/pot.webp" alt="The pot" width="190" />
   <img src="static/media/league.webp" alt="The League and its awards" width="190" />
 </p>
-<p align="center"><a href="static/media/tour.mp4">▶ Watch the 20-second tour</a></p>
+<p align="center"><a href="static/media/tour.mp4">▶ Watch the 30-second tour</a></p>
 
 > **Status:** getting ready for a first release (`v2` branch). The previous Astro version is tagged `v1-astro`.
 

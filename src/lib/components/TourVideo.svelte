@@ -44,6 +44,6 @@
 		playsinline
 		preload="metadata"
 		controls={still}
-		aria-label="A tour of Split Shot: a double poured, milk added with latte art, then the shelf, the pot and the League"
+		aria-label="A tour of Split Shot: a double poured, milk added with latte art, then the shelf, the pot and the League, ending on “Shared coffee, fairly split.”"
 	></video>
 </div>

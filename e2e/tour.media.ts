@@ -74,10 +74,29 @@ async function startGroup(page: Page) {
 	await expect(page).toHaveURL(/\/cup$/);
 }
 
-/** Scroll smoothly, as a thumb would. */
-async function scrollTo(page: Page, top: number, wait = 900) {
-	await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'smooth' }), top);
-	await page.waitForTimeout(wait);
+/**
+ * Glide down to the very end of the page, slowly enough to read as it passes
+ * (about 450 px a second, eased at both ends), then rest there for a moment.
+ */
+async function scrollToEnd(page: Page, rest = 1100) {
+	await page.evaluate(async () => {
+		const from = scrollY;
+		const distance = document.documentElement.scrollHeight - innerHeight - from;
+		if (distance <= 0) return;
+		const duration = Math.min(4200, Math.max(900, distance / 0.45));
+		const ease = (x: number) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
+		await new Promise<void>((done) => {
+			const start = performance.now();
+			const step = (now: number) => {
+				const k = Math.min(1, (now - start) / duration);
+				scrollTo(0, from + distance * ease(k));
+				if (k < 1) requestAnimationFrame(step);
+				else done();
+			};
+			requestAnimationFrame(step);
+		});
+	});
+	await page.waitForTimeout(rest);
 }
 
 test('record the app tour', async ({ browser }) => {
@@ -363,8 +382,11 @@ test('record the app tour', async ({ browser }) => {
 	});
 	await page.goto('/cup');
 	await page.locator('.loading').waitFor();
+	// The video starts with the wordmark's fade-in (its first frame is all but the
+	// empty light screen; the one before may still be the blank page). The ending
+	// fills the screen with the same light colour, so the loop closes without a cut.
+	const firstFrame = frames.length;
 	await page.waitForTimeout(400); // its fade-in
-	const firstFrame = Math.max(0, frames.length - 1);
 	await expect(page.getByRole('button', { name: 'Log a double' })).toBeVisible();
 	await page.unrouteAll();
 	await page.waitForTimeout(1200);
@@ -379,18 +401,18 @@ test('record the app tour', async ({ browser }) => {
 	await expect(page.getByRole('heading', { name: 'Ethiopia Guji' })).toBeVisible();
 	await page.waitForTimeout(1200);
 	await shot('shelf');
-	await scrollTo(page, 420, 1400);
+	await scrollToEnd(page);
 
 	await page.getByRole('link', { name: 'Pot' }).click();
 	await page.waitForTimeout(1600);
 	await shot('pot');
-	await scrollTo(page, 360, 1200);
+	await scrollToEnd(page);
 
 	await page.getByRole('link', { name: 'League' }).click();
 	await expect(page.getByText('Trophy cabinet')).toBeVisible();
 	await page.waitForTimeout(1400);
 	await shot('league');
-	await scrollTo(page, 99999, 1700);
+	await scrollToEnd(page, 1300);
 
 	// The ending: a stream of coffee falls from the top and fills the screen from
 	// the bottom up, as one shape (the stream runs into the rising surface), then
@@ -470,18 +492,99 @@ test('record the app tour', async ({ browser }) => {
 	});
 	await page.waitForTimeout(2050);
 
+	// On the dark, the slogan is written in, light on dark, line by line. Then
+	// the camera dives into its full stop until the light fills the screen: the
+	// app's own background, where the loop starts again with the wordmark.
+	await page.evaluate(async () => {
+		const light = getComputedStyle(document.documentElement).getPropertyValue('--c-bg').trim();
+		const layer = document.createElement('div');
+		layer.style.cssText =
+			'position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; pointer-events: none';
+		const words = document.createElement('p');
+		words.style.cssText = `margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 46px; line-height: 1.04; letter-spacing: -0.035em; text-align: center; color: ${light}`;
+		words.innerHTML =
+			'<span class="end-line">Shared coffee,</span><span class="end-line">fairly split<span class="end-stop">.</span><span class="end-base"></span></span>';
+		layer.append(words);
+		document.body.append(layer);
+		await document.fonts.ready;
+		const lines = [...words.querySelectorAll<HTMLElement>('.end-line')];
+		for (const line of lines) {
+			// A soft edge sweeping left to right, as if written: the mask is two and a
+			// half lines wide, opaque on its first part, fading over the next.
+			line.style.cssText =
+				'display: block; mask-image: linear-gradient(90deg, #000 40%, transparent 60%); mask-size: 250% 100%; mask-repeat: no-repeat; mask-position: 100% 0';
+		}
+		const base = words.querySelector<HTMLElement>('.end-base');
+		if (base) base.style.cssText = 'display: inline-block; width: 0; height: 0';
+
+		const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+		const write = (line: HTMLElement) =>
+			line.animate(
+				[
+					{ maskPosition: '100% 0', filter: 'blur(3px)', transform: 'translateY(4px)' },
+					{ maskPosition: '0% 0', filter: 'blur(0)', transform: 'none' }
+				],
+				{ duration: 1000, easing: 'cubic-bezier(0.45, 0.05, 0.35, 1)', fill: 'both' }
+			).finished;
+		await wait(250);
+		void write(lines[0]);
+		await wait(620);
+		await write(lines[1]);
+		await wait(1100);
+
+		// Where the full stop's ink is: its glyph box from the font's own metrics,
+		// placed on the line's baseline (the empty inline box after it sits on it).
+		const stop = words.querySelector<HTMLElement>('.end-stop');
+		if (!stop || !base) return;
+		const ctx = document.createElement('canvas').getContext('2d');
+		if (!ctx) return;
+		ctx.font = getComputedStyle(stop).font;
+		const m = ctx.measureText('.');
+		const left = stop.getBoundingClientRect().left;
+		const baseline = base.getBoundingClientRect().bottom;
+		const cx = left + (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2;
+		const cy = baseline + (m.actualBoundingBoxDescent - m.actualBoundingBoxAscent) / 2;
+		const half = Math.min(
+			(m.actualBoundingBoxRight + m.actualBoundingBoxLeft) / 2,
+			(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) / 2
+		);
+		const box = words.getBoundingClientRect();
+		words.style.transformOrigin = `${cx - box.left}px ${cy - box.top}px`;
+		// Big enough for the dot to cover the far corner of the screen.
+		const reach = Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy));
+		const end = (reach / half) * 1.15;
+		// Scaled each frame (rather than as one compositor animation) so the text
+		// stays sharp as it grows; exponential, so the dive feels even.
+		const DIVE = 1150;
+		const ease = (x: number) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
+		await new Promise<void>((done) => {
+			const start = performance.now();
+			const step = (now: number) => {
+				const k = Math.min(1, (now - start) / DIVE);
+				words.style.transform = `scale(${end ** ease(k)})`;
+				if (k < 1) requestAnimationFrame(step);
+				else done();
+			};
+			requestAnimationFrame(step);
+		});
+		layer.style.background = light;
+		words.remove();
+	});
+	await page.waitForTimeout(100);
+
 	await cdp.send('Page.stopScreencast');
 	await tour.close();
 	if (frames.length < 10) throw new Error('Too few frames captured.');
 
-	// Each frame lasts until the next one; the last (dark) briefly, so the loop
-	// restarts soon after the screen closes. The video starts
-	// once the loading screen has faded in.
+	// Each frame lasts until the next one; the last (the light screen) briefly,
+	// so the loop restarts straight into the wordmark.
 	const shown = frames.slice(firstFrame);
 	const list = shown
 		.map((f, i) => {
-			const next = shown[i + 1]?.at ?? f.at + 0.3;
-			return `file '${f.file.replace('test-results/tour/', '')}'\nduration ${(next - f.at).toFixed(3)}`;
+			const next = shown[i + 1]?.at ?? f.at;
+			// The empty light screen at either end of the loop: a beat, not a pause.
+			const lasts = i === 0 || i === shown.length - 1 ? 0.25 : next - f.at;
+			return `file '${f.file.replace('test-results/tour/', '')}'\nduration ${lasts.toFixed(3)}`;
 		})
 		.join('\n');
 	writeFileSync(
