@@ -117,6 +117,11 @@
 				A group with nobody left is deleted 30 days later. A phone that opened an invite but never
 				joined has its sign-in deleted after a week.
 			</p>
+			<p>
+				Whoever runs this copy may also keep private backups of the database, to recover from
+				mistakes. Deleting your account leaves you out of the next backup; older ones keep what they
+				held until they're deleted.
+			</p>
 		</section>
 
 		<section id="rights">
