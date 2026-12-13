@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/HugoHakem/split-shot/actions/workflows/ci.yml"><img src="https://github.com/HugoHakem/split-shot/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0" /></a>
-  <a href="https://github.com/HugoHakem/split-shot/stargazers"><img src="https://img.shields.io/github/stars/HugoHakem/split-shot?style=flat" alt="GitHub stars" /></a>
+  <a href="https://github.com/HugoHakem/split-shot/stargazers"><img src="https://img.shields.io/github/stars/HugoHakem/split-shot?style=flat&logo=github&cacheSeconds=3600" alt="GitHub stars" /></a>
 </p>
 
 **Shared coffee, fairly split.** Tap the cup for every coffee, top up a shared pot now and then, and when a bag of beans runs out everyone pays for what they drank.
